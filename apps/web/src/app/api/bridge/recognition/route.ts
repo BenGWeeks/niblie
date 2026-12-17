@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const clips=await db.select().from(recordings).where(and(eq(recordings.householdId,device.householdId),isNotNull(recordings.identityReviewedAt),eq(recordings.animalReview,"animals"))).orderBy(desc(recordings.startedAt));
   const entries:{id:string;petId:string;species:string;source:"gallery"|"confirmed-moment";version:string;filename?:string;durationSeconds?:number}[]=[];
   for(const animal of animals) {
-   for(const photo of photos.filter(p=>p.petId===animal.id).slice(0,24)) entries.push({id:photo.id,petId:animal.id,species:animal.species,source:"gallery",version:photo.filename});
+   for(const photo of photos.filter(p=>p.petId===animal.id).slice(0,60)) entries.push({id:photo.id,petId:animal.id,species:animal.species,source:"gallery",version:photo.filename});
    for(const clip of clips.filter(c=>{const ids=c.petIds.length?c.petIds:c.petId?[c.petId]:[];return ids.length===1&&ids[0]===animal.id;}).slice(0,12)) entries.push({id:clip.id,petId:animal.id,species:animal.species,source:"confirmed-moment",version:clip.identityReviewedAt!.toISOString(),filename:clip.filename,durationSeconds:clip.durationSeconds});
   }
   const referenceId=query.get("referenceId");

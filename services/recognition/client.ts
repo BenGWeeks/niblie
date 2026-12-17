@@ -8,7 +8,7 @@ export async function gallery(deviceId:string,entries:Reference[],fetchImage:(en
  let cached:{model:string;format?:number;examples:Example[];skipped:string[]}={model:modelVersion,examples:[],skipped:[]};
  try{const old=JSON.parse(await readFile(path,"utf8"));if(old.model===modelVersion&&old.format===2)cached=old;}catch{}
  const examples:Example[]=[],skipped:string[]=[];
- for(const entry of entries){const key=entry.id+":"+entry.version,existing=cached.examples.filter(e=>e.id===entry.id&&e.version===entry.version);if(existing.length){examples.push(...existing);continue;}if(cached.skipped.includes(key)){skipped.push(key);continue;}
+ for(const entry of entries){const key=entry.id+":"+entry.petId+":"+entry.version,existing=cached.examples.filter(e=>e.id===entry.id&&e.petId===entry.petId&&e.species===entry.species&&e.version===entry.version);if(existing.length){examples.push(...existing);continue;}if(cached.skipped.includes(key)){skipped.push(key);continue;}
   const bytes=await fetchImage(entry).catch(()=>null);if(!bytes?.length)continue;
   const frames=await encode(bytes.map(b=>Buffer.from(b).toString("base64")));let added=0;
   // A reviewed clip may contain multiple animals. Only unambiguous frames become examples.

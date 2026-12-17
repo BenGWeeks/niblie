@@ -23,7 +23,8 @@ validated feeding controller. Similarity values are not probabilities.
 
 ## How corrections improve matching
 
-Only approved gallery photos and human-confirmed, single-animal moment labels
+Up to 60 approved gallery photos per animal and the latest 12 human-confirmed,
+single-animal moment labels
 can supply references. Unconfirmed AI suggestions never supply references.
 Frames with multiple detections are excluded. Confirmed clips additionally need
 a dominant, consistent appearance across several frames; ambiguous clips are
