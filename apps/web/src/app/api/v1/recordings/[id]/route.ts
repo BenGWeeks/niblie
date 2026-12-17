@@ -53,3 +53,16 @@ export async function PATCH(
     return apiError(e);
   }
 }
+
+export async function GET(request:Request,{params}:{params:Promise<{id:string}>}) {
+ try {
+  const ctx=await household(request.headers);
+  const [clip]=await db.select().from(recordings).where(and(eq(recordings.id,(await params).id),eq(recordings.householdId,ctx.householdId)));
+  if(!clip)throw new HttpError(404,"Moment not found in your household.");
+  const base=new URL(process.env.APP_PUBLIC_URL??process.env.BETTER_AUTH_URL??"http://localhost:3000");
+  if(!["http:","https:"].includes(base.protocol)||base.username||base.password)throw new HttpError(503,"The server sharing address needs configuration.");
+  const {filename:privateFilename,...recording}=clip;
+  void privateFilename;
+  return Response.json({recording,shareUrl:new URL(`/moments/${clip.id}`,base).href,localOnly:["localhost","127.0.0.1","[::1]"].includes(base.hostname),lanOnly:/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(base.hostname)||base.hostname.endsWith(".local")},{headers:{"Cache-Control":"private, no-store"}});
+ }catch(e){return apiError(e);}
+}

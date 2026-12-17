@@ -1,0 +1,8 @@
+# Install the appropriate PyTorch wheel for CPU or CUDA first.
+torch>=2.8,<3
+torchvision>=0.23,<1
+transformers>=4.57,<5
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+pillow>=11,<13
+onnxruntime>=1.23,<2

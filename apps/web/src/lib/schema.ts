@@ -207,6 +207,8 @@ export const recordings = sqliteTable("recording", {
   startedAt: timestamp("started_at"),
   durationSeconds: integer("duration_seconds").notNull(),
   source: text("source").notNull(),
+  recognition: text("recognition", {mode:"json"}).$type<import("./types").IdentityRecognition>(),
+  frameLabels: text("frame_labels",{mode:"json"}).$type<{index:number;seconds:number;label:string;source:"ai"|"human"}[]>().notNull().default([]),
   estimatedGrams: integer("estimated_grams"),
   confidence: integer("confidence_percent"),
   reviewed: integer("reviewed", { mode: "boolean" }).notNull().default(false),
@@ -234,7 +236,7 @@ export const telemetry = sqliteTable("device_telemetry", {
 });
 
 export const foods = sqliteTable("food", {
-  id:text("id").primaryKey(),householdId:text("household_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),name:text("name").notNull(),brand:text("brand"),createdAt:timestamp("created_at"),
+  id:text("id").primaryKey(),householdId:text("household_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),name:text("name").notNull(),brand:text("brand"),flavour:text("flavour"),nutrition:text("nutrition",{mode:"json"}).$type<import("./food-nutrition").FoodNutrition>().notNull().default({}),createdAt:timestamp("created_at"),
 });
 export const foodCalibrations = sqliteTable("food_calibration", {
   id:text("id").primaryKey(),householdId:text("household_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),foodId:text("food_id").notNull().references(()=>foods.id,{onDelete:"cascade"}),sampleMilligrams:integer("sample_milligrams").notNull(),samplePieces:integer("sample_pieces").notNull(),addedBy:text("added_by").notNull().references(()=>user.id,{onDelete:"cascade"}),createdAt:timestamp("created_at"),
@@ -243,9 +245,17 @@ export const deviceFoods = sqliteTable("device_food", {
   id:text("id").primaryKey(),householdId:text("household_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),deviceId:text("device_id").notNull().references(()=>devices.id,{onDelete:"cascade"}),foodId:text("food_id").notNull().references(()=>foods.id,{onDelete:"cascade"}),calibrationId:text("calibration_id").references(()=>foodCalibrations.id,{onDelete:"set null"}),portionCalibrationId:text("portion_calibration_id").references(()=>portionCalibrations.id,{onDelete:"set null"}),startsAt:timestamp("starts_at"),endsAt:integer("ends_at",{mode:"timestamp_ms"}),addedBy:text("added_by").notNull().references(()=>user.id,{onDelete:"cascade"}),
 });
 export const portionCalibrations = sqliteTable("portion_calibration", {
-  id:text("id").primaryKey(),householdId:text("household_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),deviceId:text("device_id").notNull().references(()=>devices.id,{onDelete:"cascade"}),foodId:text("food_id").notNull().references(()=>foods.id,{onDelete:"cascade"}),samplePortions:integer("sample_portions").notNull(),sampleMilligrams:integer("sample_milligrams").notNull(),addedBy:text("added_by").notNull().references(()=>user.id,{onDelete:"cascade"}),createdAt:timestamp("created_at"),
+  id:text("id").primaryKey(),householdId:text("household_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),deviceId:text("device_id").notNull().references(()=>devices.id,{onDelete:"cascade"}),foodId:text("food_id").notNull().references(()=>foods.id,{onDelete:"cascade"}),samplePortions:integer("sample_portions").notNull(),sampleMilligrams:integer("sample_milligrams"),samplePieces:integer("sample_pieces"),notes:text("notes"),addedBy:text("added_by").notNull().references(()=>user.id,{onDelete:"cascade"}),createdAt:timestamp("created_at"),
 });
 export const recordingSettings = sqliteTable("recording_settings", {
   householdId: text("household_id").primaryKey().references(() => organization.id, {onDelete:"cascade"}),
   motionSensitivity: text("motion_sensitivity", {enum:["low","medium","high"]}).notNull().default("medium"),
+});
+export const foodPhotos = sqliteTable("food_photo", {
+ id:text("id").primaryKey(),
+ householdId:text("household_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+ foodId:text("food_id").notNull().references(()=>foods.id,{onDelete:"cascade"}),
+ role:text("role",{enum:["front","label"]}).notNull(),
+ filename:text("filename").notNull(),originalFilename:text("original_filename").notNull(),originalMime:text("original_mime").notNull(),
+ addedBy:text("added_by").notNull().references(()=>user.id,{onDelete:"cascade"}),createdAt:timestamp("created_at"),
 });

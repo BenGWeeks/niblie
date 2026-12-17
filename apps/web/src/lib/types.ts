@@ -1,3 +1,4 @@
+export type IdentityRecognition = {model:string;referenceVersion?:string;status:"matched"|"uncertain";matches:{petId:string;similarity:number;margin:number;support:number;frames:number}[];referenceCount:number;maxVisibleAnimals:number;appearanceChecked?:boolean;presenceVerified?:boolean;appearanceModel?:string;reason:string};
 export type Pet = {
   id: string;
   name: string;
@@ -29,9 +30,18 @@ export type Recording = {
   startedAt: string;
   durationSeconds: number;
   source: string;
+  recognition?: IdentityRecognition | null;
+  frameLabels?: {index:number;seconds:number;label:string;source:"ai"|"human"}[];
   estimatedGrams?: number | null;
   confidence?: number | null;
   reviewed: boolean;
   identityReviewedAt?: string | null;
 };
 export type Household = { id: string; name: string; role: string };
+
+/** Human review always takes precedence over machine suggestions. */
+export function momentAnimalIds(recording: Recording): string[] {
+ const confirmed=recording.petIds?.length?recording.petIds:recording.petId?[recording.petId]:[];
+ if(recording.identityReviewedAt||confirmed.length||recording.animalReview==="none")return confirmed;
+ return recording.recognition?.matches.map(m=>m.petId)??[];
+}

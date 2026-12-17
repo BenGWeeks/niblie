@@ -19,7 +19,7 @@ export async function GET(request: Request) {
             petId === "unidentified"
               ? and(eq(recordings.animalReview,"unidentified"),isNull(recordings.petId), sql`json_array_length(${recordings.petIds}) = 0`)
               : petId === "no-animals" ? eq(recordings.animalReview,"none") : petId
-                ? or(eq(recordings.petId, petId), sql`exists (select 1 from json_each(${recordings.petIds}) where value = ${petId})`)
+                ? or(eq(recordings.petId, petId), sql`exists (select 1 from json_each(${recordings.petIds}) where value = ${petId})`, and(isNull(recordings.identityReviewedAt),sql`exists (select 1 from json_each(json_extract(${recordings.recognition}, '$.matches')) where json_extract(value, '$.petId') = ${petId})`))
                 : undefined,
           ),
         )

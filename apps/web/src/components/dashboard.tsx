@@ -26,6 +26,7 @@ import {
   Sprout,
   Video,
   Wifi,
+  Wheat,
   X,
 } from "lucide-react";
 import type { Device, Household, Pet, Recording } from "@/lib/types";
@@ -47,6 +48,7 @@ import Image from "next/image";
 
 type View =
   | "overview"
+  | "foods"
   | "devices"
   | "cameras"
   | "pets"
@@ -57,6 +59,7 @@ const nav = [
   { key: "overview", label: "At a glance", icon: Home },
   { key: "devices", label: "Devices", icon: Wifi },
   { key: "cameras", label: "Live cameras", icon: Camera },
+  { key: "foods", label: "Food", icon: Wheat },
   { key: "pets", label: "Our animals", icon: Heart },
   { key: "recordings", label: "Little moments", icon: Film },
   { key: "settings", label: "Household", icon: Settings },
@@ -96,7 +99,7 @@ export function Dashboard({
   const [message, setMessage] = useState("");
   const [momentDevice, setMomentDevice] = useState("");
   const [momentPet, setMomentPet] = useState("");
-  const [momentType, setMomentType] = useState("");
+  const [momentType, setMomentType] = useState("animal");
   const {
     data,
     error: loadError,
@@ -148,7 +151,7 @@ export function Dashboard({
     : momentDevice || momentPet
       ? (filteredClips?.recordings ?? [])
       : recordings;
-  const shownRecordings = candidateRecordings.filter(r => !momentType || (momentType === "animal" ? r.source === "animal-camera" && r.animalReview !== "none" : momentType === "motion" ? r.source === "motion-camera" : momentType === "none" ? r.animalReview === "none" : r.source === "scheduled-feed"));
+  const shownRecordings = candidateRecordings.filter(r => !momentType || (momentType === "animal" ? (r.source === "animal-camera" || !!r.petId || !!r.petIds?.length) && r.animalReview !== "none" : momentType === "motion" ? r.source === "motion-camera" : momentType === "none" ? r.animalReview === "none" : r.source === "scheduled-feed"));
   const home: Household | null = demo
     ? { id: "demo", name: "Clover Cottage", role: "owner" }
     : (data?.home ?? null);

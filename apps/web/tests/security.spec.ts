@@ -52,6 +52,9 @@ test("private endpoints require authentication", async ({ request }) => {
     "/api/v1/recording-settings",
     "/api/v1/recordings/unknown/frames",
     "/api/v1/foods",
+    "/api/v1/foods/unknown",
+    "/api/v1/foods/unknown/photos/unknown",
+    "/api/v1/recordings/unknown",
     "/api/v1/devices/unknown/food",
     "/api/v1/pets",
     "/api/v1/devices",
@@ -143,10 +146,42 @@ test("2FA enrollment is required, households are isolated and sign-in requires t
     expect((await bob.patch(petPath,{headers:{Origin:origin},data:{targetWeightKg:4}})).status()).toBe(404);
     expect((await alice.patch(petPath,{headers:{Origin:origin},data:{targetWeightKg:null}})).status()).toBe(200);
     expect((await (await alice.get(petPath)).json()).pet.targetWeightGrams).toBeNull();
+    const noteResponse=await alice.post(petPath+"/notes",{headers:{Origin:origin},data:{occurredOn:"2026-12-17",body:"General observation"}});
+    expect(noteResponse.status()).toBe(201);
+    const note=(await (await alice.get(petPath+"/notes")).json()).notes[0];
+    const notePath=petPath+"/notes/"+note.id;
+    expect((await bob.patch(notePath,{headers:{Origin:origin},data:{occurredOn:"2026-12-17",source:"",body:"Wrong home"}})).status()).toBe(404);
+    expect((await bob.delete(notePath,{headers:{Origin:origin}})).status()).toBe(404);
+    expect((await alice.patch(notePath,{headers:{Origin:origin},data:{occurredOn:"2026-12-17",source:"Observation",body:"Updated note"}})).status()).toBe(200);
+    expect((await (await alice.get(petPath+"/notes")).json()).notes[0].body).toBe("Updated note");
+    expect((await alice.delete(notePath,{headers:{Origin:origin}})).status()).toBe(200);
+    expect((await (await alice.get(petPath+"/notes")).json()).notes).toEqual([]);
     const foodResponse=await alice.post("/api/v1/foods",{headers:{Origin:origin},data:{name:"Test biscuits",sampleGrams:30,samplePieces:133}});
     expect(foodResponse.status()).toBe(201);
     const food=await foodResponse.json();
     expect(food.calibrationId).toBeTruthy();
+    {
+    const foodPath=`/api/v1/foods/${food.foodId}`;
+    expect((await bob.get(foodPath)).status()).toBe(404);
+    expect((await bob.patch(foodPath,{headers:{Origin:origin},data:{flavour:"Wrong household"}})).status()).toBe(404);
+    expect((await alice.patch(foodPath,{headers:{Origin:origin},data:{flavour:"Chicken",nutrition:{proteinPercent:30,energyKcalPer100g:350,sourceKind:"manual",reviewed:true}}})).status()).toBe(200);
+    expect((await (await alice.get(foodPath)).json()).food.nutrition).toMatchObject({proteinPercent:30,energyKcalPer100g:350,reviewed:true});
+    expect((await alice.patch(foodPath,{headers:{Origin:origin},data:{nutrition:{proteinPercent:130}}})).status()).toBe(400);
+    expect((await alice.patch(foodPath,{headers:{Origin:origin},data:{nutrition:{sourceUrl:"javascript:alert(1)"}}})).status()).toBe(400);
+    const packaging=await sharp({create:{width:64,height:64,channels:3,background:"#ece8d9"}}).png().toBuffer();
+    const uploaded=await alice.post(foodPath+"/photos",{headers:{Origin:origin},multipart:{role:"label",photo:{name:"synthetic-label.png",mimeType:"image/png",buffer:packaging}}});
+    expect(uploaded.status()).toBe(201);
+    const photoPath=foodPath+"/photos/"+(await uploaded.json()).id;
+    expect((await bob.get(photoPath)).status()).toBe(404);
+    expect((await bob.delete(photoPath,{headers:{Origin:origin}})).status()).toBe(404);
+    expect(await (await alice.get(photoPath+"?original=1")).body()).toEqual(packaging);
+    expect((await alice.get(photoPath)).headers()["content-type"]).toBe("image/webp");
+    expect((await alice.post(foodPath+"/photos",{headers:{Origin:origin},multipart:{role:"front",photo:{name:"bad.svg",mimeType:"image/svg+xml",buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')}}})).status()).toBe(400);
+    expect((await alice.delete(photoPath,{headers:{Origin:origin}})).status()).toBe(200);
+    expect((await alice.get(photoPath)).status()).toBe(404);
+    expect((await alice.post(foodPath+"/extract",{headers:{Origin:origin}})).status()).toBe(400);
+    }
+
     expect((await (await alice.get("/api/v1/foods")).json()).foods[0].calibrations[0]).toMatchObject({sampleGrams:30,samplePieces:133});
     expect((await (await bob.get("/api/v1/foods")).json()).foods).toEqual([]);
     expect((await alice.post("/api/v1/foods",{headers:{Origin:origin},data:{name:"No sample yet"}})).status()).toBe(201);
@@ -322,6 +357,15 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
     });
     expect(ingest.status(), await ingest.text()).toBe(201);
     const { id } = await ingest.json();
+    const shared=await owner.get(`/api/v1/recordings/${id}`);
+    expect(shared.status()).toBe(200);
+    const sharedData=await shared.json();
+    expect(sharedData.shareUrl).toBe(`${origin}/moments/${id}`);
+    expect(sharedData.recording).not.toHaveProperty("filename");
+    const signedOut=await visitor.get(`/moments/${id}`,{maxRedirects:0});
+    expect(signedOut.status()).toBe(307);
+    expect(signedOut.headers().location).toBe(`/login?next=${encodeURIComponent(`/moments/${id}`)}`);
+
     expect((await owner.get(`/api/bridge/recording-settings?deviceId=${deviceId}`)).status()).toBe(401);
     expect((await owner.get(`/api/bridge/recording-settings?deviceId=${deviceId}`,{headers:{Authorization:"Bearer isolated-test-only-bridge-token-2026"}})).status()).toBe(200);
     const frames=await owner.get(`/api/v1/recordings/${id}/frames`);
@@ -339,6 +383,21 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       data: { name: "Second fixture cat", species: "Cat" },
     });
     const secondPetId = (await secondAnimal.json()).pet.id;
+    const recognitionHeaders={Authorization:"Bearer isolated-test-only-bridge-token-2026"};
+    const recognitionPath=`/api/bridge/recognition?deviceId=${deviceId}`;
+    expect((await owner.get(recognitionPath)).status()).toBe(401);
+    expect((await visitor.get(recognitionPath)).status()).toBe(401);
+    expect((await (await owner.get(recognitionPath,{headers:recognitionHeaders})).json()).references).toEqual([]);
+    const suggestion={deviceId,recordingId:id,recognition:{model:"rtdetr-v2-r18+pet-reid-small-v1",referenceVersion:"a".repeat(64),status:"matched",matches:[{petId,similarity:.8,margin:.15,support:2,frames:3}],referenceCount:5,maxVisibleAnimals:1,appearanceChecked:true,appearanceModel:"fixture-local-model",reason:"Consistent visual match across sampled frames"}};
+    expect((await owner.patch("/api/bridge/recognition",{data:suggestion})).status()).toBe(401);
+    expect((await owner.patch("/api/bridge/recognition",{headers:recognitionHeaders,data:{...suggestion,recognition:{...suggestion.recognition,matches:[{...suggestion.recognition.matches[0],petId:randomUUID()}]}}})).status()).toBe(404);
+    expect((await owner.patch("/api/bridge/recognition",{headers:recognitionHeaders,data:suggestion})).status()).toBe(200);
+    const suggested=(await (await owner.get(`/api/v1/recordings/${id}`)).json()).recording;
+    expect(suggested.petIds).toEqual([]);
+    expect(suggested.identityReviewedAt).toBeNull();
+    expect(suggested.recognition.matches[0].petId).toBe(petId);
+    expect((await (await owner.get(`/api/v1/recordings?petId=${petId}`)).json()).recordings).toHaveLength(1);
+
     expect(
       (
         await (
@@ -364,6 +423,8 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       (await (await owner.get("/api/v1/recordings?petId=unidentified")).json())
         .recordings,
     ).toHaveLength(0);
+    expect((await owner.patch("/api/bridge/recognition",{headers:recognitionHeaders,data:suggestion})).status()).toBe(409);
+    expect((await (await owner.get(recognitionPath,{headers:recognitionHeaders})).json()).references.some((r:{id:string;source:string})=>r.id===id&&r.source==="confirmed-moment")).toBe(true);
     expect((await owner.patch(`/api/v1/recordings/${id}`, {
       headers: { Origin: origin }, data: { petIds: [petId, secondPetId] },
     })).status()).toBe(200);
@@ -400,6 +461,7 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
     });
     expect((await visitor.get(path)).status()).toBe(404);
     expect((await visitor.get(`/api/v1/recordings/${id}/frames`)).status()).toBe(404);
+    expect((await visitor.get(`/api/v1/recordings/${id}`)).status()).toBe(404);
     expect((await visitor.get(`/api/v1/devices/${deviceId}/food`)).status()).toBe(404);
     const foodResult=await owner.post("/api/v1/foods",{headers:{Origin:origin},data:{name:"Fixture food",sampleGrams:20,samplePieces:88}});
     const food=await foodResult.json();
@@ -408,9 +470,16 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
     expect((await owner.put(foodPath,{headers:{Origin:origin},data:{foodId:food.foodId,calibrationId:food.calibrationId}})).status()).toBe(200);
     expect((await (await owner.get(foodPath)).json()).assignments[0]).toMatchObject({foodId:food.foodId,calibrationId:food.calibrationId,endsAt:null});
     expect((await owner.put(foodPath,{headers:{Origin:origin},data:{foodId:food.foodId,calibrationId:randomUUID()}})).status()).toBe(404);
+    const calibrationPath=foodPath+"/calibration", sample={foodId:food.foodId,portionCount:1,portionPieces:48};
+    expect((await visitor.post(calibrationPath,{headers:{Origin:origin},data:sample})).status()).toBe(404);
+    expect((await owner.post(calibrationPath,{headers:{Origin:origin},data:{foodId:food.foodId,portionCount:1}})).status()).toBe(400);
+    expect((await owner.post(calibrationPath,{headers:{Origin:origin},data:sample})).status()).toBe(201);
+    const calibrated=await (await owner.get(foodPath)).json();
+    expect(calibrated.portionCalibrations[0]).toMatchObject({samplePortions:1,samplePieces:48,sampleMilligrams:null});
+    expect(calibrated.assignments.find((a:{endsAt:string|null})=>!a.endsAt).portionCalibrationId).toBe(calibrated.portionCalibrations[0].id);
     expect((await owner.put(foodPath,{headers:{Origin:origin},data:{foodId:null,calibrationId:null}})).status()).toBe(200);
     const history=(await (await owner.get(foodPath)).json()).assignments;
-    expect(history).toHaveLength(1);
+    expect(history).toHaveLength(2);
     expect(history[0].endsAt).not.toBeNull();
 
     expect((await visitor.patch(`/api/v1/devices/${deviceId}`, {headers:{Origin:origin},data:{name:"Wrong household",location:"Other"}})).status()).toBe(404);

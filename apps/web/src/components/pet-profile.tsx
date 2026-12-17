@@ -17,6 +17,7 @@ import {
 import { Line, Bar } from "react-chartjs-2";
 import { RecordingPlayer } from "./recording-player";
 import { MomentAnimals } from "./moment-animals";
+import { AnimalNotes } from "./animal-notes";
 import { PetPortrait } from "./pet-portrait";
 import { Button } from "./ui/button";
 import {
@@ -83,9 +84,7 @@ export function PetProfile({ id }: { id: string }) {
     "/api/v1/devices",
     read,
   );
-  const { data: healthNotes } = useSWR<{
-    notes: { id: string; occurredOn: string; source: string; body: string }[];
-  }>(base + "/notes", read);
+  const [mediaTab, setMediaTab] = useState<"gallery" | "moments">("gallery");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [video, setVideo] = useState<Recording | null>(null);
@@ -204,12 +203,14 @@ export function PetProfile({ id }: { id: string }) {
         <div className="profile-chart">
           <Line
             aria-label={`${pet.name}'s weight history`}
+            plugins={[{id: "targetWeight", afterDatasetsDraw(chart) {if (pet.targetWeightGrams == null) return; const y = chart.scales.y.getPixelForValue(pet.targetWeightGrams / 1000), {left, right, top, bottom} = chart.chartArea; if (y < top || y > bottom) return; const ctx = chart.ctx; ctx.save(); ctx.strokeStyle = "#a16a28"; ctx.lineWidth = 2; ctx.setLineDash([7,5]); ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke(); ctx.restore(); }}]}
+
             data={{
               labels: history.map((w) =>
                 date(w.measuredAt),
               ),
               datasets: [
-                ...(pet.targetWeightGrams != null ? [{label:"Target (kg)", data:history.map(() => pet.targetWeightGrams! / 1000),borderColor:"#b68142",borderDash:[6,4],pointRadius:0}] : []),
+
                 {
                   label: "Weight (kg)",
                   data: history.map((w) => w.grams / 1000),
@@ -221,26 +222,13 @@ export function PetProfile({ id }: { id: string }) {
             }}
             options={{
               maintainAspectRatio: false,
-              scales: { y: { title: { display: true, text: "kg" } } },
+              scales: { y: { title: { display: true, text: "kg" }, ...(pet.targetWeightGrams != null ? {suggestedMin: pet.targetWeightGrams / 1000 - 0.2, suggestedMax: pet.targetWeightGrams / 1000 + 0.2} : {}) } },
             }}
           />
         </div>
         {!history.length && <p>No measured weights yet.</p>}
       </section>
-      {!!healthNotes?.notes.length && (
-        <section className="profile-panel">
-          <h2>Health notes</h2>
-          {healthNotes.notes.map((note) => (
-            <details key={note.id}>
-              <summary>
-                {date(note.occurredOn)} ·{" "}
-                {note.source}
-              </summary>
-              <p>{note.body}</p>
-            </details>
-          ))}
-        </section>
-      )}
+      <AnimalNotes id={id} editable={canEdit}/>
       <section className="profile-panel">
         <h2>Feeding activity</h2>
         <p>
@@ -276,18 +264,19 @@ export function PetProfile({ id }: { id: string }) {
           recordings.
         </p>
       </section>
-      <section className="profile-panel">
+      <div className="animal-media-tabs" role="tablist" aria-label="Animal media">{(["gallery", "moments"] as const).map(tab => <button key={tab} role="tab" id={`animal-${tab}-tab`} aria-controls={`animal-${tab}-panel`} aria-selected={mediaTab === tab} tabIndex={mediaTab === tab ? 0 : -1} onKeyDown={e => {if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {e.preventDefault(); const next = e.key === "Home" ? "gallery" : e.key === "End" ? "moments" : tab === "gallery" ? "moments" : "gallery"; setMediaTab(next); document.getElementById(`animal-${next}-tab`)?.focus();}}} onClick={() => setMediaTab(tab)}>{tab === "gallery" ? "Gallery" : "Moments"}</button>)}</div>
+      <section className="profile-panel" role="tabpanel" id="animal-gallery-panel" aria-labelledby="animal-gallery-tab" hidden={mediaTab !== "gallery"}>
         <div className="profile-section-heading">
           <div>
-            <h2>Reference photos</h2>
-            <p>Photos for training recognition locally.</p>
+            <h2>Gallery</h2>
+            <p>Approved photos and confirmed moments help local recognition.</p><p>{references?.photos.filter(p=>p.approved).length??0} approved gallery photos · {moments.filter(r=>r.identityReviewedAt&&r.animalReview==="animals").length} confirmed moments</p>
           </div>
           {canEdit && (
             <Button
               variant="outline"
               size="icon"
-              aria-label="Add training photos"
-              title="Add training photos"
+              aria-label="Add gallery photos"
+              title="Add gallery photos"
               disabled={busy}
               onClick={() => input.current?.click()}
             >
@@ -303,7 +292,7 @@ export function PetProfile({ id }: { id: string }) {
               accept="image/jpeg,image/png,image/webp"
               multiple
               hidden
-              aria-label={`Reference photos for ${pet.name}`}
+              aria-label={`Gallery photos for ${pet.name}`}
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = "";
@@ -335,7 +324,7 @@ export function PetProfile({ id }: { id: string }) {
             <figure key={p.id}>
               <Image
                 src={base + "/references/" + p.id}
-                alt={`${pet.name} reference photo`}
+                alt={`${pet.name} gallery photo`}
                 width={240}
                 height={180}
                 unoptimized
@@ -378,8 +367,8 @@ export function PetProfile({ id }: { id: string }) {
                       <Check size={16} />
                     )}{" "}
                     {p.approved
-                      ? "Approved for training"
-                      : "Approve for training"}
+                      ? "Approved for recognition"
+                      : "Approve for recognition"}
                   </Button>
                   <Button
                     className="gallery-profile"
@@ -445,7 +434,7 @@ export function PetProfile({ id }: { id: string }) {
           ))}
         </div>
       </section>
-      <section className="profile-panel">
+      <section className="profile-panel" role="tabpanel" id="animal-moments-panel" aria-labelledby="animal-moments-tab" hidden={mediaTab !== "moments"}>
         <h2>{pet.name}’s little moments</h2>
         <p>
           Correct the animal label when a recording has been assigned

@@ -64,3 +64,17 @@ Each feeder has a Currently feeding selector backed by a household food library.
 Adding food may include a weighed/count sample (10, 20, 30 g or custom).
 Food assignments and sample calibrations retain their history. Biscuit mass
 calibration does not establish how much food an animal actually ate.
+
+Private moment sharing uses a normal authenticated route. Share opens the system
+share sheet where available; Copy link writes the same URL to the clipboard.
+A link grants no access on its own: recipients still need their own account,
+two-factor enrollment and membership in the owning household. Login preserves
+only explicitly allowed local return paths. Link previews contain no private
+animal identity, thumbnail or video. APP_PUBLIC_URL must be reachable by the
+recipient; localhost and LAN addresses do not enable remote family access.
+
+Animal profiles have separate Gallery and Moments tabs. Notes are general dated
+observations, with an optional source; editors can add, edit and remove them.
+Removing a note requires confirmation. Every note mutation is scoped to the
+animal and household. The target weight appears as a dashed horizontal line
+across the complete chart, including profiles with a single measured weight.

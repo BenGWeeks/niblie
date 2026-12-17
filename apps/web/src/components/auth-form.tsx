@@ -1,4 +1,5 @@
 "use client";
+import { safeNext } from "@/lib/safe-next";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,7 +15,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   const [busy, setBusy] = useState(false);
   function nextPath() {
     const next = new URLSearchParams(window.location.search).get("next") ?? "";
-    return /^\/invite\/[a-zA-Z0-9_-]+$/.test(next) ? next : "/app";
+    return safeNext(next);
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

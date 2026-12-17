@@ -21,6 +21,7 @@ jobs:
         working-directory: apps/web
       - run: bun install --frozen-lockfile
         working-directory: apps/mobile
+      - run: bun test services/recognition/matching.test.ts
       - run: bun run check
       - run: bunx playwright install --with-deps chromium
         working-directory: apps/web

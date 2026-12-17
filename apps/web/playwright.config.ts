@@ -16,6 +16,7 @@ export default defineConfig({
           DATABASE_URL: "file:./data/test.db",
           NIBLIE_NEXT_DIST_DIR: ".next-test",
           BETTER_AUTH_URL: "http://localhost:3001",
+          APP_PUBLIC_URL: "http://localhost:3001",
           BETTER_AUTH_SECRET:
             "isolated-test-only-secret-keep-out-of-production-2026",
           ALLOW_SIGNUP: "true",
@@ -25,6 +26,8 @@ export default defineConfig({
           RECORDINGS_DIR: "./data/test-recordings",
           PET_PHOTOS_DIR: "./data/test-pet-photos",
           PET_REFERENCE_DIR: "./data/test-pet-references",
+          FOOD_PHOTOS_DIR: "./data/test-food-photos",
+          LOCAL_VISION_URL: "http://127.0.0.1:1",
         },
       },
   reporter: "list",
