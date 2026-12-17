@@ -1,0 +1,20 @@
+{
+  "name": "niblie",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "bun@1.4.1",
+  "scripts": {
+    "dev": "bun --cwd apps/web dev",
+    "build": "bun --cwd apps/web build",
+    "check": "bun --cwd apps/web typecheck && bun --cwd apps/web lint && bun --cwd apps/mobile typecheck && bun --cwd apps/mobile lint",
+    "db:migrate": "bun --cwd apps/web db:migrate",
+    "mobile": "bun --cwd apps/mobile start",
+    "bridge:install": "bun services/bridge/install.ts",
+    "bridge:start": "bun services/bridge/start.ts",
+    "bridge:inspect": "bun services/bridge/inspect.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "prettier": "^3.10.3"
+  }
+}

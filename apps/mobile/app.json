@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Niblie",
+    "slug": "niblie",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/niblie-cat-icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.niblie.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false,
+      "package": "org.niblie.app"
+    },
+    "web": {
+      "favicon": "./assets/niblie-cat-icon.png"
+    },
+    "scheme": "niblie",
+    "plugins": [
+      "expo-secure-store",
+      "expo-router",
+      "expo-build-properties"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      }
+    }
+  }
+}

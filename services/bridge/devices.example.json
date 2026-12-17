@@ -1,0 +1,5 @@
+{
+  "cameras": [
+    { "name": "Kitchen feeder", "streamKey": "kitchen", "host": "192.0.2.10", "uid": "REPLACE_WITH_20_CHAR_CAMERA_UID" }
+  ]
+}

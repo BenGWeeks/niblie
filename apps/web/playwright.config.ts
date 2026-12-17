@@ -1,0 +1,31 @@
+import { defineConfig } from "@playwright/test";
+export default defineConfig({
+  testDir: "./tests",
+  fullyParallel: false,
+  workers: 1,
+  use: { baseURL: process.env.TEST_BASE_URL ?? "http://localhost:3001" },
+  webServer: process.env.TEST_BASE_URL
+    ? undefined
+    : {
+        command:
+          "bun run db:migrate && bun run build && bun run start -- --hostname 127.0.0.1 --port 3001",
+        url: "http://localhost:3001",
+        reuseExistingServer: false,
+        timeout: 120000,
+        env: {
+          DATABASE_URL: "file:./data/test.db",
+          NIBLIE_NEXT_DIST_DIR: ".next-test",
+          BETTER_AUTH_URL: "http://localhost:3001",
+          BETTER_AUTH_SECRET:
+            "isolated-test-only-secret-keep-out-of-production-2026",
+          ALLOW_SIGNUP: "true",
+          TRUSTED_ORIGINS: "",
+          CAMERA_STREAM_BINDINGS: "{}",
+          BRIDGE_INGEST_TOKEN: "isolated-test-only-bridge-token-2026",
+          RECORDINGS_DIR: "./data/test-recordings",
+          PET_PHOTOS_DIR: "./data/test-pet-photos",
+          PET_REFERENCE_DIR: "./data/test-pet-references",
+        },
+      },
+  reporter: "list",
+});

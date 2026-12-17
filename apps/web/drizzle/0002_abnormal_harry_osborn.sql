@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `device_stream_key_unique` ON `device` (`stream_key`);

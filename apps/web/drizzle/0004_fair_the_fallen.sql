@@ -1,0 +1,1 @@
+ALTER TABLE `pet` ADD `photo_filename` text;

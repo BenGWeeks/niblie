@@ -1,0 +1,1 @@
+ALTER TABLE `pet` ADD `sex` text DEFAULT 'unknown' NOT NULL;

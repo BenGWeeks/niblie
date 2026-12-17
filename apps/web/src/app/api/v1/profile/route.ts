@@ -1,0 +1,8 @@
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { apiError, identity, sameOrigin } from "@/lib/access";
+import { db } from "@/lib/db";
+import { user, userPreferences } from "@/lib/schema";
+import { nostrProfile } from "@/lib/nostr-profile";
+export async function GET(request:Request){try{const ctx=await identity(request.headers);const [person]=await db.select({id:user.id,name:user.name,email:user.email,image:user.image}).from(user).where(eq(user.id,ctx.user.id));const [preferences]=await db.select({nostrUrl:userPreferences.nostrUrl}).from(userPreferences).where(eq(userPreferences.userId,ctx.user.id));return Response.json({...person,nostrUrl:preferences?.nostrUrl??null},{headers:{"Cache-Control":"private, no-store"}});}catch(e){return apiError(e);}}
+export async function PATCH(request:Request){try{sameOrigin(request);const ctx=await identity(request.headers);const data=z.object({name:z.string().trim().min(1).max(100).optional(),nostrNpub:z.string().regex(/^npub1[023456789acdefghjklmnpqrstuvwxyz]{58}$/).optional(),useNostrImage:z.boolean().optional()}).parse(await request.json());const resolved=data.nostrNpub?await nostrProfile(data.nostrNpub):undefined;await db.update(user).set({...(data.name?{name:data.name}:{}),...(data.useNostrImage&&resolved?.image?{image:resolved.image}:{}),updatedAt:new Date()}).where(eq(user.id,ctx.user.id));if(resolved)await db.insert(userPreferences).values({userId:ctx.user.id,nostrUrl:resolved.url}).onConflictDoUpdate({target:userPreferences.userId,set:{nostrUrl:resolved.url}});return Response.json({saved:true});}catch(e){return apiError(e);}}

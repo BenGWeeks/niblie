@@ -1,0 +1,71 @@
+= Niblie moment layout options
+:toc:
+
+== Shared controls
+
+All views use the household's private recordings and the user's date/time
+preferences. Clicking a thumbnail or identity action opens the same moment
+player with animal choices, No animals and I'm not sure. Changes require an
+editor, admin or owner. The device page scopes every view to that device.
+
+----
+Little moments                    [By day] [Timeline] [Day cards]
+Animal [All v]  Event [All v]  Review [All v]  From [date] To [date]
+----
+
+== Option 1: By day (default)
+
+----
+Calendar  Today · 17/12/2026       6
++-----------------+ +-----------------+ +-----------------+
+| video thumbnail | | video thumbnail | | video thumbnail |
+| 19:20      30s  | | 18:45      30s  | | 18:10      30s  |
+| Animal portrait | | Movement        | | Animal portrait |
++-----------------+ +-----------------+ +-----------------+
+Calendar  16/12/2026              3
++-----------------+ +-----------------+
+| video thumbnail | | video thumbnail |
++-----------------+ +-----------------+
+----
+
+Best for browsing images while keeping day boundaries clear.
+
+== Option 2: Timeline
+
+----
+Calendar  Today · 17/12/2026
++-------------+------------------------------------------+
+| thumbnail   | 19:20  Animal detected   (portrait) Review|
++-------------+------------------------------------------+
+| thumbnail   | 18:45  Movement          Who's visiting?  |
++-------------+------------------------------------------+
+----
+
+Best for scanning many events quickly. Portraits and review remain visible.
+
+== Option 3: Day cards
+
+----
+v  Calendar  Today                         6 moments
+   +-----------------+ +-----------------+ +-----------------+
+   | video thumbnail | | video thumbnail | | video thumbnail |
+   +-----------------+ +-----------------+ +-----------------+
+>  Calendar  16/12/2026                     3 moments
+>  Calendar  15/12/2026                     8 moments
+----
+
+Best for a longer history: each day can be expanded or collapsed.
+
+== Responsive behaviour
+
+Filters wrap on narrow screens. Timeline thumbnails shrink before text.
+Moment cards preserve 16:9 thumbnails. Review dialogs centre in the viewport;
+compact desktop layouts keep decisions visible without scrolling. On short
+screens, actions remain accessible at the bottom of the dialog.
+
+== Event semantics
+
+Movement is not a confirmed animal visit. An AI presence result is not a
+human-confirmed identity. Scheduled feed windows need a verified schedule
+source before recording is activated; a placeholder filter never fabricates
+feed events. A missing animal detection does not establish food consumption.

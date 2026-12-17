@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/.next*
+**/.env*
+**/data
+**/*.local.json
+**/.expo
+**/dist*
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.bridge
+apps/mobile
+docs
+**/*.log

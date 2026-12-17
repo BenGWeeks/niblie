@@ -1,0 +1,1 @@
+ALTER TABLE `recording` ADD `pet_ids` text DEFAULT '[]' NOT NULL;

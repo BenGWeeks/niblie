@@ -1,0 +1,66 @@
+# Animal profiles and reference photos
+
+Open an animal's portrait or name to see its private profile. Owners, admins and editors
+can add a date of birth, upload a profile photo and record measured weights in
+kilograms with a measurement date. The web chart uses recorded measurements;
+the app never invents dates, weights or food intake.
+
+Little moments can be filtered by device or animal, including unidentified clips.
+Owners, admins and editors can change a recording's animal label in the library or on the
+animal profile. Corrections verify identity only; they do not approve food intake
+estimates. The database records who last corrected identity and when. Only clips
+currently labelled as an animal appear in that animal's profile.
+
+The feeding activity chart counts labelled recordings over 14 UTC days, from the
+latest 100 matching clips. It does not count meals or show grams eaten. Automatic
+recognition and calibrated food-intake estimation are not running yet.
+
+## Add training references
+
+In the web profile choose **Add training photos** and select one or more JPEG,
+PNG or WebP images. The Android/iOS source includes a native system photo picker
+for the same reference library. A native rebuild is required after installing
+the image-picker module. Pick clear, varied views of just the named animal;
+exclude ambiguous group photos and near-duplicate bursts when possible.
+
+Reference uploads do not replace the profile photo. Each image is labelled with
+the selected animal and household. Original upload bytes are retained privately for download. Separate display
+previews are oriented, resized within 1600×1600 and re-encoded to WebP. No generative image
+edits, cut-outs or effects are applied. Files remain outside Git in private data
+storage. Every read/write requires a 2FA session and the correct household;
+uploads and removals additionally require owner/admin/editor access.
+
+Uploading creates a dataset, not a trained model. A future local recognition
+worker can consume approved references and corrections. It must preserve the
+distinction between uncertain predictions and human-confirmed identity, and
+must not derive grams eaten from recording duration.
+
+Back up the database together with `data/pet-photos`, `data/pet-references` and
+`data/recordings`. Setting `PET_PHOTOS_DIR`, `PET_REFERENCE_DIR` or `RECORDINGS_DIR`
+changes the corresponding location. Keep these directories private.
+
+A moment can contain multiple animals. The photo chips link to each profile;
+**Who’s visiting?** opens the private clip with portrait choices. Selecting
+animals records a human identity correction. It does not retrain a model or
+approve an intake estimate. All selected animals must belong to the household.
+
+The thumbnail and identity action open the same centred **A little moment**
+dialog. **No animals** is an explicit human observation, separate from
+**I’m not sure**, which leaves identity unresolved. The former clears animal
+links but retains the clip and its audit information. The library provides a
+**No animals** filter. Save failures preserve the selection and show a red alert.
+
+Display preferences under My profile default to United Kingdom dates,
+24-hour time and Europe/London. Per-user date order, clock and timezone are
+stored separately from notification preferences. Calendar dates such as a
+birthday stay on their original day when a timezone changes.
+
+Target weights are stored separately from measured weights, in integer grams.
+Editors can change or clear a target on the animal profile; the weight chart
+shows the goal as a dashed line. A target never changes a feeding schedule or
+triggers dispensing. Targets are household-entered goals, not AI medical advice.
+
+Each feeder has a Currently feeding selector backed by a household food library.
+Adding food may include a weighed/count sample (10, 20, 30 g or custom).
+Food assignments and sample calibrations retain their history. Biscuit mass
+calibration does not establish how much food an animal actually ate.

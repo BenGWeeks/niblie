@@ -1,0 +1,1 @@
+ALTER TABLE `pet` ADD `target_weight_grams` integer;
