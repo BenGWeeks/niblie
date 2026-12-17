@@ -17,6 +17,7 @@ import {
 import { Line, Bar } from "react-chartjs-2";
 import { RecordingPlayer } from "./recording-player";
 import { MomentAnimals } from "./moment-animals";
+import { targetWeightPlugin } from "./weight-target";
 import { AnimalNotes } from "./animal-notes";
 import { PetPortrait } from "./pet-portrait";
 import { Button } from "./ui/button";
@@ -203,7 +204,7 @@ export function PetProfile({ id }: { id: string }) {
         <div className="profile-chart">
           <Line
             aria-label={`${pet.name}'s weight history`}
-            plugins={[{id: "targetWeight", afterDatasetsDraw(chart) {if (pet.targetWeightGrams == null) return; const y = chart.scales.y.getPixelForValue(pet.targetWeightGrams / 1000), {left, right, top, bottom} = chart.chartArea; if (y < top || y > bottom) return; const ctx = chart.ctx; ctx.save(); ctx.strokeStyle = "#a16a28"; ctx.lineWidth = 2; ctx.setLineDash([7,5]); ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke(); ctx.restore(); }}]}
+            plugins={[targetWeightPlugin]}
 
             data={{
               labels: history.map((w) =>
@@ -222,6 +223,7 @@ export function PetProfile({ id }: { id: string }) {
             }}
             options={{
               maintainAspectRatio: false,
+              plugins: {targetWeight:{kilograms:pet.targetWeightGrams!=null?pet.targetWeightGrams/1000:null}},
               scales: { y: { title: { display: true, text: "kg" }, ...(pet.targetWeightGrams != null ? {suggestedMin: pet.targetWeightGrams / 1000 - 0.2, suggestedMax: pet.targetWeightGrams / 1000 + 0.2} : {}) } },
             }}
           />

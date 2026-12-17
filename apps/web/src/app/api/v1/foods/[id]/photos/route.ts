@@ -5,6 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { z } from "zod";
 import { apiError, HttpError, requireEditor, sameOrigin } from "@/lib/access";
+import { boundedFormData } from "@/lib/bounded-request";
 import { foodAccess } from "@/lib/food-access";
 import { db } from "@/lib/db";
 import { foodPhotos } from "@/lib/schema";
@@ -32,7 +33,7 @@ export async function POST(
         400,
         "Keep up to 12 packaging photos per food. Remove an older photo first.",
       );
-    const form = await request.formData(),
+    const form = await boundedFormData(request,17*1024*1024),
       file = form.get("photo"),
       role = z.enum(["front", "label"]).parse(form.get("role"));
     if (!(file instanceof File) || !file.size || file.size > 16 * 1024 * 1024)

@@ -259,3 +259,12 @@ export const foodPhotos = sqliteTable("food_photo", {
  filename:text("filename").notNull(),originalFilename:text("original_filename").notNull(),originalMime:text("original_mime").notNull(),
  addedBy:text("added_by").notNull().references(()=>user.id,{onDelete:"cascade"}),createdAt:timestamp("created_at"),
 });
+
+// Intentionally independent of household/photo foreign keys: cleanup survives deletion.
+export const foodPhotoCleanup = sqliteTable("food_photo_cleanup", {
+ id:text("id").primaryKey(),
+ filename:text("filename").notNull(),
+ createdAt:timestamp("created_at"),
+ attempts:integer("attempts").notNull().default(0),
+ lastAttemptAt:integer("last_attempt_at",{mode:"timestamp_ms"}),
+});

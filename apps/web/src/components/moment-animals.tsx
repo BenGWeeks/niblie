@@ -15,10 +15,11 @@ function Portrait({pet}:{pet:Pet}) {
 export function MomentAnimals({recording,pets,editable,onSaved}:{recording:Recording;pets:Pet[];editable:boolean;onSaved:()=>Promise<unknown>}) {
   const [open,setOpen]=useState(false);
   const animals=pets.filter(p=>identities(recording).includes(p.id));
-  const suggested=!recording.identityReviewedAt&&!!recording.recognition?.matches.length;
-  const reviewed=!!recording.identityReviewedAt||recording.animalReview==="none";
+  const hasExplicitIdentity=!!(recording.petId||recording.petIds?.length);
+  const suggested=!recording.identityReviewedAt&&!hasExplicitIdentity&&!!recording.recognition?.matches.length;
+  const reviewed=hasExplicitIdentity||!!recording.identityReviewedAt||recording.animalReview==="none";
   return <div className="moment-animals">
-    {recording.source==="animal-camera"&&!recording.identityReviewedAt&&<span className="ai-detection-badge" title={suggested?"Visual identity match from approved photos and confirmed moments; needs your confirmation":recording.recognition?.reason??"AI detected an animal; identity has not been determined"} aria-label={suggested?"AI suggested identity":"AI detected an animal"}><Sparkles size={13}/> {suggested?"AI match":"AI"}</span>}
+    {recording.source==="animal-camera"&&!recording.identityReviewedAt&&!hasExplicitIdentity&&<span className="ai-detection-badge" title={suggested?"Visual identity match from approved photos and confirmed moments; needs your confirmation":recording.recognition?.reason??"AI detected an animal; identity has not been determined"} aria-label={suggested?"AI suggested identity":"AI detected an animal"}><Sparkles size={13}/> {suggested?"AI match":"AI"}</span>}
     <div className="moment-pet-links">{animals.map(p=><Link key={p.id} href={`/app/pets/${p.id}`} className={`moment-pet-chip ${suggested?"is-ai-suggestion":""}`} title={suggested?"AI suggestion — please confirm":"Confirmed identity"} aria-label={`View ${p.name}'s profile`}><Portrait pet={p}/><span>{p.name}</span></Link>)}</div>
     {recording.animalReview==="none"&&<span className="moment-pet-chip"><EyeOff size={18}/> No animals</span>}
     {editable?<button className="moment-identify" onClick={()=>setOpen(true)} aria-label={reviewed?"Review animals in this moment":suggested?"Confirm suggested animals":"Who’s visiting?"}>{reviewed?<Pencil size={14}/>:<Sparkles size={16}/>} {reviewed?"Review":suggested?"Confirm":"Who’s visiting?"}</button>:!reviewed&&<span className="muted">Unidentified visitor</span>}
@@ -49,9 +50,9 @@ export function MomentDialog({recording,pets,editable,onSaved,onClose}:{recordin
     {mediaError&&<div className="inline-error" role="alert"><AlertCircle size={22}/><div><strong>We couldn’t play this moment.</strong><p>The video may be temporarily unavailable. Try loading it again.</p><Button variant="outline" onClick={()=>{setMediaError(false);setReady(false);video.current?.load();}}><RefreshCw size={16}/> Retry playback</Button></div></div>}
     <MomentKeyframes id={recording.id} onSeek={seconds=>{if(video.current){video.current.currentTime=seconds;video.current.pause();}}}/>
     <h3 className="moment-review-title">Who’s visiting?</h3>
-    {!recording.identityReviewedAt&&recording.recognition?.matches.length? <p className="identity-suggestion-info"><Sparkles size={16}/> AI suggests {pets.filter(p=>recording.recognition!.matches.some(m=>m.petId===p.id)).map(p=>p.name).join(" and ")}, using approved gallery photos and confirmed moments. Please check before saving.</p> : null}
+    {!recording.identityReviewedAt&&!recording.petId&&!recording.petIds?.length&&recording.recognition?.matches.length? <p className="identity-suggestion-info"><Sparkles size={16}/> AI suggests {pets.filter(p=>recording.recognition!.matches.some(m=>m.petId===p.id)).map(p=>p.name).join(" and ")}, using approved gallery photos and confirmed moments. Please check before saving.</p> : null}
     <p>{editable?"Choose everyone you can see, or confirm that no animals appear.":"The animals currently identified in this moment."}</p>
-    {!recording.identityReviewedAt&&recording.recognition?.status==="uncertain"?<p className="muted">AI could not make a reliable identity match. Confirming who is here helps future matching.</p>:null}
+    {!recording.identityReviewedAt&&!recording.petId&&!recording.petIds?.length&&recording.recognition?.status==="uncertain"?<p className="muted">AI could not make a reliable identity match. Confirming who is here helps future matching.</p>:null}
     {editable?<>
       <div className="animal-review-choices">{pets.map(p=><button key={p.id} type="button" aria-pressed={selected.includes(p.id)} onClick={()=>{setNoAnimals(false);setSelected(s=>s.includes(p.id)?s.filter(id=>id!==p.id):[...s,p.id]);}}><Portrait pet={p}/><span>{p.name}</span>{selected.includes(p.id)&&<Check size={16}/>}</button>)}</div>
       <div className="animal-review-outcomes"><button type="button" aria-pressed={noAnimals} onClick={()=>{setSelected([]);setNoAnimals(true);}}><EyeOff size={18}/> No animals</button><button type="button" aria-pressed={!noAnimals&&!selected.length} onClick={()=>{setSelected([]);setNoAnimals(false);}}><CircleHelp size={18}/> I’m not sure</button></div>

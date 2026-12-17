@@ -43,3 +43,9 @@ portion samples for that device and food. Portion samples can contain a count,
 a measured weight, or both. Weight inferred from biscuit count is explicitly an
 estimate. Saving a calibration never dispenses food. Calibration updates retain
 previous assignments and measurements for historical interpretation.
+
+Deleting a packaging photo queues private original and preview files for removal
+in the same database transaction. A background cleanup retries filesystem failures;
+household deletion uses the same queue through a database trigger. Keep the
+`queue_deleted_food_photo` trigger when rebuilding the food-photo table in future
+migrations, and back up the cleanup table with the database.

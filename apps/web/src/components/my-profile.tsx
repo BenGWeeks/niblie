@@ -39,6 +39,8 @@ export function MyProfile() {
         onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
+          const linkedNpub=data.nostrUrl?.match(/npub1[a-z0-9]+/)?.[0]??"", enteredNpub=String(f.get("npub")??"").trim();
+          const refresh=(e.nativeEvent as SubmitEvent).submitter?.getAttribute("name")==="refreshNostr";
           setBusy(true);
           setMessage("");
           try {
@@ -47,9 +49,9 @@ export function MyProfile() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 name: f.get("name"),
-                ...(f.get("npub")
+                ...(enteredNpub && (enteredNpub!==linkedNpub||refresh)
                   ? {
-                      nostrNpub: f.get("npub"),
+                      nostrNpub: enteredNpub,
                       useNostrImage: !!f.get("useNostrImage"),
                     }
                   : {}),
@@ -92,7 +94,7 @@ export function MyProfile() {
             </a>
           </p>
         )}
-        <Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button>
+        <div className="dialog-actions"><Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button>{data.nostrUrl&&<Button name="refreshNostr" type="submit" variant="outline" disabled={busy}>Refresh Nostr photo</Button>}</div>
         <p role="status">{message}</p>
       </form>
       <DisplaySettings/>

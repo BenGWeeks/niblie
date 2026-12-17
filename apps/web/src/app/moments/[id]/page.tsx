@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { PrivateCache } from "@/components/private-cache";
 import { DatePreferences } from "@/components/date-preferences";
 import { Dashboard } from "@/components/dashboard";
 import { SharedMoment } from "@/components/shared-moment";
@@ -20,10 +21,10 @@ export default async function Page({
   if (!session) redirect(`/login?next=${next}`);
   if (!session.user.twoFactorEnabled) redirect(`/security?next=${next}`);
   return (
-    <DatePreferences>
+    <PrivateCache cacheKey={`${session.user.id}:${session.session.id}:${session.session.activeOrganizationId??""}`}><DatePreferences>
       <Dashboard view="recordings">
         <SharedMoment id={id} />
       </Dashboard>
-    </DatePreferences>
+    </DatePreferences></PrivateCache>
   );
 }

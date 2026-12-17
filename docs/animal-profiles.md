@@ -12,12 +12,13 @@ estimates. The database records who last corrected identity and when. Only clips
 currently labelled as an animal appear in that animal's profile.
 
 The feeding activity chart counts labelled recordings over 14 UTC days, from the
-latest 100 matching clips. It does not count meals or show grams eaten. Automatic
-recognition and calibrated food-intake estimation are not running yet.
+latest 100 matching clips. It does not count meals or show grams eaten. Experimental local identity suggestions are available; calibrated food-intake
+estimation is not implemented. See [recognition](recognition.md) for the models
+and their limits.
 
-## Add training references
+## Add gallery references
 
-In the web profile choose **Add training photos** and select one or more JPEG,
+In the web profile choose **Add gallery photos** and select one or more JPEG,
 PNG or WebP images. The Android/iOS source includes a native system photo picker
 for the same reference library. A native rebuild is required after installing
 the image-picker module. Pick clear, varied views of just the named animal;
@@ -30,10 +31,11 @@ edits, cut-outs or effects are applied. Files remain outside Git in private data
 storage. Every read/write requires a 2FA session and the correct household;
 uploads and removals additionally require owner/admin/editor access.
 
-Uploading creates a dataset, not a trained model. A future local recognition
-worker can consume approved references and corrections. It must preserve the
-distinction between uncertain predictions and human-confirmed identity, and
-must not derive grams eaten from recording duration.
+Uploading alone does not approve a reference. The local recognition worker uses
+approved gallery photos and suitable human-confirmed moment labels to update its
+example library, without fine-tuning model weights. Uncertain suggestions remain
+separate from human-confirmed identity. Grams eaten cannot be derived from
+recording duration.
 
 Back up the database together with `data/pet-photos`, `data/pet-references` and
 `data/recordings`. Setting `PET_PHOTOS_DIR`, `PET_REFERENCE_DIR` or `RECORDINGS_DIR`

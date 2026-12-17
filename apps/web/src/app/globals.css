@@ -646,12 +646,16 @@ input[type="checkbox"] {
   position: fixed;
   width: 232px;
   inset: 0 auto 0 0;
+  overflow-y: auto;
   background: #fff;
   border-right: 1px solid var(--line);
   padding: 32px 19px 22px;
   display: flex;
   flex-direction: column;
   z-index: 20;
+}
+.sidebar > * {
+  flex-shrink: 0;
 }
 .sidebar > .wordmark {
   padding: 0 12px;
@@ -2732,3 +2736,5 @@ input:not([type=checkbox]):not([type=radio]),select,textarea { font-size:16px; }
 .moment-pet-chip.is-ai-suggestion {border-color:#b9a1d5;background:#f4effb;}
 .identity-suggestion-info {display:flex;gap:8px;align-items:flex-start;padding:10px 12px;background:#f4effb;border-radius:10px;color:#57327c;font-size:14px;}
 .identity-suggestion-info svg,.ai-detection-badge {flex-shrink:0;}
+
+.calibration-fields {border:0;padding:0;margin:0;min-width:0;display:grid;gap:14px;}

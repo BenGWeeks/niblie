@@ -3,7 +3,7 @@ export default defineConfig({
   testDir: "./tests",
   fullyParallel: false,
   workers: 1,
-  use: { baseURL: process.env.TEST_BASE_URL ?? "http://localhost:3001" },
+  use: { actionTimeout: 10000, navigationTimeout: 15000, baseURL: process.env.TEST_BASE_URL ?? "http://localhost:3001" },
   webServer: process.env.TEST_BASE_URL
     ? undefined
     : {
@@ -27,6 +27,7 @@ export default defineConfig({
           PET_PHOTOS_DIR: "./data/test-pet-photos",
           PET_REFERENCE_DIR: "./data/test-pet-references",
           FOOD_PHOTOS_DIR: "./data/test-food-photos",
+          PHOTO_CLEANUP_INTERVAL_MS: "1000",
           LOCAL_VISION_URL: "http://127.0.0.1:1",
         },
       },

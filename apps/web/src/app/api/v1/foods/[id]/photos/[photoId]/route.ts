@@ -1,7 +1,8 @@
-import { readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { apiError, HttpError, requireEditor, sameOrigin } from "@/lib/access";
+import { drainPhotoCleanup } from "@/lib/photo-cleanup";
 import { foodAccess } from "@/lib/food-access";
 import { db } from "@/lib/db";
 import { foodPhotos } from "@/lib/schema";
@@ -61,14 +62,8 @@ export async function DELETE(request: Request, { params }: Context) {
     const { ctx, photo } = await access(request, params);
     requireEditor(ctx.role);
     await db.delete(foodPhotos).where(eq(foodPhotos.id, photo.id));
-    const dir = resolve(
-      /* turbopackIgnore: true */ process.env.FOOD_PHOTOS_DIR ??
-        "./data/food-photos",
-    );
-    await Promise.all([
-      rm(resolve(dir, photo.filename), { force: true }),
-      rm(resolve(dir, photo.originalFilename), { force: true }),
-    ]);
+    // File work is durable even if removal fails or the process stops here.
+    await drainPhotoCleanup().catch(()=>{});
     return Response.json({ deleted: true });
   } catch (e) {
     return apiError(e);

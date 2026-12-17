@@ -39,7 +39,13 @@ This updates an example library; it does not fine-tune neural-network weights.
 The matcher samples twelve frames per query clip. Candidate detection uses a
 lower score threshold than reference creation to handle partial close-up animals;
 low-score candidates alone never change a moment to Animal detected. A separate
-local presence check confirms uncertain candidates.
+local presence check confirms uncertain candidates. Every candidate frame is
+checked in bounded batches so a brief appearance between the first, middle and
+last frames is not discarded. Failed reference retrieval and model requests stay
+retryable; an incomplete reference library is not marked as current.
+
+The pending queue excludes already processed reference revisions before applying
+its batch limit, so old unreviewed moments remain reachable in large libraries.
 
 Matches normally require two independent reference images/clips and repeated
 frames. A single reference requires stronger similarity across at least three

@@ -37,9 +37,10 @@ owner phone account until coexistence is verified. See
 local camera playback uses a separate connection.
 
 Automatic local motion capture and an optional local animal-presence filter are
-available. Individual recognition, SD recording import, two-way camera audio and
-food-intake estimation remain follow-up work. Reference uploads
-and corrected labels prepare a private dataset; they do not train a model yet.
+available, along with experimental individual identity suggestions from approved
+gallery photos and confirmed moments. SD recording import, two-way camera audio
+and food-intake estimation remain follow-up work. References update a private
+example library; they do not fine-tune model weights.
 AI is intended to run on the operator's own server. Recorded activity does not
 measure meals or grams eaten. Do not infer intake from clip duration.
 

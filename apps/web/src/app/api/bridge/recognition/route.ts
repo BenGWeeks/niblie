@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { and, desc, eq, isNotNull, isNull, inArray } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import sharp from "sharp";
 import { apiError, HttpError } from "@/lib/access";
@@ -21,6 +21,9 @@ export async function GET(request: Request) {
    for(const photo of photos.filter(p=>p.petId===animal.id).slice(0,60)) entries.push({id:photo.id,petId:animal.id,species:animal.species,source:"gallery",version:photo.filename});
    for(const clip of clips.filter(c=>{const ids=c.petIds.length?c.petIds:c.petId?[c.petId]:[];return ids.length===1&&ids[0]===animal.id;}).slice(0,12)) entries.push({id:clip.id,petId:animal.id,species:animal.species,source:"confirmed-moment",version:clip.identityReviewedAt!.toISOString(),filename:clip.filename,durationSeconds:clip.durationSeconds});
   }
+  const revision=query.get("revision"),requestedRecording=query.get("recordingId");
+  if(revision)z.string().regex(/^[a-f0-9]{64}$/).parse(revision);
+  if(requestedRecording)z.uuid().parse(requestedRecording);
   const referenceId=query.get("referenceId");
   if(referenceId) {
    z.uuid().parse(referenceId);
@@ -32,7 +35,7 @@ export async function GET(request: Request) {
    const preview=await sharp(bytes).rotate().resize(960,960,{fit:"inside",withoutEnlargement:true}).jpeg({quality:90}).toBuffer();
    return new Response(new Uint8Array(preview),{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store"}});
   }
-  const pending=await db.select({id:recordings.id,filename:recordings.filename,durationSeconds:recordings.durationSeconds,source:recordings.source,recognition:recordings.recognition}).from(recordings).where(and(eq(recordings.deviceId,device.id),eq(recordings.householdId,device.householdId),inArray(recordings.source,["animal-camera","motion-camera"]),isNull(recordings.identityReviewedAt))).orderBy(desc(recordings.startedAt)).limit(1000);
+  const pending=await db.select({id:recordings.id,filename:recordings.filename,durationSeconds:recordings.durationSeconds,source:recordings.source,recognition:recordings.recognition}).from(recordings).where(and(eq(recordings.deviceId,device.id),eq(recordings.householdId,device.householdId),inArray(recordings.source,["animal-camera","motion-camera"]),isNull(recordings.identityReviewedAt),isNull(recordings.petId),sql`json_array_length(${recordings.petIds}) = 0`,requestedRecording?eq(recordings.id,requestedRecording):undefined,revision?or(isNull(recordings.recognition),sql`coalesce(json_extract(${recordings.recognition}, '$.referenceVersion'), '') <> ${revision}`):undefined)).orderBy(desc(recordings.startedAt)).limit(1000);
   return Response.json({animals,references:entries,pending},{headers:{"Cache-Control":"no-store"}});
  }catch(e){return apiError(e);}
 }
@@ -45,7 +48,7 @@ export async function PATCH(request:Request) {
   if((data.recognition.status==="matched")!==!!data.recognition.matches.length)throw new HttpError(400,"Invalid matching outcome.");
   const [device]=await db.select().from(devices).where(eq(devices.id,data.deviceId));if(!device?.enabled)throw new HttpError(404,"Device not found.");
   for(const match of data.recognition.matches){const [pet]=await db.select({id:pets.id}).from(pets).where(and(eq(pets.id,match.petId),eq(pets.householdId,device.householdId)));if(!pet)throw new HttpError(404,"Animal not found.");}
-  const scope=and(eq(recordings.id,data.recordingId),eq(recordings.deviceId,device.id),eq(recordings.householdId,device.householdId),isNull(recordings.identityReviewedAt));
+  const scope=and(eq(recordings.id,data.recordingId),eq(recordings.deviceId,device.id),eq(recordings.householdId,device.householdId),isNull(recordings.identityReviewedAt),isNull(recordings.petId),sql`json_array_length(${recordings.petIds}) = 0`);
   const changed=await db.update(recordings).set({recognition:data.recognition,...(data.recognition.matches.length||data.recognition.presenceVerified===true?{source:"animal-camera"}:data.recognition.presenceVerified===false?{source:"motion-camera"}:{})}).where(scope).returning({id:recordings.id});
   if(!changed.length)throw new HttpError(409,"Moment unavailable or already reviewed; human correction preserved.");
   return Response.json({saved:true});

@@ -10,7 +10,11 @@ export async function verifyAppearance(frames:string[],references:string[],anima
 /** Low-score detection candidates do not by themselves change a moment's event type. */
 export async function verifyPresence(frames:string[]):Promise<boolean>{
  const endpoint=new URL(process.env.LOCAL_VISION_URL??"http://127.0.0.1:11434");if(!["127.0.0.1","localhost","[::1]"].includes(endpoint.hostname))throw Error("Presence verification must remain local.");
- const images=frames.filter((_,i)=>i===0||i===Math.floor(frames.length/2)||i===frames.length-1);
+ if(frames.length>12)throw Error("Use at most twelve presence candidates.");
+ for(let offset=0;offset<frames.length;offset+=4){
+ const images=frames.slice(offset,offset+4);
  const response=await fetch(new URL("/api/chat",endpoint),{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(120000),body:JSON.stringify({model:process.env.LOCAL_VISION_MODEL??"qwen3.5:4b",stream:false,think:false,format:{type:"object",properties:{animalVisible:{type:"boolean"}},required:["animalVisible"],additionalProperties:false},options:{temperature:0,num_ctx:16384,num_predict:40},messages:[{role:"user",content:"Is a real live cat, dog, goat or other animal visibly present in any of these camera frames? Human feet, legs, hands, people, robot vacuums, furniture, reflections, shadows and toys do not count. Return animalVisible=false if no actual animal can be seen. Do not infer an animal from bowls or food.",images}]})});
- if(!response.ok)throw Error("Local presence verifier unavailable.");const r=await response.json() as{message?:{content?:string}},value=JSON.parse(r.message?.content??"{}");if(typeof value.animalVisible!=="boolean")throw Error("Invalid presence result.");return value.animalVisible;
+ if(!response.ok)throw Error("Local presence verifier unavailable.");const r=await response.json() as{message?:{content?:string}},value=JSON.parse(r.message?.content??"{}");if(typeof value.animalVisible!=="boolean")throw Error("Invalid presence result.");if(value.animalVisible)return true;
+ }
+ return false;
 }
