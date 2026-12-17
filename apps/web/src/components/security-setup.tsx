@@ -1,4 +1,5 @@
 "use client";
+import { safeNext } from "@/lib/safe-next";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
@@ -141,7 +142,7 @@ export function SecuritySetup() {
                 const next =
                   new URLSearchParams(window.location.search).get("next") ?? "";
                 router.push(
-                  /^\/invite\/[a-zA-Z0-9_-]+$/.test(next) ? next : "/app",
+                  safeNext(next),
                 );
               }}
             >

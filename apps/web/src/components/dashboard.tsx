@@ -4,7 +4,7 @@ import { useDates } from "./date-preferences";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { useRouter } from "next/navigation";
+import { signOutAndReset } from "@/lib/sign-out";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -26,6 +26,7 @@ import {
   Sprout,
   Video,
   Wifi,
+  Wheat,
   X,
 } from "lucide-react";
 import type { Device, Household, Pet, Recording } from "@/lib/types";
@@ -47,6 +48,7 @@ import Image from "next/image";
 
 type View =
   | "overview"
+  | "foods"
   | "devices"
   | "cameras"
   | "pets"
@@ -57,6 +59,7 @@ const nav = [
   { key: "overview", label: "At a glance", icon: Home },
   { key: "devices", label: "Devices", icon: Wifi },
   { key: "cameras", label: "Live cameras", icon: Camera },
+  { key: "foods", label: "Food", icon: Wheat },
   { key: "pets", label: "Our animals", icon: Heart },
   { key: "recordings", label: "Little moments", icon: Film },
   { key: "settings", label: "Household", icon: Settings },
@@ -88,7 +91,6 @@ export function Dashboard({
   children?: ReactNode;
 }) {
   const {dateTime}=useDates();
-  const router = useRouter();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [form, setForm] = useState<"pet" | "device" | null>(null);
   const [camera, setCamera] = useState<Device | null>(null);
@@ -96,7 +98,7 @@ export function Dashboard({
   const [message, setMessage] = useState("");
   const [momentDevice, setMomentDevice] = useState("");
   const [momentPet, setMomentPet] = useState("");
-  const [momentType, setMomentType] = useState("");
+  const [momentType, setMomentType] = useState("animal");
   const {
     data,
     error: loadError,
@@ -148,7 +150,7 @@ export function Dashboard({
     : momentDevice || momentPet
       ? (filteredClips?.recordings ?? [])
       : recordings;
-  const shownRecordings = candidateRecordings.filter(r => !momentType || (momentType === "animal" ? r.source === "animal-camera" && r.animalReview !== "none" : momentType === "motion" ? r.source === "motion-camera" : momentType === "none" ? r.animalReview === "none" : r.source === "scheduled-feed"));
+  const shownRecordings = candidateRecordings.filter(r => !momentType || (momentType === "animal" ? (r.source === "animal-camera" || !!r.petId || !!r.petIds?.length) && r.animalReview !== "none" : momentType === "motion" ? r.source === "motion-camera" : momentType === "none" ? r.animalReview === "none" : r.source === "scheduled-feed"));
   const home: Household | null = demo
     ? { id: "demo", name: "Clover Cottage", role: "owner" }
     : (data?.home ?? null);
@@ -297,7 +299,7 @@ export function Dashboard({
         </Link>
         <span className="nav-label">MAKE YOURSELF AT HOME</span>
         <nav>
-          {nav.map((item) => (
+          {nav.filter(item=>!demo||item.key!=="foods").map((item) => (
             <Link
               key={item.key}
               className={view === item.key ? "active" : ""}
@@ -330,8 +332,7 @@ export function Dashboard({
             <button
               className="sign-out"
               onClick={async () => {
-                await authClient.signOut();
-                router.push("/login");
+                await signOutAndReset();
               }}
             >
               <LogOut size={16} /> Sign out
@@ -539,8 +540,7 @@ export function Dashboard({
                               "Demo account: no security settings are changed.",
                             );
                           else {
-                            await authClient.signOut();
-                            router.push("/login");
+                            await signOutAndReset();
                           }
                         }}
                       >

@@ -13,9 +13,12 @@ firmware or changing feeding schedules.
 - Accounts, authenticator two-factor authentication, recovery codes and households.
 - Family invitations, recipient-bound join links and optional SMTP delivery.
 - Private camera snapshots, WebRTC negotiation, MP4 playback and thumbnails.
-- Little moments filtered by device or animal, with animal-label corrections.
+- Little moments filtered by device, animal or type, with reviewed labels and
+  private share links that preserve login and household access checks.
 - Animal profiles with birthday, measured weight history and charts.
 - A private reference-photo library with browser and native mobile uploads.
+- Per-device food selection, packaging photos, editable nutrition and local AI
+  label-reading drafts with explicit review.
 - A keyboard-friendly TV view and a separate synthetic preview at `/demo`.
 - A pinned, checksum-verified installer for the community PETLIBRO camera bridge.
 
@@ -34,9 +37,10 @@ owner phone account until coexistence is verified. See
 local camera playback uses a separate connection.
 
 Automatic local motion capture and an optional local animal-presence filter are
-available. Individual recognition, SD recording import, two-way camera audio and
-food-intake estimation remain follow-up work. Reference uploads
-and corrected labels prepare a private dataset; they do not train a model yet.
+available, along with experimental individual identity suggestions from approved
+gallery photos and confirmed moments. SD recording import, two-way camera audio
+and food-intake estimation remain follow-up work. References update a private
+example library; they do not fine-tune model weights.
 AI is intended to run on the operator's own server. Recorded activity does not
 measure meals or grams eaten. Do not infer intake from clip duration.
 
@@ -79,7 +83,8 @@ local development and HTTPS for remote access. Native HTTP development builds
 require `NIBLIE_LOCAL_DEVELOPMENT=true` at prebuild time. Keep secrets out of
 EXPO_PUBLIC variables. Add native modules through `bunx expo install`.
 
-See [bridge setup](docs/bridge.md), [architecture](docs/architecture.md),
+See the [roadmap](docs/ROADMAP.md), [food profiles](docs/food-profiles.md),
+[bridge setup](docs/bridge.md), [architecture](docs/architecture.md),
 [animal profiles](docs/animal-profiles.md) and [artwork](docs/niblie-artwork.md).
 Keep camera bridge ports and all private data off the public internet.
 
@@ -104,3 +109,7 @@ vulnerabilities privately using [SECURITY.md](SECURITY.md).
 
 Project source is MIT licensed. Manufacturer product images and bridge
 components retain their own rights; see [asset credits](docs/ASSET_CREDITS.md).
+
+Local experimental identity matching is described in [recognition](docs/recognition.md).
+Approved photos and confirmed moments update its reference library; AI suggestions
+remain separate from human labels and never trigger feeding.

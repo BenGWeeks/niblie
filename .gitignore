@@ -23,3 +23,8 @@ apps/mobile/ios/
 *.apk
 *.aab
 *.ipa
+
+# Local Python inference environment and bytecode.
+.venv/
+__pycache__/
+*.pyc

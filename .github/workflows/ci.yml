@@ -21,6 +21,8 @@ jobs:
         working-directory: apps/web
       - run: bun install --frozen-lockfile
         working-directory: apps/mobile
+      - run: bun test services/recognition apps/web/src/lib/bounded-request.test.ts
+      - run: apps/web/node_modules/.bin/tsc --noEmit --types bun --module esnext --target esnext --moduleResolution bundler --skipLibCheck services/recognition/*.ts
       - run: bun run check
       - run: bunx playwright install --with-deps chromium
         working-directory: apps/web

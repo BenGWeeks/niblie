@@ -3,14 +3,8 @@ import { auth } from "./auth";
 import { db } from "./db";
 import { member, organization } from "./schema";
 
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+import { HttpError } from "./http-error";
+export { HttpError } from "./http-error";
 export async function identity(headers: Headers, requireTwoFactor = true) {
   const session = await auth.api.getSession({ headers });
   if (!session) throw new HttpError(401, "Sign in to continue.");

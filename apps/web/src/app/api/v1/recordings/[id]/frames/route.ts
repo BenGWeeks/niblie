@@ -21,7 +21,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
   const times=Array.from({length:6},(_,i)=>Math.round(i*Math.max(0,clip.durationSeconds-0.5)/5*100)/100);
   const value=new URL(request.url).searchParams.get("index");
   if(value===null)return Response.json({frames:times.map((seconds,index)=>({index,seconds}))},{headers:{"Cache-Control":"private, no-store"}});
-  const index=z.coerce.number().int().min(0).max(5).parse(value),root=resolve(process.env.RECORDINGS_DIR??"./data/recordings"),folder=resolve(root,"frames"),filename=resolve(folder,`${clip.id}-${index}.jpg`);
+  const index=z.coerce.number().int().min(0).max(5).parse(value),root=resolve(/* turbopackIgnore: true */ process.env.RECORDINGS_DIR??"./data/recordings"),folder=resolve(root,"frames"),filename=resolve(folder,`${clip.id}-${index}.jpg`);
   let bytes=await readFile(/* turbopackIgnore: true */ filename).catch(()=>null);
   if(!bytes){
    if(!pending.has(filename)){

@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { signOutAndReset } from "@/lib/sign-out";
 import useSWR from "swr";
 import {
   ChevronDown,
@@ -10,7 +10,6 @@ import {
   LogOut,
   ExternalLink,
 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
 export function AccountMenu({
   userId,
   name,
@@ -18,7 +17,6 @@ export function AccountMenu({
   userId: string;
   name: string;
 }) {
-  const router = useRouter();
   const { data } = useSWR<{
     name: string;
     email: string;
@@ -71,8 +69,7 @@ export function AccountMenu({
         )}
         <button
           onClick={async () => {
-            await authClient.signOut();
-            router.push("/login");
+            await signOutAndReset();
           }}
         >
           <LogOut size={16} /> Log out
