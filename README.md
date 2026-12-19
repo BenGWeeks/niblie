@@ -220,6 +220,11 @@ numbered marker to show the matching clips. **Clear** returns to the day.
 Use **Browse recent moments** for the full list. The same daily timeline
 appears on a pet’s profile and under **View daily activity** on a camera.
 
+In **Devices**, tap **Open live camera** and turn your phone sideways for
+full-screen video. Turn it upright to bring back the camera name and controls.
+Tap **×** in landscape or **Close** in portrait to return to Devices. If the
+screen stays upright, check that your phone allows screen rotation.
+
 | Pets | Devices | Five moments in one group |
 | --- | --- | --- |
 | ![Home with a lane for each pet](docs/screenshots/android-pets.png) | ![Device lanes for the same day](docs/screenshots/android-devices.png) | ![Five playable clips for the selected pet](docs/screenshots/android-group.png) |

@@ -1,15 +1,35 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, View, Text, ScrollView } from "react-native";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  AppState,
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  View,
+  Text,
+  ScrollView,
+  useWindowDimensions,
+} from "react-native";
 import { useEvent } from "expo";
+import { Stack } from "expo-router";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { X } from "lucide-react-native";
 import { WebView } from "react-native-webview";
 import { API_URL, getAuthClient, type Device } from "./api";
 import { cameraMode } from "./labels";
 import { AnimalPhoto, useMediaCookie } from "./AnimalPhoto";
 import { Action, ui } from "./ui";
 
-const html = `<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#152e25;display:flex;align-items:center;height:100vh}video{width:100%;max-height:100vh}</style><video id="video" autoplay playsinline controls muted></video><script>
+const html = `<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#000}video{display:block;width:100vw;height:100vh;object-fit:contain}</style><video id="video" autoplay playsinline controls muted></video><script>
 const send=(type,sdp)=>window.ReactNativeWebView.postMessage(JSON.stringify({type,sdp}));
 (async()=>{
  const pc=new RTCPeerConnection();
@@ -27,71 +47,127 @@ const send=(type,sdp)=>window.ReactNativeWebView.postMessage(JSON.stringify({typ
  await new Promise(r=>{if(pc.iceGatheringState==='complete')r();else{const t=setTimeout(r,2500);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r();}};}});send("offer",pc.localDescription.sdp);
 })().catch(()=>send('error'));</script></html>`;
 
-export function CameraView({
+// Stay in the current native window so rotating can hide both system bars
+// without re-presenting a modal or interrupting the active player.
+export function CameraHost({
+  children,
+}: {
+  children: (open: (device: Device) => void) => ReactNode;
+}) {
+  const [camera, setCamera] = useState<Device | null>(null);
+  const { width, height } = useWindowDimensions();
+  const fullscreen = !!camera && width > height;
+  const close = useCallback(() => setCamera(null), []);
+  useEffect(() => {
+    if (!camera) return;
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      close();
+      return true;
+    });
+    return () => listener.remove();
+  }, [camera, close]);
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          navigationBarHidden: fullscreen,
+          statusBarHidden: fullscreen,
+          statusBarStyle: camera ? "light" : "dark",
+        }}
+      />
+      <SafeAreaView
+        style={ui.page}
+        accessibilityElementsHidden={!!camera}
+        importantForAccessibility={camera ? "no-hide-descendants" : "auto"}
+        pointerEvents={camera ? "none" : "auto"}
+      >
+        {children(setCamera)}
+      </SafeAreaView>
+      {camera && (
+        <CameraView device={camera} fullscreen={fullscreen} onClose={close} />
+      )}
+    </>
+  );
+}
+
+function CameraView({
   device,
+  fullscreen,
   onClose,
 }: {
   device: Device;
+  fullscreen: boolean;
   onClose: () => void;
 }) {
   const [attempt, setAttempt] = useState(0);
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#152e25" }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          padding: 16,
-          gap: 12,
-        }}
-      >
-        <Text style={[ui.title, { color: "white", flex: 1 }]}>
-          {device.name}
-        </Text>
-        <Action title="Close" onPress={onClose} />
-      </View>
+    <SafeAreaView
+      accessibilityViewIsModal
+      edges={fullscreen ? [] : undefined}
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: fullscreen ? "#000" : "#152e25" },
+      ]}
+    >
+      {!fullscreen && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            padding: 16,
+            gap: 12,
+          }}
+        >
+          <Text style={[ui.title, { color: "white", flex: 1 }]}>
+            {device.name}
+          </Text>
+          <Action title="Close" onPress={onClose} />
+        </View>
+      )}
       <Connection
         key={attempt}
         device={device}
+        fullscreen={fullscreen}
         retry={() => setAttempt((v) => v + 1)}
       />
+      {fullscreen && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={"Close camera · " + device.name}
+          onPress={onClose}
+          style={[
+            styles.close,
+            { top: insets.top + 10, right: insets.right + 12 },
+          ]}
+        >
+          <X size={22} color="white" />
+        </Pressable>
+      )}
     </SafeAreaView>
   );
 }
 // A separate transport is important away from home. HLS uses the same
 // authenticated HTTPS connection as the rest of the app. Older bridges
 // can still use WebRTC, with a labelled still image as the last fallback.
-function HlsVideo({
-  device,
-  onReady,
-  onFailure,
-}: {
+type HlsProps = {
   device: Device;
+  fullscreen: boolean;
   onReady: () => void;
   onFailure: () => void;
-}) {
+};
+function HlsVideo(props: HlsProps) {
   const cookie = useMediaCookie();
   if (!cookie) return null;
-  return (
-    <HlsPlayer
-      device={device}
-      cookie={cookie}
-      onReady={onReady}
-      onFailure={onFailure}
-    />
-  );
+  return <HlsPlayer {...props} cookie={cookie} />;
 }
 function HlsPlayer({
   device,
+  fullscreen,
   cookie,
   onReady,
   onFailure,
-}: {
-  device: Device;
-  cookie: string;
-  onReady: () => void;
-  onFailure: () => void;
-}) {
+}: HlsProps & { cookie: string }) {
   const player = useVideoPlayer(
     {
       uri:
@@ -120,12 +196,18 @@ function HlsPlayer({
       style={{ flex: 1, width: "100%" }}
       contentFit="contain"
       nativeControls
+      fullscreenOptions={{ enable: !fullscreen }}
       onFirstFrameRender={onReady}
     />
   );
 }
 type Mode = "hls" | "rtc" | "snapshot";
-function Connection({ device, retry }: { device: Device; retry: () => void }) {
+type ConnectionProps = {
+  device: Device;
+  retry: () => void;
+  fullscreen: boolean;
+};
+function Connection({ device, retry, fullscreen }: ConnectionProps) {
   const [mode, setMode] = useState<Mode>(() =>
     cameraMode(device) === "snapshot" ? "snapshot" : "hls",
   );
@@ -142,6 +224,7 @@ function Connection({ device, retry }: { device: Device; retry: () => void }) {
       key={mode}
       device={device}
       retry={retry}
+      fullscreen={fullscreen}
       mode={mode}
       onFallback={setMode}
     />
@@ -150,11 +233,10 @@ function Connection({ device, retry }: { device: Device; retry: () => void }) {
 function Stream({
   device,
   retry,
+  fullscreen,
   mode,
   onFallback,
-}: {
-  device: Device;
-  retry: () => void;
+}: ConnectionProps & {
   mode: Mode;
   onFallback: (mode: Mode) => void;
 }) {
@@ -182,6 +264,7 @@ function Stream({
         (mode === "hls" ? (
           <HlsVideo
             device={device}
+            fullscreen={fullscreen}
             onReady={() => setReady(true)}
             onFailure={failed}
           />
@@ -198,7 +281,7 @@ function Stream({
         ) : (
           <WebView<object>
             ref={ref}
-            style={{ flex: 1, backgroundColor: "#152e25" }}
+            style={{ flex: 1, backgroundColor: "#000" }}
             originWhitelist={["about:blank"]}
             source={{ html }}
             javaScriptEnabled
@@ -240,34 +323,73 @@ function Stream({
             }}
           />
         ))}
-      <ScrollView
-        style={{ flexGrow: error ? 1 : 0 }}
-        contentContainerStyle={{ padding: 18, gap: 12 }}
-      >
-        <Text
-          accessibilityLiveRegion="polite"
-          style={{ color: error ? "#ffd8bb" : "#f2f6ec", fontSize: 16 }}
+      {(!fullscreen || !ready || snapshot || !!error) && (
+        <ScrollView
+          style={[
+            { flexGrow: error ? 1 : 0 },
+            fullscreen && !error && styles.notice,
+          ]}
+          contentContainerStyle={[
+            { padding: 18, gap: 12 },
+            fullscreen && styles.compact,
+            !!error && { flexGrow: 1, justifyContent: "center" },
+          ]}
         >
-          {error ||
-            (ready
-              ? snapshot
-                ? cameraMode(device) === "live"
-                  ? "Live video is unavailable. Showing a still image."
-                  : "Still image · refresh to check again"
-                : "Live camera"
-              : "Connecting to camera…")}
-        </Text>
-        {(!!error || snapshot) && (
-          <Action
-            title={
-              error || cameraMode(device) === "live"
-                ? "Try again"
-                : "Refresh snapshot"
-            }
-            onPress={retry}
-          />
-        )}
-      </ScrollView>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: error ? "#ffd8bb" : "#f2f6ec",
+              fontSize: 16,
+              flexShrink: 1,
+            }}
+          >
+            {error ||
+              (ready
+                ? snapshot
+                  ? cameraMode(device) === "live"
+                    ? "Live video is unavailable. Showing a still image."
+                    : "Still image · refresh to check again"
+                  : "Live camera"
+                : "Connecting to camera…")}
+          </Text>
+          {(!!error || snapshot) && (
+            <Action
+              title={
+                error || cameraMode(device) === "live"
+                  ? "Try again"
+                  : "Refresh snapshot"
+              }
+              onPress={retry}
+            />
+          )}
+        </ScrollView>
+      )}
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  close: {
+    position: "absolute",
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.62)",
+  },
+  notice: {
+    position: "absolute",
+    bottom: 12,
+    maxWidth: "84%",
+    alignSelf: "center",
+    borderRadius: 16,
+    backgroundColor: "rgba(0,0,0,0.75)",
+  },
+  compact: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+});

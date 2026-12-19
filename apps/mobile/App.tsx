@@ -17,6 +17,7 @@ import { API_URL, ApiError, getAuthClient } from "./src/api";
 import { ServerSettings, ServerSetup } from "./src/ServerSettings";
 import { Action, ui, WebLink } from "./src/ui";
 import { Dashboard } from "./src/Dashboard";
+import { CameraHost } from "./src/CameraView";
 import type { Tab } from "./src/navigation";
 import { useResource, useSubmission } from "./src/resource";
 
@@ -433,37 +434,39 @@ function Membership({ view, children }: { view: Tab; children?: ReactNode }) {
     );
   }
   return (
-    <SafeAreaView key={data.id} style={ui.page}>
-      <StatusBar style="dark" />
-      {children ?? (
-        <>
-          <View
-            style={{
-              paddingHorizontal: 18,
-              paddingVertical: 8,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              borderBottomWidth: 1,
-              borderBottomColor: "#dce3d9",
-            }}
-          >
-            <Brand compact />
-            <Text
-              style={[ui.link, { flexShrink: 1, textAlign: "right" }]}
-              numberOfLines={2}
+    <CameraHost key={data.id}>
+      {(onOpenCamera) =>
+        children ?? (
+          <>
+            <View
+              style={{
+                paddingHorizontal: 18,
+                paddingVertical: 8,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                borderBottomWidth: 1,
+                borderBottomColor: "#dce3d9",
+              }}
             >
-              {data.name}
-            </Text>
-          </View>
-          <Dashboard
-            view={view}
-            home={data}
-            onRefresh={refresh}
-            signOut={<SignOut />}
-          />
-        </>
-      )}
-    </SafeAreaView>
+              <Brand compact />
+              <Text
+                style={[ui.link, { flexShrink: 1, textAlign: "right" }]}
+                numberOfLines={2}
+              >
+                {data.name}
+              </Text>
+            </View>
+            <Dashboard
+              view={view}
+              home={data}
+              onOpenCamera={onOpenCamera}
+              onRefresh={refresh}
+              signOut={<SignOut />}
+            />
+          </>
+        )
+      }
+    </CameraHost>
   );
 }

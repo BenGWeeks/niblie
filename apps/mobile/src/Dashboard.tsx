@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import {
   Image,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,7 +14,6 @@ import { useResource } from "./resource";
 import { Action, RequestState, ui, WebLink } from "./ui";
 import { useDateFormats } from "./dates";
 import { AnimalPhoto } from "./AnimalPhoto";
-import { CameraView } from "./CameraView";
 import { ManualFeed } from "./ManualFeed";
 import { SavedSchedule } from "./SavedSchedule";
 import { FeedingAlerts } from "./FeedingAlerts";
@@ -32,11 +30,13 @@ export function Dashboard({
   view,
   home,
   onRefresh,
+  onOpenCamera,
   signOut,
 }: {
   view: Tab;
   home: { name: string; role: string };
   onRefresh: () => Promise<void>;
+  onOpenCamera: (device: Device) => void;
   signOut: ReactNode;
 }) {
   const router = useRouter();
@@ -70,7 +70,6 @@ export function Dashboard({
         : "/api/v1/recordings?suggestions=1",
   );
   const [refreshing, setRefreshing] = useState(false);
-  const [camera, setCamera] = useState<Device | null>(null);
   const [revision, setRevision] = useState(0);
   const [feedUpdates, setFeedUpdates] = useState(0);
   async function reload() {
@@ -196,7 +195,7 @@ export function Dashboard({
                           ? "Open live camera"
                           : "View camera snapshot"
                       }
-                      onPress={() => setCamera(d)}
+                      onPress={() => onOpenCamera(d)}
                     />
                   )}
                   {d.kind.includes("camera") && (
@@ -413,15 +412,6 @@ export function Dashboard({
         )}
       </ScrollView>
       <Navigation view={view} />
-      <Modal
-        visible={!!camera}
-        animationType="slide"
-        onRequestClose={() => setCamera(null)}
-      >
-        {camera && (
-          <CameraView device={camera} onClose={() => setCamera(null)} />
-        )}
-      </Modal>
     </>
   );
 }
