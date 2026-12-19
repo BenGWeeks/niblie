@@ -7,6 +7,7 @@
     "icon": "./assets/niblie-cat-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
+      "buildNumber": "2",
       "supportsTablet": true,
       "bundleIdentifier": "org.niblie.app",
       "infoPlist": {
@@ -20,17 +21,13 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "org.niblie.app",
-      "versionCode": 1
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/niblie-cat-icon.png"
     },
     "scheme": "niblie",
-    "plugins": [
-      "expo-secure-store",
-      "expo-router",
-      "expo-build-properties"
-    ],
+    "plugins": ["expo-secure-store", "expo-router", "expo-build-properties"],
     "extra": {
       "router": {
         "asyncRoutes": {

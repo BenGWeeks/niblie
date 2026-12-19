@@ -45,7 +45,13 @@ function Player({ id, cookie }: { id: string; cookie: string }) {
     />
   );
 }
-function Media({ clip, playing }: { clip: Recording; playing: boolean }) {
+export function Media({
+  clip,
+  playing,
+}: {
+  clip: Recording;
+  playing: boolean;
+}) {
   const cookie = useMediaCookie();
   if (!playing)
     return (

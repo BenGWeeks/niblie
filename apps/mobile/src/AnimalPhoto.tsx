@@ -31,11 +31,13 @@ export function AnimalPhoto({
   path,
   label,
   style,
+  compact = false,
   onFailure,
   onReady,
 }: {
   path: string;
   label: string;
+  compact?: boolean;
   style: StyleProp<ImageStyle>;
   onFailure?: () => void;
   onReady?: () => void;
@@ -43,7 +45,12 @@ export function AnimalPhoto({
   const [failed, setFailed] = useState(false);
   const cookie = useMediaCookie();
   if (failed || cookie === "")
-    return (
+    return compact ? (
+      <View
+        style={[style, { backgroundColor: "#e4ecde" }]}
+        accessibilityLabel="Preview unavailable"
+      />
+    ) : (
       <View style={{ padding: 16, backgroundColor: "#faf9f5" }}>
         <Text style={ui.muted}>Preview unavailable</Text>
       </View>
@@ -57,7 +64,7 @@ export function AnimalPhoto({
         cache: "reload",
       }}
       style={style}
-      resizeMode="contain"
+      resizeMode={compact ? "cover" : "contain"}
       accessibilityLabel={label}
       onLoad={onReady}
       onError={() => {

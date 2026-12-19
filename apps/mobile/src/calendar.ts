@@ -13,6 +13,12 @@ export function validDay(day: string) {
   );
 }
 
+export function moveDay(day: string, delta: number) {
+  return new Date(Date.parse(day + "T12:00:00Z") + delta * 86400000)
+    .toISOString()
+    .slice(0, 10);
+}
+
 export function createFormats({ dateFormat, clock, timeZone }: Preferences) {
   const locale = dateFormat === "us" ? "en-US" : "en-GB";
   const dateParts = new Intl.DateTimeFormat("en-GB", {
@@ -87,9 +93,12 @@ export function createFormats({ dateFormat, clock, timeZone }: Preferences) {
   return {
     date,
     dateTime,
+    time: (value: string) => timeFormat.format(new Date(value)),
+    clock,
     wallTime,
     timeZone,
     measurement,
+    currentDay: () => isoDay(new Date()),
     today: isoDay(new Date()),
   };
 }

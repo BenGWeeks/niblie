@@ -1,4 +1,6 @@
 import type { Device, Recording } from "./api";
+import { confirmedAnimalIds, momentAnimalIds } from "../../web/src/lib/types";
+import { needsIdentityReview } from "../../web/src/lib/moment-activity";
 
 export function cameraMode(device: Device) {
   if (device.enabled === false || !device.kind.includes("camera")) return null;
@@ -7,32 +9,22 @@ export function cameraMode(device: Device) {
 }
 
 export function identity(clip: Recording) {
-  const confirmed = clip.petIds?.length
-    ? clip.petIds
-    : clip.petId
-      ? [clip.petId]
-      : [];
-  const suggestion =
-    !confirmed.length &&
-    !clip.identityReviewedAt &&
-    clip.animalReview !== "none" &&
-    clip.recognition?.status === "matched" &&
-    clip.recognition.matches.length
-      ? clip.recognition
-      : null;
+  const confirmed = confirmedAnimalIds(clip);
+  const ids = momentAnimalIds(clip);
+  const suggestion = needsIdentityReview(clip) ? clip.recognition : null;
   const expectedGuess = suggestion
     ? {
         version: suggestion.referenceVersion ?? null,
-        petIds: suggestion.matches.map((m) => m.petId),
+        petIds: ids,
       }
     : undefined;
   return {
     confirmed,
     expectedGuess,
-    ids: expectedGuess?.petIds ?? confirmed,
+    ids,
     status: confirmed.length
       ? "Confirmed"
-      : suggestion
+      : ids.length
         ? "AI suggestion"
         : clip.animalReview === "none"
           ? "No animals"

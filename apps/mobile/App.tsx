@@ -16,7 +16,8 @@ import {
 import { API_URL, ApiError, getAuthClient } from "./src/api";
 import { ServerSettings, ServerSetup } from "./src/ServerSettings";
 import { Action, ui, WebLink } from "./src/ui";
-import { Dashboard, type Tab } from "./src/Dashboard";
+import { Dashboard } from "./src/Dashboard";
+import type { Tab } from "./src/navigation";
 import { useResource, useSubmission } from "./src/resource";
 
 function Brand({ compact = false }: { compact?: boolean }) {
@@ -448,9 +449,19 @@ function Membership({ view, children }: { view: Tab; children?: ReactNode }) {
             }}
           >
             <Brand compact />
-            <SignOut />
+            <Text
+              style={[ui.link, { flexShrink: 1, textAlign: "right" }]}
+              numberOfLines={2}
+            >
+              {data.name}
+            </Text>
           </View>
-          <Dashboard view={view} home={data} onRefresh={refresh} />
+          <Dashboard
+            view={view}
+            home={data}
+            onRefresh={refresh}
+            signOut={<SignOut />}
+          />
         </>
       )}
     </SafeAreaView>

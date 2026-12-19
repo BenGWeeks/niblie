@@ -84,9 +84,11 @@ async function registerPhone() {
 export function FeedingAlerts({
   formats,
   revision,
+  settings = false,
 }: {
   formats: DateFormats;
   revision: number;
+  settings?: boolean;
 }) {
   const [data, setData] = useState<State>();
   const [quiet, setQuiet] = useState<Quiet>();
@@ -194,76 +196,78 @@ export function FeedingAlerts({
           />
         </View>
       ))}
-      <View style={ui.card}>
-        <Text style={ui.title}>Feeding alerts</Text>
-        <Text style={ui.muted}>
-          {!data.ready
-            ? "Phone alerts aren’t configured on this server. Failed reports can still appear here."
-            : enabled
-              ? "Enabled for this phone, sign-in and household. Alerts cover failed feeds and manual feeds that need checking."
-              : access === "blocked"
-                ? "Notifications are blocked on this phone."
-                : access === "unknown"
-                  ? "Couldn’t verify phone permission."
-                  : data.subscribed
-                    ? "This account is subscribed. Phone permission is still needed."
-                    : "Off for this sign-in. Turn on alerts for new failed feed reports."}
-        </Text>
-        {data.ready && (
-          <>
-            <Text style={ui.muted}>
-              {quiet
-                ? quiet.quietHours
-                  ? "Quiet hours · " +
-                    formats.wallTime(quiet.quietStart) +
-                    "–" +
-                    formats.wallTime(quiet.quietEnd) +
-                    " (" +
-                    quiet.timeZone +
-                    "). Alerts during this time are skipped."
-                  : "Quiet hours are off."
-                : "Quiet hours unavailable. Check notification settings."}
-            </Text>
-            {access === "blocked" || access === "unknown" ? (
-              <Action
-                title="Open phone settings"
-                onPress={() =>
-                  void Linking.openSettings().catch(() =>
-                    setMessage(
-                      "Open your phone’s notification settings for Niblie.",
-                    ),
-                  )
-                }
-              />
-            ) : (
-              !enabled && (
-                <Action
-                  title={busy ? "Updating…" : "Enable feeding alerts"}
-                  disabled={busy}
-                  onPress={() => void toggle(false)}
-                />
-              )
-            )}
-            {data.subscribed && (
-              <Action
-                title={
-                  enabled
-                    ? "Turn off feeding alerts on this phone"
-                    : "Remove this phone’s subscription"
-                }
-                disabled={busy}
-                onPress={() => void toggle(true)}
-              />
-            )}
-          </>
-        )}
-        {!!message && (
-          <Text accessibilityRole="alert" style={ui.error}>
-            {message}
+      {settings && (
+        <View style={ui.card}>
+          <Text style={ui.title}>Feeding alerts</Text>
+          <Text style={ui.muted}>
+            {!data.ready
+              ? "Phone alerts aren’t configured on this server. Failed reports can still appear here."
+              : enabled
+                ? "Enabled for this phone, sign-in and household. Alerts cover failed feeds and manual feeds that need checking."
+                : access === "blocked"
+                  ? "Notifications are blocked on this phone."
+                  : access === "unknown"
+                    ? "Couldn’t verify phone permission."
+                    : data.subscribed
+                      ? "This account is subscribed. Phone permission is still needed."
+                      : "Off for this sign-in. Turn on alerts for new failed feed reports."}
           </Text>
-        )}
-        <WebLink title="Notification settings" path="/app/notifications" />
-      </View>
+          {data.ready && (
+            <>
+              <Text style={ui.muted}>
+                {quiet
+                  ? quiet.quietHours
+                    ? "Quiet hours · " +
+                      formats.wallTime(quiet.quietStart) +
+                      "–" +
+                      formats.wallTime(quiet.quietEnd) +
+                      " (" +
+                      quiet.timeZone +
+                      "). Alerts during this time are skipped."
+                    : "Quiet hours are off."
+                  : "Quiet hours unavailable. Check notification settings."}
+              </Text>
+              {access === "blocked" || access === "unknown" ? (
+                <Action
+                  title="Open phone settings"
+                  onPress={() =>
+                    void Linking.openSettings().catch(() =>
+                      setMessage(
+                        "Open your phone’s notification settings for Niblie.",
+                      ),
+                    )
+                  }
+                />
+              ) : (
+                !enabled && (
+                  <Action
+                    title={busy ? "Updating…" : "Enable feeding alerts"}
+                    disabled={busy}
+                    onPress={() => void toggle(false)}
+                  />
+                )
+              )}
+              {data.subscribed && (
+                <Action
+                  title={
+                    enabled
+                      ? "Turn off feeding alerts on this phone"
+                      : "Remove this phone’s subscription"
+                  }
+                  disabled={busy}
+                  onPress={() => void toggle(true)}
+                />
+              )}
+            </>
+          )}
+          {!!message && (
+            <Text accessibilityRole="alert" style={ui.error}>
+              {message}
+            </Text>
+          )}
+          <WebLink title="Notification settings" path="/app/notifications" />
+        </View>
+      )}
     </>
   );
 }

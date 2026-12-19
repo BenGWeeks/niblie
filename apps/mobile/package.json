@@ -21,10 +21,12 @@
     "expo-video": "~58.0.14",
     "expo-web-browser": "^58.1.0",
     "expo-widgets": "~58.0.34",
+    "lucide-react-native": "^1.94.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
+    "react-native-svg": "15.16.0",
     "react-native-webview": "^14.0.1"
   },
   "devDependencies": {

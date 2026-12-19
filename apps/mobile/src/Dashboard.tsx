@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useRouter } from "expo-router";
+import { useState, type ReactNode } from "react";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import {
   Image,
   Modal,
@@ -22,36 +22,52 @@ import { FeedingAlerts } from "./FeedingAlerts";
 import { Moments } from "./Moments";
 import { cameraMode } from "./labels";
 
-export type Tab = "home" | "animals" | "moments";
-const tabs = [
-  ["home", "⌂", "Home", "/"],
-  ["animals", "♡", "Animals", "/animals"],
-  ["moments", "▷", "Moments", "/moments"],
-] as const;
+import { Navigation, tabs, type Tab } from "./navigation";
+import { DaySection } from "./DaySection";
+import { dayPath } from "./day-activity";
+import { ServerSettings } from "./ServerSettings";
+import { validDay } from "./calendar";
 
 export function Dashboard({
   view,
   home,
   onRefresh,
+  signOut,
 }: {
   view: Tab;
   home: { name: string; role: string };
   onRefresh: () => Promise<void>;
+  signOut: ReactNode;
 }) {
   const router = useRouter();
   const formats = useDateFormats();
-  const pets = useResource<{ pets: Pet[] }>("/api/v1/pets");
+  const { date } = useLocalSearchParams<{ date?: string }>();
+  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [allDates, setAllDates] = useState(false);
+  const trainingDay =
+    view === "training" && !allDates && date && validDay(date) ? date : null;
+  const canEdit = home.role
+    .split(",")
+    .some((r) => ["owner", "admin", "editor"].includes(r));
+  const pets = useResource<{ pets: Pet[] }>(
+    view === "pets" ||
+      view === "moments" ||
+      (view === "training" && canEdit && !trainingDay)
+      ? "/api/v1/pets"
+      : null,
+  );
   const devices = useResource<{ devices: Device[] }>(
-    view === "home" ? "/api/v1/devices" : null,
+    view === "devices" ? "/api/v1/devices" : null,
   );
   const clips = useResource<{ recordings: Recording[] }>(
     view === "moments" ? "/api/v1/recordings" : null,
   );
-  const canEdit = home.role
-    .split(",")
-    .some((r) => ["owner", "admin", "editor"].includes(r));
-  const suggestions = useResource<{ recordings: Recording[] }>(
-    view === "moments" && canEdit ? "/api/v1/recordings?suggestions=1" : null,
+  const suggestions = useResource<{ recordings: Recording[]; pets?: Pet[] }>(
+    view !== "training" || !canEdit || !formats.ready
+      ? null
+      : trainingDay
+        ? dayPath(trainingDay, formats.timeZone)
+        : "/api/v1/recordings?suggestions=1",
   );
   const [refreshing, setRefreshing] = useState(false);
   const [camera, setCamera] = useState<Device | null>(null);
@@ -75,13 +91,13 @@ export function Dashboard({
   }
   const animals = pets.data?.pets,
     items = devices.data?.devices;
-  const cameras = items?.filter((d) => !!cameraMode(d)).length;
+  const reviewPets = trainingDay ? suggestions.data?.pets : animals;
   return (
     <>
       <ScrollView
         contentContainerStyle={{
-          padding: 18,
-          gap: 16,
+          padding: 14,
+          gap: 14,
           width: "100%",
           maxWidth: 710,
           alignSelf: "center",
@@ -94,14 +110,11 @@ export function Dashboard({
           />
         }
       >
-        <Text style={ui.link}>{home.name}</Text>
-        <Text accessibilityRole="header" style={styles.heading}>
-          {view === "home"
-            ? "At a glance"
-            : view === "animals"
-              ? "Our animals"
-              : "Moments"}
-        </Text>
+        {view !== "home" && (
+          <Text accessibilityRole="header" style={styles.heading}>
+            {tabs.find((t) => t.key === view)?.label ?? "Moments"}
+          </Text>
+        )}
         {!!formats.error && (
           <Text style={ui.error}>
             Date settings unavailable. Using {formats.timeZone}.
@@ -109,28 +122,27 @@ export function Dashboard({
         )}
         {view === "home" && (
           <>
-            <FeedingAlerts formats={formats} revision={revision + feedUpdates} />
-            <View style={ui.row}>
-              <View style={styles.stat}>
-                <Text style={styles.heading}>{animals?.length ?? "—"}</Text>
-                <Text style={ui.muted}>
-                  {animals?.length === 1 ? "animal" : "animals"}
-                </Text>
-              </View>
-              <View style={styles.stat}>
-                <Text style={styles.heading}>{cameras ?? "—"}</Text>
-                <Text style={ui.muted}>
-                  {cameras === 1 ? "camera" : "cameras"}
-                </Text>
-              </View>
-            </View>
-            <Text style={ui.title}>Around the home</Text>
+            <FeedingAlerts formats={formats} revision={revision} />
+            <DaySection formats={formats} revision={revision} />
+            <Action
+              title="Browse recent moments"
+              onPress={() => router.push("/moments")}
+            />
+          </>
+        )}
+        {view === "devices" && (
+          <>
+            <FeedingAlerts
+              formats={formats}
+              revision={revision + feedUpdates}
+            />
             <RequestState resource={devices} name="devices" />
             {items?.map((d) => {
               const mode = cameraMode(d);
               const controlNote = d.localFeeding?.note;
               // Older servers only exposed the model and device kind.
-              const supportsFeeding = d.localFeeding?.supported ??
+              const supportsFeeding =
+                d.localFeeding?.supported ??
                 (d.kind === "feeder" && d.model === "PLAF103");
               return (
                 <View key={d.id} style={ui.card}>
@@ -141,14 +153,18 @@ export function Dashboard({
                         {d.homeAssistantEntityId ? "Home Assistant" : d.model}
                       </Text>
                     </View>
-                  ) : d.kind === "fountain" || d.kind === "camera-feeder" ? (
+                  ) : d.kind === "fountain" ||
+                    d.kind === "camera-feeder" ||
+                    d.model === "PLAF103" ? (
                     <Image
                       source={
                         d.kind === "fountain"
                           ? require("../assets/petlibro-dockstream-2-black.png")
-                          : require("../assets/petlibro-granary-camera.png")
+                          : d.kind === "camera-feeder"
+                            ? require("../assets/petlibro-granary-camera.png")
+                            : require("../assets/petlibro-granary-white.png")
                       }
-                      style={{ height: 142, width: "100%" }}
+                      style={{ height: 184, width: "100%" }}
                       resizeMode="contain"
                       accessible={false}
                     />
@@ -183,9 +199,34 @@ export function Dashboard({
                       onPress={() => setCamera(d)}
                     />
                   )}
+                  {d.kind.includes("camera") && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: deviceId === d.id }}
+                      style={ui.action}
+                      onPress={() =>
+                        setDeviceId(deviceId === d.id ? null : d.id)
+                      }
+                    >
+                      <Text style={ui.actionText}>
+                        {deviceId === d.id
+                          ? "Close activity"
+                          : "View daily activity"}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {deviceId === d.id && (
+                    <DaySection
+                      formats={formats}
+                      revision={revision}
+                      device={d}
+                    />
+                  )}
                   {controlNote && <Text style={ui.muted}>{controlNote}</Text>}
                   {supportsFeeding &&
-                    home.role.split(",").some((role) => role === "owner" || role === "admin") && (
+                    home.role
+                      .split(",")
+                      .some((role) => role === "owner" || role === "admin") && (
                       <ManualFeed
                         key={revision}
                         deviceId={d.id}
@@ -194,7 +235,11 @@ export function Dashboard({
                       />
                     )}
                   {d.kind.includes("feeder") && (
-                    <SavedSchedule key={"schedule-" + revision} deviceId={d.id} formats={formats} />
+                    <SavedSchedule
+                      key={"schedule-" + revision}
+                      deviceId={d.id}
+                      formats={formats}
+                    />
                   )}
                   <WebLink
                     title="Device details"
@@ -214,8 +259,8 @@ export function Dashboard({
             )}
           </>
         )}
-        <RequestState resource={pets} name="animals" />
-        {view === "animals" && (
+        <RequestState resource={pets} name="pets" />
+        {view === "pets" && (
           <>
             {animals?.map((p) => (
               <View style={ui.card} key={p.id}>
@@ -251,7 +296,22 @@ export function Dashboard({
                       {p.notes}
                     </Text>
                   )}
-                  <Text style={[ui.link, { paddingVertical: 12 }]}>
+                  {p.stats && (
+                    <View style={ui.row}>
+                      <Text style={ui.muted}>
+                        {p.stats.galleryCount} photos
+                      </Text>
+                      <Text style={ui.muted}>
+                        {p.stats.taggedMomentCount} tagged moments
+                      </Text>
+                      {p.stats.latestWeightGrams != null && (
+                        <Text style={ui.muted}>
+                          {p.stats.latestWeightGrams / 1000} kg
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                  <Text style={[ui.link, { paddingVertical: 8 }]}>
                     {canEdit
                       ? "Open profile and training photos →"
                       : "Open profile →"}
@@ -261,14 +321,14 @@ export function Dashboard({
             ))}
             {animals?.length === 0 && (
               <Text style={ui.muted}>
-                No animals yet. A household editor can add a profile.
+                No pets yet. A household editor can add a profile.
               </Text>
             )}
             <WebLink
               title={
                 canEdit
-                  ? "Manage animals on the web"
-                  : "View household animals on the web"
+                  ? "Manage pets on the web"
+                  : "View household pets on the web"
               }
               path="/app/pets"
             />
@@ -276,42 +336,83 @@ export function Dashboard({
         )}
         {view === "moments" && (
           <>
-            {canEdit && (
-              <RequestState resource={suggestions} name="review queue" />
-            )}
+            <Action
+              title="Back to Home"
+              onPress={() =>
+                router.canGoBack() ? router.back() : router.replace("/")
+              }
+            />
             <RequestState resource={clips} name="moments" />
             <Moments
               pets={animals ?? []}
               recordings={clips.data?.recordings}
-              suggestions={
-                canEdit && animals ? suggestions.data?.recordings : undefined
-              }
               formats={formats}
-              onSaved={async () => {
-                await Promise.all([clips.refresh(), suggestions.refresh()]);
-              }}
+              onSaved={clips.refresh}
             />
           </>
         )}
-        <WebLink title="Account and date settings" path="/app/profile" />
+        {view === "training" &&
+          (canEdit ? (
+            <>
+              {trainingDay && (
+                <View style={ui.row}>
+                  <Text style={ui.link}>{formats.date(trainingDay)}</Text>
+                  <Action title="All dates" onPress={() => setAllDates(true)} />
+                </View>
+              )}
+              <RequestState resource={suggestions} name="review queue" />
+              {reviewPets && (
+                <Moments
+                  key={trainingDay ?? "all"}
+                  pets={reviewPets}
+                  formats={formats}
+                  suggestions={suggestions.data?.recordings}
+                  onSaved={suggestions.refresh}
+                />
+              )}
+              <View style={ui.card}>
+                <Text style={ui.title}>Training photos</Text>
+                <Text style={ui.muted}>
+                  Open a pet’s profile to add or review reference photos.
+                </Text>
+                <Action
+                  title="Open Pets"
+                  onPress={() => router.replace("/pets")}
+                />
+              </View>
+            </>
+          ) : (
+            <Text style={ui.muted}>
+              A household owner, admin or editor can review AI suggestions.
+            </Text>
+          ))}
+        {view === "settings" && (
+          <>
+            <View style={ui.card}>
+              <Text style={ui.title}>{home.name}</Text>
+              <Text style={ui.muted}>Your role · {home.role}</Text>
+              <WebLink
+                title="Household, sharing and food"
+                path="/app/settings"
+              />
+              <WebLink
+                title="Profile, dates and time zone"
+                path="/app/profile"
+              />
+              <Text style={ui.muted}>
+                {formats.timeZone} · {formats.date(formats.today)}
+              </Text>
+            </View>
+            <FeedingAlerts formats={formats} revision={revision} settings />
+            <View style={ui.card}>
+              <Text style={ui.title}>This phone</Text>
+              <ServerSettings />
+              {signOut}
+            </View>
+          </>
+        )}
       </ScrollView>
-      <View style={styles.tabs}>
-        {tabs.map(([key, icon, label, route]) => (
-          <Pressable
-            key={key}
-            accessibilityRole="tab"
-            accessibilityLabel={label}
-            accessibilityState={{ selected: view === key }}
-            style={[styles.tab, view === key && styles.active]}
-            onPress={() => {
-              if (view !== key) router.replace(route);
-            }}
-          >
-            <Text style={{ fontSize: 24, color: "#245643" }}>{icon}</Text>
-            <Text style={[ui.muted, view === key && ui.link]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Navigation view={view} />
       <Modal
         visible={!!camera}
         animationType="slide"
@@ -326,7 +427,6 @@ export function Dashboard({
 }
 const styles = StyleSheet.create({
   heading: { fontSize: 28, fontWeight: "600", color: "#253e36" },
-  stat: { flex: 1, padding: 16, borderRadius: 16, backgroundColor: "#eaf0e1" },
   device: {
     minHeight: 112,
     justifyContent: "center",
@@ -335,18 +435,4 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: "hidden",
   },
-  tabs: {
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderColor: "#dce3d9",
-    backgroundColor: "white",
-  },
-  tab: {
-    flex: 1,
-    minHeight: 56,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 6,
-  },
-  active: { backgroundColor: "#e4ecde" },
 });

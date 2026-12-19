@@ -13,6 +13,8 @@ import { useDateFormats, type DateFormats } from "../../dates";
 import { validDay } from "../../calendar";
 import { request, type Pet, type Recording } from "../../api";
 import { AnimalPhoto } from "../../AnimalPhoto";
+import { DaySection } from "../../DaySection";
+import { PetSummary } from "../../PetSummary";
 import { TrainingPhotos } from "../../TrainingPhotos";
 import { ClipPreview } from "../../Moments";
 import { useResource, useSubmission } from "../../resource";
@@ -56,9 +58,9 @@ function Profile({ id }: { id: string }) {
       }}
     >
       <Action
-        title="← Our animals"
+        title="← Pets"
         onPress={() =>
-          router.canGoBack() ? router.back() : router.replace("/animals")
+          router.canGoBack() ? router.back() : router.replace("/pets")
         }
       />
       <RequestState resource={profile} name="animal profile" />
@@ -87,6 +89,16 @@ function Profile({ id }: { id: string }) {
               Date settings unavailable. Using {formats.timeZone}.
             </Text>
           )}
+          <PetSummary
+            key={weights.data?.weights.length ?? 0}
+            base={base}
+            formats={formats}
+          />
+          <DaySection
+            pet={details.pet}
+            formats={formats}
+            revision={removed.length}
+          />
           {formats.ready && (
             <Birthday
               pet={details.pet}
@@ -120,7 +132,7 @@ function Profile({ id }: { id: string }) {
           {details.canEdit && (
             <TrainingPhotos petId={id} name={details.pet.name} />
           )}
-          <Text style={ui.title}>Moments</Text>
+          <Text style={ui.title}>Recent moments and labels</Text>
           <RequestState resource={clips} name="moments" />
           {visible && (
             <Text style={ui.muted}>

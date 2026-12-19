@@ -61,43 +61,9 @@ export async function request<T>(
   if (data == null) throw Error("The server returned an unreadable response.");
   return data;
 }
-export type Pet = {
-  id: string;
-  name: string;
-  species: string;
-  breed?: string;
-  color: string;
-  notes?: string;
-  photoFilename?: string | null;
-  dateOfBirth?: string | null;
-};
-export type Device = {
-  id: string;
-  name: string;
-  kind: string;
-  location?: string;
-  streamKey?: string | null;
-  homeAssistantEntityId?: string | null;
+export type { Pet, Recording } from "../../web/src/lib/types";
+export type Device = import("../../web/src/lib/types").Device & {
   localFeeding?: { supported: boolean; note: string | null };
-  model?: string | null;
-  enabled: boolean;
-};
-export type Recording = {
-  id: string;
-  petId?: string | null;
-  petIds?: string[];
-  animalReview?: "unidentified" | "animals" | "none";
-  identityReviewedAt?: string | null;
-  recognition?: {
-    referenceVersion?: string;
-    status: "matched" | "uncertain";
-    matches: { petId: string }[];
-  } | null;
-  deviceId: string;
-  startedAt: string;
-  durationSeconds: number;
-  estimatedGrams?: number;
-  confidence?: number;
 };
 
 export async function configureServer(value: string) {
