@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { HttpError } from "./http-error";
+import type { LiveBuffer } from "./hls-buffer";
 
 type Viewer = {
   deviceId: string;
@@ -7,10 +8,15 @@ type Viewer = {
   viewer: string;
   streamKey: string;
 };
-type Session = Viewer & { upstream: string; expires: number };
-const ttl = 30_000;
-const expired = () => new HttpError(404, "Reopen the camera to start a new stream.");
-const invalid = () => new HttpError(502, "The camera returned an invalid stream.");
+type Stream = { key: string; source: Promise<LiveBuffer>; readers: number };
+type Session = Viewer & {
+  stream: Stream;
+  timeout: ReturnType<typeof setTimeout>;
+};
+const expired = () =>
+  new HttpError(404, "Reopen the camera to start a new stream.");
+const invalid = () =>
+  new HttpError(502, "The camera returned an invalid stream.");
 
 function response(body: BodyInit, type = "application/vnd.apple.mpegurl") {
   return new Response(body, {
@@ -23,71 +29,119 @@ function response(body: BodyInit, type = "application/vnd.apple.mpegurl") {
   });
 }
 
-// Rebuild the small subset of HLS that go2rtc emits in MPEG-TS mode. Do not
-// forward arbitrary URLs, keys, directives, or bridge session identifiers.
-export function mediaPlaylist(body: string, upstream: string, session: string) {
+// Expose only a local sequence number. Never forward bridge URLs,
+// filenames, keys or other URI-bearing HLS directives.
+export function mediaPlaylist(body: string, session: string) {
   const lines = body.trim().split(/\r?\n/);
   if (lines.shift() !== "#EXTM3U" || lines.length > 100) throw invalid();
   let count = 0;
   const result = lines.map((line) => {
-    if (/^#EXT-X-(VERSION|TARGETDURATION|MEDIA-SEQUENCE):\d+$/.test(line) ||
-        /^#EXTINF:\d+(?:\.\d+)?,?$/.test(line) ||
-        line === "#EXT-X-DISCONTINUITY") return line;
-    const item = /^segment\.ts\?id=([\w-]+)&n=(\d{1,12})$/.exec(line);
-    if (!item || item[1] !== upstream) throw invalid();
+    if (
+      /^#EXT-X-(VERSION|TARGETDURATION|MEDIA-SEQUENCE):\d+$/.test(line) ||
+      /^#EXTINF:\d+(?:\.\d+)?,?$/.test(line) ||
+      line === "#EXT-X-INDEPENDENT-SEGMENTS" ||
+      line === "#EXT-X-DISCONTINUITY"
+    )
+      return line;
+    const item = /^(\d{1,12})\.ts$/.exec(line);
+    if (!item) throw invalid();
     count++;
-    return "segment.ts?session=" + session + "&n=" + item[2];
+    return "segment.ts?session=" + session + "&n=" + item[1];
   });
   if (!count) throw invalid();
   return ["#EXTM3U", ...result, ""].join("\n");
 }
 
-// Each request first passes the usual authenticated camera check. The opaque
-// handle only maps that same viewer and camera to a short-lived bridge session.
+// The route authenticates each request. Handles additionally bind a player
+// to its original viewer, camera and household. Never start a process per tab.
 export function createHlsRelay(
-  fetchBridge: (path: string, init: RequestInit) => Promise<Response>,
+  open: (key: string) => Promise<LiveBuffer>,
+  ttl = 30000,
 ) {
   const sessions = new Map<string, Session>();
+  const buffers = new Map<string, Stream>();
+  function release(session: string) {
+    const row = sessions.get(session);
+    if (!row) return;
+    clearTimeout(row.timeout);
+    sessions.delete(session);
+    if (--row.stream.readers === 0) {
+      if (buffers.get(row.stream.key) === row.stream)
+        buffers.delete(row.stream.key);
+      void row.stream.source.then(
+        (source) => source.close(),
+        () => {},
+      );
+    }
+  }
+  function touch(session: string) {
+    const timeout = setTimeout(() => release(session), ttl);
+    timeout.unref();
+    return timeout;
+  }
   return async function relay(request: Request, file: string, access: Viewer) {
-    const now = Date.now();
-    for (const [key, row] of sessions)
-      if (now >= row.expires) sessions.delete(key);
-    const query = new URL(request.url).searchParams;
-    const opts = { signal: request.signal };
     if (file === "index.m3u8") {
+      const cameraKey = JSON.stringify([
+        access.householdId,
+        access.deviceId,
+        access.streamKey,
+      ]);
       if (sessions.size >= 128)
         throw new HttpError(429, "Too many open streams. Try again shortly.");
-      const master = await fetchBridge(
-        "/api/stream.m3u8?src=" + encodeURIComponent(access.streamKey), opts,
-      );
-      const lines = (await master.text()).trim().split(/\r?\n/);
-      const playlist = /^hls\/playlist\.m3u8\?id=([\w-]{1,128})$/.exec(lines[2] ?? "");
-      if (lines.length !== 3 || lines[0] !== "#EXTM3U" ||
-          !/^#EXT-X-STREAM-INF:BANDWIDTH=\d+(?:,CODECS="[a-zA-Z0-9., -]+")?$/.test(lines[1]) ||
-          !playlist) throw invalid();
+      let stream = buffers.get(cameraKey);
+      if (stream && (await stream.source).closed) {
+        if (buffers.get(cameraKey) === stream) buffers.delete(cameraKey);
+        stream = buffers.get(cameraKey);
+      }
+      if (!stream) {
+        if (buffers.size >= 8)
+          throw new HttpError(
+            429,
+            "Too many active cameras. Try again shortly.",
+          );
+        stream = { key: cameraKey, source: open(access.streamKey), readers: 0 };
+        buffers.set(cameraKey, stream);
+      }
       const session = randomUUID();
-      sessions.set(session, { ...access, upstream: playlist[1], expires: Date.now() + ttl });
-      return response(["#EXTM3U", lines[1], "playlist.m3u8?session=" + session, ""].join("\n"));
+      stream.readers++;
+      sessions.set(session, { ...access, stream, timeout: touch(session) });
+      try {
+        await stream.source;
+        return response(
+          "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=4000000\nplaylist.m3u8?session=" +
+            session +
+            "\n",
+        );
+      } catch (e) {
+        release(session);
+        throw e;
+      }
     }
-
+    const query = new URL(request.url).searchParams;
     const session = query.get("session") ?? "";
     const row = sessions.get(session);
-    if (!row || row.viewer !== access.viewer || row.streamKey !== access.streamKey ||
-        row.deviceId !== access.deviceId || row.householdId !== access.householdId)
+    if (
+      !row ||
+      row.viewer !== access.viewer ||
+      row.streamKey !== access.streamKey ||
+      row.deviceId !== access.deviceId ||
+      row.householdId !== access.householdId
+    )
       throw expired();
+    const source = await row.stream.source;
+    if (source.closed) {
+      release(session);
+      throw expired();
+    }
     if (file === "playlist.m3u8") {
-      const playlist = await fetchBridge("/api/hls/playlist.m3u8?id=" + row.upstream, opts);
-      const mapped = mediaPlaylist(await playlist.text(), row.upstream, session);
-      row.expires = Date.now() + ttl;
-      return response(mapped);
+      clearTimeout(row.timeout);
+      row.timeout = touch(session);
+      return response(
+        mediaPlaylist(await source.playlist(request.signal), session),
+      );
     }
     const n = query.get("n");
     if (file !== "segment.ts" || !n || !/^\d{1,12}$/.test(n)) throw expired();
-    const part = await fetchBridge("/api/hls/segment.ts?id=" + row.upstream + "&n=" + n, opts);
-    if (part.headers.get("content-type")?.split(";")[0].toLowerCase() !== "video/mp2t" || !part.body) {
-      await part.body?.cancel();
-      throw invalid();
-    }
-    return response(part.body, "video/mp2t");
+    return response(await source.segment(n), "video/mp2t");
   };
 }

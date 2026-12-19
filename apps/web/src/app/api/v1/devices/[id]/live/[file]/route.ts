@@ -1,8 +1,17 @@
 import { apiError, HttpError, sameOrigin } from "@/lib/access";
 import { bridge, camera } from "@/lib/camera";
+import { openLiveBuffer } from "@/lib/hls-buffer";
 import { createHlsRelay } from "@/lib/hls-relay";
 
-const relay = createHlsRelay(bridge);
+const relay = createHlsRelay((key) =>
+  openLiveBuffer(key, (stream, signal) =>
+    bridge(
+      "/api/stream.ts?src=" + encodeURIComponent(stream),
+      { signal },
+      true,
+    ),
+  ),
+);
 
 export async function GET(
   request: Request,
