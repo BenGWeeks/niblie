@@ -1,31 +1,69 @@
 import { useEffect, useState } from "react";
-import { Image, type ImageStyle, type StyleProp } from "react-native";
-import { API_URL, authClient } from "./api";
-export function AnimalPhoto({
-  path,
-  label,
-  style,
-}: {
-  path: string;
-  label: string;
-  style: StyleProp<ImageStyle>;
-}) {
+import {
+  Image,
+  Text,
+  type ImageStyle,
+  type StyleProp,
+  View,
+} from "react-native";
+import { API_URL, getAuthClient } from "./api";
+import { ui } from "./ui";
+
+export function useMediaCookie() {
   const [cookie, setCookie] = useState<string>();
   useEffect(() => {
     let active = true;
-    void Promise.resolve(authClient.getCookie()).then((v) => {
-      if (active) setCookie(v);
-    });
+    void getAuthClient()
+      .getCookie()
+      .then((value) => {
+        if (active) setCookie(value);
+      })
+      .catch(() => {
+        if (active) setCookie("");
+      });
     return () => {
       active = false;
     };
   }, []);
-  return cookie ? (
+  return cookie;
+}
+export function AnimalPhoto({
+  path,
+  label,
+  style,
+  onFailure,
+  onReady,
+}: {
+  path: string;
+  label: string;
+  style: StyleProp<ImageStyle>;
+  onFailure?: () => void;
+  onReady?: () => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const cookie = useMediaCookie();
+  if (failed || cookie === "")
+    return (
+      <View style={{ padding: 16, backgroundColor: "#faf9f5" }}>
+        <Text style={ui.muted}>Preview unavailable</Text>
+      </View>
+    );
+  if (!cookie) return <View style={style} />;
+  return (
     <Image
-      source={{ uri: API_URL + path, headers: { Cookie: cookie } }}
+      source={{
+        uri: API_URL + path,
+        headers: { Cookie: cookie },
+        cache: "reload",
+      }}
       style={style}
       resizeMode="contain"
       accessibilityLabel={label}
+      onLoad={onReady}
+      onError={() => {
+        setFailed(true);
+        onFailure?.();
+      }}
     />
-  ) : null;
+  );
 }

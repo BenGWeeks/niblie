@@ -1,5 +1,20 @@
-import { useEffect,useState } from "react";
-import { authClient,request } from "./api";
-type Preferences={dateFormat:"uk"|"us"|"iso";clock:"24"|"12";timeZone:string};
-const defaults:Preferences={dateFormat:"uk",clock:"24",timeZone:"Europe/London"};
-export function useDateFormats(){const {data:session}=authClient.useSession();const [preferences,setPreferences]=useState(defaults);useEffect(()=>{if(!session?.user.twoFactorEnabled)return;let active=true;void request<{preferences:Preferences}>("/api/v1/preferences").then(d=>{if(active)setPreferences(d.preferences);}).catch(()=>{});return()=>{active=false;};},[session?.user.id,session?.user.twoFactorEnabled]);const locale=preferences.dateFormat==="us"?"en-US":"en-GB";function date(value:string){const only=/^\d{4}-\d{2}-\d{2}$/.test(value);const d=new Date(only?value+"T12:00:00Z":value);if(!Number.isFinite(d.getTime()))return "—";const parts=new Intl.DateTimeFormat(locale,{timeZone:only?"UTC":preferences.timeZone,day:"2-digit",month:"2-digit",year:"numeric"}).formatToParts(d);if(preferences.dateFormat==="iso"){const field=(t:string)=>parts.find(p=>p.type===t)?.value??"";return `${field("year")}-${field("month")}-${field("day")}`;}return parts.map(p=>p.value).join("");}function time(value:string){return new Intl.DateTimeFormat(locale,{timeZone:preferences.timeZone,hour:"2-digit",minute:"2-digit",hour12:preferences.clock==="12"}).format(new Date(value));}return {date,dateTime:(value:string)=>`${date(value)}, ${time(value)}`};}
+import { useResource } from "./resource";
+import { createFormats, type Preferences } from "./calendar";
+
+export function useDateFormats() {
+  const state = useResource<{ preferences: Preferences }>(
+    "/api/v1/preferences",
+  );
+  const preferences = state.data?.preferences ?? {
+    dateFormat: "uk",
+    clock: "24",
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  };
+  return {
+    ...createFormats(preferences),
+    ready: !!state.data || !!state.error,
+    error: state.error,
+    refresh: state.refresh,
+  };
+}
+export type DateFormats = ReturnType<typeof useDateFormats>;

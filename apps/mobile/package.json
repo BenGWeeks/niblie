@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@better-auth/expo": "^1.7.30",
+    "@better-auth/expo": "^1.7.31",
     "@expo/ui": "~58.2.0",
-    "better-auth": "^1.7.30",
+    "better-auth": "^1.7.31",
     "expo": "~58.1.4",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "^58.0.16",
@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
-    "eslint": "^9",
+    "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
@@ -41,5 +41,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "minimatch@^10.2.6": "11.0.13"
+  }
 }

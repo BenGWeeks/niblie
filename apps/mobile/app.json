@@ -4,7 +4,7 @@
     "slug": "niblie",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/niblie-cat-ginger.png",
+    "icon": "./assets/niblie-cat-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -14,11 +14,16 @@
       }
     },
     "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/niblie-cat-adaptive.png",
+        "backgroundColor": "#FFFAF1"
+      },
       "predictiveBackGestureEnabled": false,
-      "package": "org.niblie.app"
+      "package": "org.niblie.app",
+      "versionCode": 1
     },
     "web": {
-      "favicon": "./assets/niblie-cat-ginger.png"
+      "favicon": "./assets/niblie-cat-icon.png"
     },
     "scheme": "niblie",
     "plugins": [
