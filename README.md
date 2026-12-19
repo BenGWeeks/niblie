@@ -12,7 +12,7 @@ firmware or changing feeding schedules.
 - Next.js / React web app and React Native / Expo Android and iOS clients.
 - Invitation-only family accounts with authenticator two-factor authentication and recovery codes.
 - Family invitations, recipient-bound join links and optional SMTP delivery.
-- Private camera snapshots, WebRTC negotiation, MP4 playback and thumbnails.
+- Live cameras over WebRTC or authenticated HTTPS, private snapshots, MP4 playback and thumbnails.
 - Little moments filtered by device, animal or type, with reviewed labels and
   private share links that preserve login and household access checks.
 - Animal profiles with birthday, measured weight history and charts.
@@ -49,7 +49,7 @@ chosen time zone.
 
 ### Review and summaries
 
-Open **AI Training** on the web or **Moments → Review guesses** on mobile.
+Open **AI Training** on the web or in the phone app.
 Watch the whole clip if the still is unclear. Swipe right for **Yep** to confirm
 the suggested names. Swipe left for **Nope** to dismiss this guess. **Skip**
 moves on without saving. To correct a name or add another pet, choose
@@ -100,7 +100,7 @@ motor commands even when a Home Assistant feed action is present.
 
 Open **Connection details** to see the paired feeder’s availability, the
 last successful status check and the last output reported by Home Assistant.
-Choose **View feeding schedule** on a mobile Home card or open **Feeding
+Choose **Devices → View feeding schedule** on a phone or open **Feeding
 schedule** on the web device page. Both show a dated, read-only copy.
 Niblie cannot retrieve or edit the full onboard plan through this integration.
 
@@ -208,6 +208,25 @@ accounts can still sign in and accept invitations. Setting it to `true` or
 leaving it unset allows invited setup only. There is no open sign-up mode.
 
 ### Mobile
+
+The phone app has the same five tabs as the website. **Home** shows the
+selected day. **Devices** opens live cameras and feeder details. **Pets**
+lists individual profiles, **AI Training** lets you review suggestions and
+**Settings** includes phone alerts.
+
+Tap the date on Home to choose a day. Switch between **Pets** and **Devices**
+to see where each pet appeared or who visited a particular camera. Select a
+numbered marker to show the matching clips. **Clear** returns to the day.
+Use **Browse recent moments** for the full list. The same daily timeline
+appears on a pet’s profile and under **View daily activity** on a camera.
+
+| Pets | Devices | Five moments in one group |
+| --- | --- | --- |
+| ![Home with a lane for each pet](docs/screenshots/android-pets.png) | ![Device lanes for the same day](docs/screenshots/android-devices.png) | ![Five playable clips for the selected pet](docs/screenshots/android-group.png) |
+
+These screenshots use a sample household and generated test video.
+For remote viewing, update the [camera server](docs/bridge.md#remote-playback)
+as well as the phone app.
 
 #### Install on Android
 

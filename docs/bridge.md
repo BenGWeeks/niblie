@@ -17,8 +17,33 @@ schedules or install anything on the feeder.
 
 If the bridge is on another host, use a private authenticated network path.
 Never expose the go2rtc management API, RTSP listener or camera UID publicly.
-Browser playback uses an authenticated SDP exchange through the web app and
-WebRTC media; it does not disclose the camera UID or LAN source URL.
+
+## Remote playback
+
+The browser first tries WebRTC. If the connection fails or frames stop
+arriving, the player requests HLS video from the signed-in Niblie website.
+The phone app tries HLS first. Home Assistant cameras use their own image
+refresh path.
+
+Keep the bridge and camera ports private. Forward the normal HTTPS site,
+including `/api/v1/devices/`, through the reverse proxy without caching
+playlists or video segments. Each request requires a valid session and
+access to the camera’s household. A copied playlist URL alone cannot play
+the camera.
+
+Install FFmpeg on the web server. The provided Docker image includes it.
+Niblie repackages the H.264 stream into segments that begin at keyframes.
+Viewers of one camera share a short buffer in `/dev/shm` on Linux or the
+system temporary directory elsewhere. The buffer closes after 30 seconds
+without a playlist request. Persistent recordings have separate retention
+settings.
+
+If playback fails away from home, check that the web server can read the
+bridge stream and write to the buffer directory. Then verify that the proxy
+passes the signed-in session to both playlists and video segments. A working
+recorder alone does not verify remote playback.
+
+## Camera compatibility
 
 The camera UID is different from the product serial number and the QR code
 for buying filters. Firmware versions differ. A successful app live view is

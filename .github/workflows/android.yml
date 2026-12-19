@@ -5,6 +5,11 @@ on:
     branches: ['**']
     paths:
       - 'apps/mobile/**'
+      # The mobile timeline and feeder controls import these shared modules.
+      - 'apps/web/src/lib/activity-lanes.ts'
+      - 'apps/web/src/lib/moment-activity.ts'
+      - 'apps/web/src/lib/manual-feed.ts'
+      - 'apps/web/src/lib/types.ts'
       - 'scripts/build-android-apk.sh'
       - '.github/workflows/android.yml'
   workflow_dispatch:
