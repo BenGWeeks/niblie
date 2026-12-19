@@ -133,6 +133,9 @@ test("private endpoints require authentication", async ({ request }) => {
     "/api/v1/activity",
     "/api/v1/day?date=2026-01-15",
     "/api/v1/devices/unknown/snapshot",
+    "/api/v1/devices/unknown/live/index.m3u8",
+    "/api/v1/devices/unknown/live/playlist.m3u8?session=unknown",
+    "/api/v1/devices/unknown/live/segment.ts?session=unknown&n=1",
     "/api/v1/recordings/unknown/media",
     "/api/v1/pets/unknown",
     "/api/v1/pets/unknown/weights",
@@ -153,6 +156,7 @@ test("2FA enrollment is required, households are isolated and sign-in requires t
     const email = await signInOwner(alice, "Test Home A");
     expect((await alice.get("/api/v1/pets")).status()).toBe(403);
     expect((await alice.get("/api/v1/devices/unknown/dispense")).status()).toBe(403);
+    expect((await alice.get("/api/v1/devices/unknown/live/index.m3u8")).status()).toBe(403);
     const keys = await enroll(alice);
     expect((await (await alice.get("/api/v1/preferences")).json()).preferences).toMatchObject({dateFormat:"uk",clock:"24",timeZone:"Europe/London"});
     expect((await alice.put("/api/v1/preferences",{headers:{Origin:origin},data:{dateFormat:"uk",clock:"24",timeZone:"Invalid/Zone"}})).status()).toBe(400);
@@ -862,6 +866,9 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
     expect((await (await visitor.get(timeline)).json()).recordings).toHaveLength(0);
     expect(await (await visitor.get(dayPath)).json()).toMatchObject({recordings:[],pets:[],devices:[]});
     expect((await visitor.get(path)).status()).toBe(404);
+    for (const file of ["index.m3u8", "playlist.m3u8?session=unknown", "segment.ts?session=unknown&n=1"]) {
+      expect((await visitor.get(`/api/v1/devices/${deviceId}/live/${file}`)).status()).toBe(404);
+    }
     expect((await visitor.get(`/api/v1/recordings/${id}/frames`)).status()).toBe(404);
     expect((await visitor.get(`/api/v1/pets/${petId}/summary`)).status()).toBe(404);
     const summary = await owner.get(`/api/v1/pets/${petId}/summary`);

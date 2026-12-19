@@ -6,7 +6,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const device = await camera(request, (await params).id);
+    const { device } = await camera(request, (await params).id);
     const response = device.homeAssistantEntityId ? await homeAssistantRequest(await homeAssistantConnection(device.householdId),`/api/camera_proxy/${encodeURIComponent(device.homeAssistantEntityId)}`,request.signal) : await bridge(
       `/api/frame.jpeg?src=${encodeURIComponent(device.streamKey!)}`,
     );

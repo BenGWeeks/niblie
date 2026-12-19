@@ -4,7 +4,7 @@ import { devices } from "./schema";
 import { household, HttpError } from "./access";
 import { requireCameraBinding } from "./camera-binding";
 export async function camera(request: Request, id: string) {
-  const { householdId } = await household(request.headers);
+  const { householdId, session } = await household(request.headers);
   const [device] = await db
     .select()
     .from(devices)
@@ -17,7 +17,7 @@ export async function camera(request: Request, id: string) {
   )
     throw new HttpError(404, "Camera not configured.");
   if(device.streamKey)requireCameraBinding(device.streamKey, householdId);
-  return device;
+  return { device, viewer: session.id };
 }
 export async function bridge(path: string, init?: RequestInit) {
   const base = process.env.CAMERA_BRIDGE_URL;
@@ -31,7 +31,9 @@ export async function bridge(path: string, init?: RequestInit) {
       ...init,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(15_000),
+      signal: init?.signal
+        ? AbortSignal.any([init.signal, AbortSignal.timeout(15_000)])
+        : AbortSignal.timeout(15_000),
       headers: {
         ...init?.headers,
         ...(process.env.CAMERA_BRIDGE_TOKEN

@@ -14,6 +14,7 @@ import { CameraPanel } from "./camera-panel";
 import { Button } from "./ui/button";
 import type { Device } from "@/lib/types";
 import { HomeAssistantCamera } from "./home-assistant-camera";
+import { playHttpsCamera } from "./https-camera";
 type CameraProps = {
   device: Device;
   onClose?: () => void;
@@ -67,8 +68,8 @@ function BridgeLiveCamera({
   inline = false,
   preview = false,
 }: CameraProps) {
-  const video = useRef<HTMLVideoElement>(null),
-    retries = useRef(0);
+  const video = useRef<HTMLVideoElement>(null);
+  const [https, setHttps] = useState(false);
   const [attempt, setAttempt] = useState(0),
     [error, setError] = useState("");
   const [connected, setConnected] = useState(false),
@@ -77,7 +78,8 @@ function BridgeLiveCamera({
     [hasAudio, setHasAudio] = useState(false),
     [muted, setMuted] = useState(true);
   function retry() {
-    retries.current = 0;
+    setHttps(false);
+    setHasAudio(false);
     setError("");
     setConnected(false);
     setHasFrames(false);
@@ -85,13 +87,55 @@ function BridgeLiveCamera({
     setAttempt((n) => n + 1);
   }
   useEffect(() => {
+    const player = video.current;
+    if (!player) return;
+    if (https) {
+      let timer: ReturnType<typeof setTimeout>;
+      const fail = () => {
+        clearTimeout(timer);
+        setPlaying(false);
+        setConnected(false);
+        setError("Live video is unavailable. Reconnect the camera to try again.");
+      };
+      const waiting = () => {
+        clearTimeout(timer);
+        timer = setTimeout(fail, 15000);
+      };
+      const started = () => {
+        clearTimeout(timer);
+        setConnected(true);
+        setHasFrames(true);
+        setError("");
+      };
+      player.addEventListener("playing", started);
+      player.addEventListener("waiting", waiting);
+      waiting();
+      const close = playHttpsCamera(player, device.id, fail, () => setHasAudio(true));
+      return () => {
+        clearTimeout(timer);
+        player.removeEventListener("playing", started);
+        player.removeEventListener("waiting", waiting);
+        close();
+      };
+    }
+    function fallback() {
+      setConnected(false);
+      setHasFrames(false);
+      setPlaying(false);
+      setHasAudio(false);
+      setError("");
+      setHttps(true);
+    }
+    if (typeof RTCPeerConnection === "undefined") {
+      const timer = setTimeout(fallback, 0);
+      return () => clearTimeout(timer);
+    }
     const pc = new RTCPeerConnection(),
       controller = new AbortController(),
       remote = new MediaStream();
     let disposed = false,
       frames = 0,
-      lastProgress = Date.now(),
-      reconnecting = false;
+      lastProgress = Date.now();
     pc.addTransceiver("video", { direction: "recvonly" });
     if (!preview) pc.addTransceiver("audio", { direction: "recvonly" });
     pc.ontrack = (e) => {
@@ -105,8 +149,7 @@ function BridgeLiveCamera({
     pc.onconnectionstatechange = () => {
       if (disposed) return;
       setConnected(pc.connectionState === "connected");
-      if (pc.connectionState === "failed")
-        setError("The camera connection was interrupted.");
+      if (pc.connectionState === "failed") fallback();
     };
     async function connect() {
       try {
@@ -136,16 +179,14 @@ function BridgeLiveCamera({
           type: "answer",
           sdp: await response.text(),
         });
-      } catch (e) {
-        if (!disposed)
-          setError(e instanceof Error ? e.message : "Could not open camera.");
+      } catch {
+        if (!disposed) fallback();
       }
     }
     void connect();
     const watchdog = setInterval(() => {
-      const player = video.current;
-      if (disposed || !player || reconnecting) return;
-      const count = player.getVideoPlaybackQuality().totalVideoFrames;
+      if (disposed) return;
+      const count = player.getVideoPlaybackQuality?.().totalVideoFrames || player.currentTime;
       if (count > frames) {
         frames = count;
         lastProgress = Date.now();
@@ -154,28 +195,17 @@ function BridgeLiveCamera({
       }
       // A deliberate pause keeps its last frame. An empty player is still waiting for video.
       if (player.paused && frames > 0) return;
-      if (Date.now() - lastProgress < 15000) return;
-      setHasFrames(false);
-      setConnected(false);
-      setPlaying(false);
-      if (retries.current < 3) {
-        retries.current++;
-        reconnecting = true;
-        setError("");
-        setAttempt((n) => n + 1);
-      } else
-        setError(
-          "No fresh video is arriving. Reconnect the camera to try again.",
-        );
-    }, 2000);
+      if (Date.now() - lastProgress >= (frames ? 10000 : 5000)) fallback();
+    }, 1000);
     return () => {
       disposed = true;
       clearInterval(watchdog);
       controller.abort();
       pc.close();
+      player.srcObject = null;
       remote.getTracks().forEach((t) => t.stop());
     };
-  }, [device.id, attempt, preview]);
+  }, [device.id, attempt, preview, https]);
   const live = connected && hasFrames && playing && !error;
   const status = error
     ? "Video unavailable"
