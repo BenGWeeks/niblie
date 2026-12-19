@@ -1,12 +1,27 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readdir,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import * as schema from "./schema";
-import { expireRecordings } from "./recording-retention";
+import {
+  beginCapture,
+  pendingCaptureMarker,
+} from "../../../../services/bridge/capture-files";
+import {
+  expireInterruptedCaptures,
+  expireRecordings,
+} from "./recording-retention";
 
 test("camera expiry honours household limits, shared files and cached frames", async () => {
   const dir = await mkdtemp(join(tmpdir(), "niblie-expiry-"));
@@ -21,15 +36,13 @@ test("camera expiry honours household limits, shared files and cached frames", a
       await db
         .insert(schema.organization)
         .values({ id, name: id, slug: id, createdAt: now });
-      await db
-        .insert(schema.devices)
-        .values({
-          id,
-          householdId: id,
-          name: id,
-          kind: "camera",
-          createdAt: now,
-        });
+      await db.insert(schema.devices).values({
+        id,
+        householdId: id,
+        name: id,
+        kind: "camera",
+        createdAt: now,
+      });
     }
     await db
       .insert(schema.recordingSettings)
@@ -71,6 +84,83 @@ test("camera expiry honours household limits, shared files and cached frames", a
       (await readdir(dir)).filter((f) => /\.(mp4|jpg)$/.test(f)).sort(),
     ).toEqual(["recent.mp4", "shared.jpg", "shared.mp4", "unrelated.jpg"]);
     expect(await readdir(join(dir, "frames"))).toEqual(["shared-0.jpg"]);
+  } finally {
+    client.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("an interrupted capture expires only after a day without writes and never removes registered media", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "niblie-interrupted-"));
+  const client = createClient({ url: "file:" + join(dir, "test.db") });
+  const db = drizzle(client, { schema });
+  try {
+    await migrate(db, {
+      migrationsFolder: resolve(import.meta.dir, "../../drizzle"),
+    });
+    const capture = async () => {
+      const { filename, finish } = await beginCapture(dir);
+      const id = filename.slice(0, -4);
+      const thumbnail = id + ".jpg";
+      const marker = `.niblie-${id}.pending`;
+      expect(marker).toMatch(pendingCaptureMarker);
+      await writeFile(join(dir, filename), "private test clip");
+      await writeFile(join(dir, thumbnail), "test image");
+      return { filename, thumbnail, marker, finish };
+    };
+    const abandoned = await capture();
+    const registered = await capture();
+    const inProgress = await capture();
+    const operator = await capture();
+    await operator.finish();
+    const linked = await capture();
+    await rm(join(dir, linked.thumbnail));
+    await symlink(join(dir, operator.filename), join(dir, linked.thumbnail));
+    const now = new Date();
+    await db
+      .insert(schema.organization)
+      .values({ id: "a", name: "Home", slug: "home", createdAt: now });
+    await db
+      .insert(schema.devices)
+      .values({
+        id: "d",
+        householdId: "a",
+        name: "Door",
+        kind: "camera",
+        createdAt: now,
+      });
+    await db.insert(schema.recordings).values({
+      id: "clip",
+      householdId: "a",
+      deviceId: "d",
+      filename: registered.filename,
+      durationSeconds: 10,
+      startedAt: now,
+      source: "camera",
+    });
+    const day = 86_400_000;
+    const recentWrite = new Date(now.getTime() + day);
+    await utimes(join(dir, inProgress.thumbnail), recentWrite, recentWrite);
+    await expireInterruptedCaptures(db, dir, now.getTime() + day - 60000);
+    expect(await readdir(dir)).toContain(abandoned.filename);
+    await expireInterruptedCaptures(db, dir, now.getTime() + day + 60000);
+    const remaining = await readdir(dir);
+    for (const name of [
+      abandoned.filename,
+      abandoned.thumbnail,
+      abandoned.marker,
+      registered.marker,
+      operator.marker,
+    ])
+      expect(remaining).not.toContain(name);
+    for (const kept of [registered, operator, inProgress, linked]) {
+      expect(remaining).toContain(kept.filename);
+      expect(remaining).toContain(kept.thumbnail);
+    }
+    expect(remaining).toContain(inProgress.marker);
+    await expireInterruptedCaptures(db, dir, now.getTime() + 2 * day + 60000);
+    expect(await readdir(dir)).not.toContain(inProgress.filename);
+    await expireInterruptedCaptures(db, join(dir, "not-created"));
   } finally {
     client.close();
     await rm(dir, { recursive: true, force: true });

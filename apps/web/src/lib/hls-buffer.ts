@@ -151,11 +151,16 @@ export async function openLiveBuffer(
       },
       async segment(n) {
         if (stopped || !/^\d{1,12}$/.test(n)) throw failure();
-        const filepath = join(directory, n + ".ts");
-        const details = await stat(filepath).catch(() => null);
+        // FFmpeg creates these segments in a private runtime directory.
+        const filepath = join(/* turbopackIgnore: true */ directory, n + ".ts");
+        const details = await stat(/* turbopackIgnore: true */ filepath).catch(
+          () => null,
+        );
         if (!details || details.size > 8 * 1024 * 1024)
           throw new HttpError(404, "Video segment unavailable.");
-        const bytes = await readFile(filepath).catch(() => null);
+        const bytes = await readFile(/* turbopackIgnore: true */ filepath).catch(
+          () => null,
+        );
         if (!bytes) throw new HttpError(404, "Video segment expired.");
         return new Uint8Array(bytes);
       },

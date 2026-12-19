@@ -1,4 +1,5 @@
 import { animalPresence } from "./animal-presence";
+import { beginCapture } from "./capture-files";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 const [deviceId, streamKey, duration = "120"] = process.argv.slice(2);
@@ -19,7 +20,7 @@ if (!token || token.length < 32)
   throw new Error("Set BRIDGE_INGEST_TOKEN in the worker environment.");
 const dir = resolve(process.env.RECORDINGS_DIR ?? "apps/web/data/recordings");
 await mkdir(dir, { recursive: true });
-const filename = `${crypto.randomUUID()}.mp4`;
+const { filename, finish } = await beginCapture(dir);
 const startedAt = new Date().toISOString();
 const result = Bun.spawn(
   [
@@ -90,7 +91,12 @@ if(process.env.MOTION_ONLY === "true") {
   const motion=Bun.spawn(["ffmpeg","-hide_banner","-loglevel","error","-nostdin","-i",resolve(dir,filename),"-vf",`fps=2,scale=320:-2,select='gt(scene,${threshold})'`,"-an","-f","null","-","-progress","pipe:1"],{stdout:"pipe",stderr:"ignore"});
   const progress=await new Response(motion.stdout).text();if(await motion.exited)throw new Error("Motion analysis failed; original clip kept for inspection.");
   const frames=Array.from(progress.matchAll(/^frame=(\d+)/gm),m=>Number(m[1])).at(-1)??0;
-  if(frames<minimumFrames){await rm(resolve(dir,filename));console.log("Quiet camera chunk discarded before registration.");process.exit(0);}
+  if (frames < minimumFrames) {
+    await rm(resolve(dir, filename));
+    await finish();
+    console.log("Quiet camera chunk discarded before registration.");
+    process.exit(0);
+  }
 }
 let animalThumbnail: Uint8Array | undefined;
 let animalDetected = false;
@@ -103,6 +109,7 @@ if (process.env.ANIMAL_ONLY === "true" || process.env.CLASSIFY_ANIMALS === "true
   animalDetected = presence.visible;
   if (!presence.visible && process.env.ANIMAL_ONLY === "true") {
     await rm(resolve(dir, filename));
+    await finish();
     console.log("No animal detected in sampled frames; temporary chunk discarded before registration.");
     process.exit(0);
   }
@@ -135,6 +142,7 @@ const response = await fetch(
 );
 if (!response.ok)
   throw new Error(
-    `Video was saved but registration failed (${response.status}). Retry metadata ingestion after checking the server.`,
+    `Video registration failed (${response.status}). Check the server and retry registration within 24 hours.`,
   );
+await finish();
 console.log("Saved and registered one private camera recording.");

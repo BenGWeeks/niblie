@@ -87,8 +87,9 @@ make mistakes. This is not yet continuous archival capture or a calibrated
 feeding detector.
 
 Quiet chunks and chunks without detected animals are temporary and discarded
-before registration. Detector errors can leave a clip unregistered for operator
-inspection. Capture stops at the configured storage limit (default 10 GiB).
+before registration. A failed detection or registration leaves the recorder's
+temporary file available for inspection for 24 hours. Capture stops at the
+configured storage limit (default 10 GiB).
 
 ### Camera retention
 
@@ -101,7 +102,12 @@ expired moments. A database queue retries failed file removals.
 Expiry permanently removes the registered moment, including any review,
 its MP4, thumbnail and cached keyframes. It stops being a reference for
 future recognition. Uploaded gallery and packaging photos are separate.
-Unregistered operator files and external backups are outside this policy.
+The recorder marks each capture as pending until it is discarded or registered.
+If capture stops partway through, the same check removes the unregistered
+video and thumbnail after 24 hours without writes. Registered moments still
+follow the household setting, even if the recorder missed the acknowledgement.
+Unmarked operator files, older unregistered files and external backups are
+outside this policy.
 The recorder and web server must share the same private recordings directory.
 
 The bridge supervisor checks incoming byte counters while clients are active.
