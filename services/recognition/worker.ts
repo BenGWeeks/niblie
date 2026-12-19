@@ -2,7 +2,11 @@ import { monitorSightings } from "./sightings";
 import { readFile } from "node:fs/promises";
 import { cropAnimal, sampleFrames } from "./frames";
 import { encode, gallery } from "./client";
-import { verifyAppearance, verifyPresence } from "./verify";
+import {
+  TruncatedAppearanceResult,
+  verifyAppearance,
+  verifyPresence,
+} from "./verify";
 import { matchMoment, type Reference } from "./matching";
 import { diagnosticId, RetryQueue, versions, type Manifest } from "./queue";
 
@@ -200,7 +204,9 @@ async function cycle(deviceId: string) {
         console.log(
           `Moment identity: ${result.status}; ${result.matches.length} suggestions.`,
         );
-    } catch {
+    } catch (error) {
+      if (error instanceof TruncatedAppearanceResult)
+        stage = "appearance-truncated";
       const delay = queue.defer(clip.id);
       console.error(
         `Recognition failed; clip=${diagnosticId(clip.id)} stage=${stage} retry-in=${delay}s. Labels preserved.`,

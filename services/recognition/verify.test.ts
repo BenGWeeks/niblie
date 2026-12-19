@@ -1,5 +1,9 @@
 import { test, expect } from "bun:test";
-import { verifyPresence, verifyAppearance } from "./verify";
+import {
+  TruncatedAppearanceResult,
+  verifyPresence,
+  verifyAppearance,
+} from "./verify";
 async function fixture(
   respond: (images: string[], call: number, content: string) => Response,
 ) {
@@ -90,6 +94,26 @@ test("appearance verifier retries busy local service, drops display metadata, pr
     expect(prompt).toContain(animal.breed);
     expect(prompt).not.toContain(animal.color);
     expect(prompt).not.toContain(animal.id);
+  } finally {
+    f.close();
+  }
+});
+test("a truncated answer cannot become an identity even if it contains a verdict", async () => {
+  const f = await fixture((_, call) => {
+    const content = JSON.stringify({
+      confirmed: true,
+      reason: "Same markings",
+    });
+    return Response.json({
+      done_reason: call === 1 ? "length" : "stop",
+      message: { content },
+    });
+  });
+  try {
+    await expect(
+      verifyAppearance(["frame"], ["reference"], animal),
+    ).rejects.toBeInstanceOf(TruncatedAppearanceResult);
+    expect(await verifyAppearance(["frame"], ["reference"], animal)).toBe(true);
   } finally {
     f.close();
   }

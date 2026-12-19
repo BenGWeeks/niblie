@@ -51,6 +51,10 @@ last frames is not discarded. Failed reference retrieval and model requests stay
 retryable. The worker saves completed reference work and waits for a complete
 index. If one query fails, the worker retries that clip later while processing
 other clips. Logs use a short hash and a stage name to identify recurring failures.
+The `appearance-truncated` stage means the local model ran out of room for
+its reply. The worker asks for a short explanation, rejects incomplete answers
+and retries without changing any labels. It never writes the images or model
+reply to the log.
 
 The worker tracks changes to the examples separately from changes to the
 recognition code. New clips come first. An updated matcher may retry previously
