@@ -1,15 +1,11 @@
 "use client";
+import { useState } from "react";
+import { TopbarMenu } from "./topbar-menu";
 import Image from "next/image";
 import Link from "next/link";
 import { signOutAndReset } from "@/lib/sign-out";
 import useSWR from "swr";
-import {
-  ChevronDown,
-  UserRound,
-  Bell,
-  LogOut,
-  ExternalLink,
-} from "lucide-react";
+import { ChevronDown, UserRound, Bell, LogOut } from "lucide-react";
 export function AccountMenu({
   userId,
   name,
@@ -21,12 +17,12 @@ export function AccountMenu({
     name: string;
     email: string;
     image: string | null;
-    nostrUrl: string | null;
   }>(["account-profile", userId], async () => {
     const r = await fetch("/api/v1/profile");
     if (!r.ok) throw new Error("Profile unavailable");
     return r.json();
   });
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const initials = (data?.name ?? name)
     .trim()
     .split(/\s+/)
@@ -35,13 +31,14 @@ export function AccountMenu({
     .join("")
     .toUpperCase();
   return (
-    <details className="account-menu">
+    <TopbarMenu className="account-menu">
       <summary aria-label="Your account">
         <span className="account-avatar">
-          {data?.image ? (
+          {data?.image && data.image !== failedPhoto ? (
             <Image
               src={data.image}
-              alt="Your profile"
+              alt=""
+              onError={() => setFailedPhoto(data.image)}
               width={36}
               height={36}
               unoptimized
@@ -62,19 +59,14 @@ export function AccountMenu({
         <Link href="/app/notifications">
           <Bell size={16} /> Notifications
         </Link>
-        {data?.nostrUrl && (
-          <a href={data.nostrUrl} target="_blank" rel="noreferrer">
-            <ExternalLink size={16} /> Nostr profile
-          </a>
-        )}
         <button
           onClick={async () => {
             await signOutAndReset();
           }}
         >
-          <LogOut size={16} /> Log out
+          <LogOut size={16} /> Sign out
         </button>
       </div>
-    </details>
+    </TopbarMenu>
   );
 }

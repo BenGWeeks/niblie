@@ -37,6 +37,8 @@ export async function POST(request: Request) {
       throw new HttpError(404, "Device not found.");
     if (!device.kind.includes("camera"))
       throw new HttpError(400, "Recordings require a camera device.");
+    if(device.homeAssistantEntityId && (!device.recordSightings||data.source!=="animal-camera"))
+      throw new HttpError(409,"Sighting capture is disabled or the clip has no animal.");
     const file = await stat(
       /* turbopackIgnore: true */ resolve(
         process.env.RECORDINGS_DIR ?? "./data/recordings",

@@ -1,0 +1,23 @@
+{
+  "name": "@niblie/plaf103-link",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.1",
+  "engines": {
+    "node": "^22.23.3 || >=24.15.0"
+  },
+  "scripts": {
+    "check": "tsc -p . && node --test policy.test.ts link.test.ts supervised.test.ts",
+    "start": "node start.ts"
+  },
+  "dependencies": {
+    "aedes": "2.1.0",
+    "mqtt": "5.18.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}

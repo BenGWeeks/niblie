@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { apiError, household } from "@/lib/access";
 import { db } from "@/lib/db";
+import { readingLifetimeMs } from "@/lib/reading-time";
 import { telemetry } from "@/lib/schema";
 export async function GET(request: Request) {
   try {
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
           })
           .map((row) => ({
             ...row,
-            stale: Date.now() - row.capturedAt.getTime() > 600000,
+            stale: Date.now() - row.capturedAt.getTime() > readingLifetimeMs,
           })),
       },
       { headers: { "Cache-Control": "private, no-store" } },

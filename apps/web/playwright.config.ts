@@ -16,12 +16,17 @@ export default defineConfig({
           DATABASE_URL: "file:./data/test.db",
           NIBLIE_NEXT_DIST_DIR: ".next-test",
           BETTER_AUTH_URL: "http://localhost:3001",
-          APP_PUBLIC_URL: "http://localhost:3001",
+          // Invitations use a different local origin, as on a family member's phone.
+          APP_PUBLIC_URL: "http://127.0.0.1:3001",
+          SMTP_URL: "",
+          SMTP_FROM: "",
           BETTER_AUTH_SECRET:
             "isolated-test-only-secret-keep-out-of-production-2026",
           ALLOW_SIGNUP: "true",
           TRUSTED_ORIGINS: "",
           CAMERA_STREAM_BINDINGS: "{}",
+          LOCAL_FEEDER_FILE: "./data/test-feeder.local.json",
+          DEVICE_DETAILS_FILE: "",
           BRIDGE_INGEST_TOKEN: "isolated-test-only-bridge-token-2026",
           RECORDINGS_DIR: "./data/test-recordings",
           PET_PHOTOS_DIR: "./data/test-pet-photos",

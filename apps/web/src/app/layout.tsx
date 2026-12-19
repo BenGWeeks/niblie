@@ -1,11 +1,16 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./dashboard.css";
+import "./access-forms.css";
+import "./review-media.css";
 export const metadata: Metadata = {
-  icons: { icon: [{url:"/brand/niblie-favicon-ginger-v2.ico",sizes:"any"},{url:"/brand/niblie-ginger-32.png",type:"image/png",sizes:"32x32"}], shortcut:"/brand/niblie-favicon-ginger-v2.ico", apple: [{url:"/brand/niblie-ginger-180.png",sizes:"180x180"}] },
   title: { default: "Niblie — A little closer", template: "%s · Niblie" },
+  appleWebApp: { capable: true, title: "Niblie" },
   description:
     "A private, self-hosted home for your animal cameras, profiles and recordings.",
 };
+export const viewport: Viewport = { themeColor: "#faf9f5" };
+
 export default function RootLayout({
   children,
 }: {

@@ -11,6 +11,11 @@ export type Pet = {
   notes?: string | null;
   photoFilename?: string | null;
   dateOfBirth?: string | null;
+  stats?: {
+    galleryCount: number;
+    taggedMomentCount: number;
+    latestWeightGrams: number | null;
+  };
 };
 export type Device = {
   id: string;
@@ -19,6 +24,9 @@ export type Device = {
   model?: string | null;
   location?: string | null;
   streamKey?: string | null;
+  recordSightings?:boolean;
+  lastDetectionCheck?:string|null;
+  homeAssistantEntityId?: string | null;
   enabled: boolean;
 };
 export type Recording = {
@@ -39,9 +47,13 @@ export type Recording = {
 };
 export type Household = { id: string; name: string; role: string };
 
+export function confirmedAnimalIds(recording: Pick<Recording, "petIds" | "petId">): string[] {
+  return recording.petIds?.length ? recording.petIds : recording.petId ? [recording.petId] : [];
+}
+
 /** Human review always takes precedence over machine suggestions. */
 export function momentAnimalIds(recording: Recording): string[] {
- const confirmed=recording.petIds?.length?recording.petIds:recording.petId?[recording.petId]:[];
+ const confirmed=confirmedAnimalIds(recording);
  if(recording.identityReviewedAt||confirmed.length||recording.animalReview==="none")return confirmed;
  return recording.recognition?.matches.map(m=>m.petId)??[];
 }

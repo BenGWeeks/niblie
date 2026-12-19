@@ -21,7 +21,17 @@ jobs:
         working-directory: apps/web
       - run: bun install --frozen-lockfile
         working-directory: apps/mobile
-      - run: bun test services/recognition apps/web/src/lib/bounded-request.test.ts
+      - run: bun install --frozen-lockfile --ignore-scripts && bun run check
+        working-directory: services/plaf103-link
+      - name: Ensure video sampling tools are available
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - run: bun test services/recognition apps/web/src/lib/ apps/mobile/src/
+        env:
+          DATABASE_URL: 'file::memory:'
       - run: apps/web/node_modules/.bin/tsc --noEmit --types bun --module esnext --target esnext --moduleResolution bundler --skipLibCheck services/recognition/*.ts
       - run: bun run check
       - run: bunx playwright install --with-deps chromium

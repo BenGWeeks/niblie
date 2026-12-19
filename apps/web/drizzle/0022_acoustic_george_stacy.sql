@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `device_home_assistant_entity` ON `device` (`household_id`,`home_assistant_entity_id`);

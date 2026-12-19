@@ -1,0 +1,162 @@
+dialog.access-dialog {
+  margin: auto;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.access-dialog::backdrop {
+  background: #142d2573;
+  backdrop-filter: blur(4px);
+}
+body:has(dialog.access-dialog[open]) {
+  overflow: hidden;
+}
+.access-dialog header > button {
+  flex: none;
+}
+.account-dropdown,
+.household-dropdown {
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.food-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: -14px 0;
+}
+.food-jumps a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--green-dark);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.food-profile :is(#food-nutrition, #food-packaging, #food-calibration) {
+  scroll-margin-block-start: 100px;
+}
+dialog.food-editor-dialog {
+  --dialog-pad: clamp(16px, 4vw, 24px);
+  padding: 0 var(--dialog-pad);
+  scroll-padding-block: 88px;
+}
+.food-editor-dialog > header,
+.food-editor-dialog .dialog-actions {
+  position: sticky;
+  z-index: 1;
+  background: var(--cream);
+  display: flex;
+  align-items: center;
+  margin-inline: calc(0px - var(--dialog-pad));
+  padding: 12px var(--dialog-pad);
+  gap: 8px;
+}
+.food-editor-dialog > header {
+  top: 0;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.food-editor-dialog h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.food-editor-dialog .dialog-actions {
+  bottom: 0;
+  border-top: 1px solid var(--line);
+}
+.food-editor-dialog .food-review-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.food-editor-dialog :is(input, textarea) {
+  min-width: 0;
+}
+@media (max-height: 440px) {
+  .food-editor-dialog > header,
+  .food-editor-dialog .dialog-actions {
+    position: static;
+  }
+  dialog.food-editor-dialog {
+    scroll-padding-block: 10px;
+  }
+}
+
+.family-roles summary {
+  cursor: pointer;
+  color: var(--green-dark);
+  font-size: 15px;
+  font-weight: 600;
+  padding-block: 10px;
+}
+.family-roles dl {
+  font-size: 14px;
+}
+.family-roles dt {
+  font-weight: 600;
+  margin-top: 8px;
+}
+.family-roles dd,
+#invite-role-help {
+  color: var(--muted);
+}
+#invite-role-help {
+  grid-column: 1/-1;
+  font-size: 14px;
+  margin: 0;
+}
+.family-change h2 {
+  font-size: 20px;
+}
+.family-change p {
+  margin: 14px 0;
+}
+.family-change [role="alert"] {
+  color: #962d2d;
+}
+
+.notification-layout .notification-delivery {
+  grid-column: 1 / -1;
+}
+.notification-unavailable {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.notification-unavailable h3 {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.notification-unavailable p {
+  margin-bottom: 0;
+}
+.notification-layout .quiet-overnight {
+  margin: 10px 0 0;
+}
+@media (max-width: 375px) {
+  .notification-layout .notification-times {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.profile-removals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  grid-column: 1 / -1;
+}
+.personal-profile-intro > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.my-profile > [role="status"]:not(:empty) {
+  margin-top: 14px;
+  color: var(--green-dark);
+}

@@ -1,0 +1,363 @@
+"use client";
+import { useState } from "react";
+import { useMinuteClock } from "./use-minute-clock";
+import useSWR from "swr";
+import Link from "next/link";
+import {
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Film,
+  PawPrint,
+  Sparkles,
+} from "lucide-react";
+import {
+  momentAnimalIds,
+  type Device,
+  type Pet,
+  type Recording,
+} from "@/lib/types";
+import {
+  eventKind,
+  hasSuggestedIdentity,
+  needsIdentityReview,
+} from "@/lib/moment-activity";
+import { calendarDay } from "@/lib/calendar-day";
+import { demoDevices, demoPets, demoRecordings } from "@/lib/demo";
+import { useDates } from "./date-preferences";
+import { FeedingWarnings } from "./feeding-warnings";
+import { MomentGrid } from "./moment-grid";
+import type { FeedReceipt } from "@/lib/manual-feed";
+import { ActivityTimeline } from "./activity-timeline";
+import {
+  activityMinute,
+  activityView,
+  fullDay,
+  minuteLabel,
+  ranges,
+  type ActivityRange,
+  type LaneMode,
+} from "@/lib/activity-lanes";
+import { Button } from "./ui/button";
+type Day = {
+  recordings: Recording[];
+  pets: Pet[];
+  devices: Device[];
+  canEdit: boolean;
+  feeds?: FeedReceipt[];
+};
+
+export function TodayDashboard({
+  demo = false,
+  pet,
+  onSaved,
+}: {
+  demo?: boolean;
+  pet?: Pet;
+  onSaved?: () => Promise<unknown>;
+}) {
+  const { preferences, date } = useDates(),
+    now = useMinuteClock(),
+    [chosen, setChosen] = useState<string | null>(null),
+    [range, setRange] = useState(fullDay),
+    [mode, setMode] = useState<LaneMode>(pet ? "cameras" : "pets"),
+    [filter, setFilter] = useState(""),
+    [visible, setVisible] = useState(12);
+  const today = calendarDay(now, preferences.timeZone);
+  const sampleDay = demo
+    ? calendarDay(demoRecordings[0].startedAt, preferences.timeZone)
+    : null;
+  const day = chosen ?? sampleDay ?? today;
+  const {
+    data: remote,
+    error,
+    mutate,
+  } = useSWR<Day>(
+    !demo
+      ? `/api/v1/day?date=${day}&timeZone=${encodeURIComponent(preferences.timeZone)}`
+      : null,
+    async (u: string) => {
+      const r = await fetch(u);
+      if (!r.ok) throw Error("Could not load this day.");
+      return r.json();
+    },
+    { refreshInterval: 15000 },
+  );
+  const data = demo
+    ? {
+        recordings: demoRecordings.filter(
+          (r) => calendarDay(r.startedAt, preferences.timeZone) === day,
+        ),
+        pets: demoPets,
+        devices: demoDevices,
+        canEdit: false,
+        feeds: [],
+      }
+    : remote;
+  const events = (data?.recordings ?? []).filter(
+    (r) => !pet || momentAnimalIds(r).includes(pet.id),
+  );
+  const view = activityView(
+    filter ? events.filter((r) => eventKind(r) === filter) : events,
+    range,
+    preferences.timeZone,
+  );
+  const filtered = view.moments.map((m) => m.clip).reverse();
+  const { start, zoom } = range;
+  const minuteOfDay = activityMinute(preferences.timeZone);
+  const feeds = pet || (filter && filter !== "feed") ? [] : data?.feeds?.filter(feed => {
+    const minute = minuteOfDay(Date.parse(feed.requestedAt));
+    return minute >= start && minute < start + ranges[zoom];
+  });
+  const twelve = preferences.clock === "12";
+  const heading =
+    zoom === 0
+      ? "Moments from the day"
+      : minuteLabel(start, twelve) +
+        "–" +
+        minuteLabel(start + ranges[zoom], twelve);
+  function updateRange(next: ActivityRange) {
+    if (next.start < 0 || next.start >= 1440) {
+      moveDay(next.start < 0 ? -1 : 1);
+      setRange({
+        ...next,
+        start: next.start < 0 ? 1440 - ranges[next.zoom] : 0,
+      });
+    } else setRange(next);
+    setVisible(12);
+  }
+  async function saved() {
+    await Promise.all([mutate(), onSaved?.()]);
+  }
+  const confirmed = new Set(
+    events.filter((r) => !hasSuggestedIdentity(r)).flatMap(momentAnimalIds),
+  );
+  const petCount = data?.pets.filter((p) => confirmed.has(p.id)).length ?? 0;
+  const cameraCount = new Set(events.map((r) => r.deviceId)).size;
+  const toReview = events.filter(needsIdentityReview).length;
+  function pickDay(value: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today) return;
+    setChosen(value === today && !demo ? null : value);
+    setRange(fullDay);
+    setVisible(12);
+  }
+  function moveDay(amount: number) {
+    pickDay(
+      new Date(Date.parse(day + "T12:00:00Z") + amount * 86400000)
+        .toISOString()
+        .slice(0, 10),
+    );
+  }
+  const navigation = (
+    <div className="day-navigation">
+      <div className="day-controls">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Previous day"
+          onClick={() => moveDay(-1)}
+        >
+          <ChevronLeft />
+        </Button>
+        <label>
+          <span className="sr-only">Choose day</span>
+          <input
+            aria-label="Choose day"
+            type="date"
+            value={day}
+            max={today}
+            onChange={(e) => pickDay(e.target.value)}
+          />
+        </label>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Next day"
+          disabled={day >= today}
+          onClick={() => moveDay(1)}
+        >
+          <ChevronRight />
+        </Button>
+      </div>
+      {day !== today && !demo && (
+        <Button variant="ghost" onClick={() => pickDay(today)}>
+          Today
+        </Button>
+      )}
+    </div>
+  );
+  return (
+    <section className="today-page">
+      {!demo && !pet && <FeedingWarnings />}
+      {pet ? (
+        <div className="profile-section-heading pet-day-heading">
+          <h2>{pet.name}’s daily activity</h2>
+          {navigation}
+        </div>
+      ) : (
+        <header className="page-heading">
+          <div>
+            <p className="eyebrow">THEIR DAY, TOGETHER</p>
+            <h1>
+              {day === today
+                ? "Today"
+                : date(day, { weekday: "long", day: "numeric", month: "long" })}
+            </h1>
+          </div>
+          {navigation}
+        </header>
+      )}
+      {demo && sampleDay && (
+        <div className="demo-banner">
+          <span>
+            You’re looking around a sample day. Events and pets shown here are
+            illustrative.
+          </span>
+          {day !== sampleDay && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFilter("");
+                pickDay(sampleDay);
+              }}
+            >
+              Return to sample day
+            </Button>
+          )}
+        </div>
+      )}
+      {error ? (
+        <p role="alert">Could not load this day. Refresh to try again.</p>
+      ) : !data ? (
+        <p role="status">Loading the day…</p>
+      ) : (
+        <>
+          {!pet && (
+            <div className="today-kpis">
+              {[
+                {
+                  label: "Moments",
+                  value: events.length,
+                  Icon: Film,
+                },
+                {
+                  label: "Pets seen",
+                  value: petCount,
+                  Icon: PawPrint,
+                },
+                {
+                  label: "Active cameras",
+                  value: cameraCount,
+                  Icon: Camera,
+                },
+                {
+                  label: "AI to review",
+                  value: toReview,
+                  Icon: Sparkles,
+                },
+              ].map(({ label, value, Icon }) => {
+                const content = (
+                  <>
+                    <span className="today-kpi-icon">
+                      <Icon size={21} />
+                    </span>
+                    <div>
+                      <span>{label}</span>
+                      <strong>{value}</strong>
+                    </div>
+                  </>
+                );
+                return label === "AI to review" && !demo ? (
+                  <Link
+                    key={label}
+                    className="today-kpi-link"
+                    href={`/app/training?date=${day}`}
+                    aria-label={`Review ${value} AI guesses from ${date(day)}`}
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <article
+                    key={label}
+                    title={
+                      label === "Pets seen"
+                        ? "Pets with confirmed sightings"
+                        : label === "Active cameras"
+                          ? "Cameras with saved moments"
+                          : undefined
+                    }
+                  >
+                    {content}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          <ActivityTimeline
+            view={view}
+            feeds={feeds}
+            mode={mode}
+            onMode={setMode}
+            onRange={updateRange}
+            pets={data.pets}
+            devices={data.devices}
+            subject={pet}
+            allowNextDay={day < today}
+            editable={data.canEdit}
+            onSaved={saved}
+            demo={demo}
+          />
+          {!pet && (
+            <section className="profile-panel today-events">
+              <div className="profile-section-heading">
+                <h2>{heading}</h2>
+                <label>
+                  <span className="sr-only">Event type</span>
+                  <select
+                    value={filter}
+                    onChange={(e) => {
+                      setFilter(e.target.value);
+                      setVisible(12);
+                    }}
+                  >
+                    <option value="">All events</option>
+                    <option value="animal">Animals</option>
+                    <option value="motion">Other movement</option>
+                    <option value="feed">Feed windows</option>
+                  </select>
+                </label>
+              </div>
+              {!filtered.length ? (
+                <div className="today-empty">
+                  <Clock3 size={30} />
+                  <h3>A quiet stretch</h3>
+                  <p>No saved events match this day and selection.</p>
+                </div>
+              ) : (
+                <MomentGrid
+                  key={day}
+                  recordings={filtered.slice(0, visible)}
+                  devices={data.devices}
+                  pets={data.pets}
+                  editable={data.canEdit}
+                  onSaved={saved}
+                  demo={demo}
+                  singleDay
+                />
+              )}
+              {filtered.length > visible && (
+                <Button
+                  variant="outline"
+                  onClick={() => setVisible((n) => n + 20)}
+                >
+                  Show more events
+                </Button>
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

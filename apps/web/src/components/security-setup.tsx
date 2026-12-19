@@ -1,5 +1,4 @@
 "use client";
-import { safeNext } from "@/lib/safe-next";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
@@ -7,7 +6,7 @@ import { ShieldCheck, ArrowRight, Download } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "./ui/button";
 import { BrandLogo } from "./brand";
-export function SecuritySetup() {
+export function SecuritySetup({ next }: { next: string }) {
   const router = useRouter();
   const [uri, setUri] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
@@ -100,6 +99,11 @@ export function SecuritySetup() {
             </p>
             <details>
               <summary>Can’t scan the code?</summary>
+              <p>
+                If you’re on the same phone, add a time-based account in your
+                authenticator app using this setup key. Return here and enter
+                the six-digit code. Keep the key private.
+              </p>
               <code className="secret-code">
                 {new URL(uri).searchParams.get("secret")}
               </code>
@@ -136,17 +140,11 @@ export function SecuritySetup() {
               />
               I’ve stored my recovery codes safely.
             </label>
-            <Button
-              disabled={!saved}
-              onClick={() => {
-                const next =
-                  new URLSearchParams(window.location.search).get("next") ?? "";
-                router.push(
-                  safeNext(next),
-                );
-              }}
-            >
-              Meet your household <ArrowRight size={17} />
+            <Button disabled={!saved} onClick={() => router.push(next)}>
+              {next.startsWith("/invite/")
+                ? "Return to invitation"
+                : "Meet your household"}{" "}
+              <ArrowRight size={17} />
             </Button>
           </>
         )}

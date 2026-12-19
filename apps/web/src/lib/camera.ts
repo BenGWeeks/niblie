@@ -12,11 +12,11 @@ export async function camera(request: Request, id: string) {
   if (
     !device ||
     !device.enabled ||
-    !device.streamKey ||
+    (!device.streamKey && !device.homeAssistantEntityId) ||
     !device.kind.includes("camera")
   )
     throw new HttpError(404, "Camera not configured.");
-  requireCameraBinding(device.streamKey, householdId);
+  if(device.streamKey)requireCameraBinding(device.streamKey, householdId);
   return device;
 }
 export async function bridge(path: string, init?: RequestInit) {

@@ -1,4 +1,5 @@
 import {
+  index,
   sqliteTable,
   text,
   integer,
@@ -189,9 +190,52 @@ export const devices = sqliteTable("device", {
   model: text("model"),
   location: text("location"),
   streamKey: text("stream_key").unique(),
+  homeAssistantEntityId: text("home_assistant_entity_id"),
+  recordSightings: integer("record_sightings", {mode:"boolean"}).notNull().default(false),
+  lastDetectionCheck: integer("last_detection_check",{mode:"timestamp_ms"}),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   createdAt: timestamp("created_at"),
+}, (table) => [uniqueIndex("device_home_assistant_entity").on(table.householdId, table.homeAssistantEntityId)]);
+export const homeAssistantConnections = sqliteTable("home_assistant_connection", {
+  householdId: text("household_id").primaryKey().references(() => organization.id, {onDelete:"cascade"}),
+  url: text("url").notNull(),
+  encryptedToken: text("encrypted_token").notNull(),
+  updatedAt: timestamp("updated_at"),
 });
+
+// Keep only the newest observed scheduled output per paired device. A later
+// manual feed must not erase a scheduled failure when the HA event changes.
+export const scheduledOutputs = sqliteTable("scheduled_output", {
+  deviceId: text("device_id").primaryKey().references(() => devices.id, { onDelete: "cascade" }),
+  householdId: text("household_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  pairing: text("pairing").notNull(),
+  eventKey: text("event_key").notNull(),
+  reportedAt: timestamp("reported_at"),
+  expected: integer("expected").notNull(),
+  actual: integer("actual").notNull(),
+});
+
+// Claim a confirmed request before contacting the feeder. Keep the result even
+// if the requesting account or its current food assignment is later removed.
+export const manualFeeds = sqliteTable("manual_feed", {
+  id: text("id").primaryKey(),
+  householdId: text("household_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+  requestedBy: text("requested_by").references(() => user.id, { onDelete: "set null" }),
+  requestedAt: timestamp("requested_at"),
+  requestedPortions: integer("requested_portions").notNull(),
+  purpose: text("purpose", { enum: ["manual", "supervised", "empty-test"] }).notNull().default("manual"),
+  reportedAt: integer("reported_at", { mode: "timestamp_ms" }),
+  estimatedMilligrams: integer("estimated_milligrams"),
+  status: text("status", { enum: ["sending", "reported", "short", "failed", "unknown"] }).notNull(),
+  reportedPortions: integer("reported_portions"),
+  completedAt: integer("completed_at", { mode: "timestamp_ms" }),
+  checkedAt: integer("checked_at", { mode: "timestamp_ms" }),
+  checkedBy: text("checked_by").references(() => user.id, { onDelete: "set null" }),
+}, (t) => [
+  index("manual_feed_household_time").on(t.householdId, t.requestedAt),
+  index("manual_feed_device_time").on(t.deviceId, t.requestedAt),
+]);
 export const recordings = sqliteTable("recording", {
   id: text("id").primaryKey(),
   householdId: text("household_id")
@@ -247,8 +291,14 @@ export const deviceFoods = sqliteTable("device_food", {
 export const portionCalibrations = sqliteTable("portion_calibration", {
   id:text("id").primaryKey(),householdId:text("household_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),deviceId:text("device_id").notNull().references(()=>devices.id,{onDelete:"cascade"}),foodId:text("food_id").notNull().references(()=>foods.id,{onDelete:"cascade"}),samplePortions:integer("sample_portions").notNull(),sampleMilligrams:integer("sample_milligrams"),samplePieces:integer("sample_pieces"),notes:text("notes"),addedBy:text("added_by").notNull().references(()=>user.id,{onDelete:"cascade"}),createdAt:timestamp("created_at"),
 });
+export const recordingCleanup = sqliteTable("recording_cleanup", {
+  id: text("id").primaryKey(),
+  filename: text("filename").notNull(),
+  queuedAt: timestamp("queued_at"),
+});
 export const recordingSettings = sqliteTable("recording_settings", {
   householdId: text("household_id").primaryKey().references(() => organization.id, {onDelete:"cascade"}),
+  retentionDays: integer("retention_days").notNull().default(30),
   motionSensitivity: text("motion_sensitivity", {enum:["low","medium","high"]}).notNull().default("medium"),
 });
 export const foodPhotos = sqliteTable("food_photo", {
@@ -267,4 +317,12 @@ export const foodPhotoCleanup = sqliteTable("food_photo_cleanup", {
  createdAt:timestamp("created_at"),
  attempts:integer("attempts").notNull().default(0),
  lastAttemptAt:integer("last_attempt_at",{mode:"timestamp_ms"}),
+});
+
+export const feedSubscriptions = sqliteTable("feed_subscription", {
+  sessionId: text("session_id").primaryKey().references(() => session.id, {onDelete:"cascade"}),
+  householdId: text("household_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  pushToken: text("push_token").notNull().unique(),
+  seen: text("seen").notNull(),
+  subscribedAt: timestamp("subscribed_at"),
 });

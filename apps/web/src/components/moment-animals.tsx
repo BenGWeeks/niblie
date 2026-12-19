@@ -26,14 +26,16 @@ export function MomentAnimals({recording,pets,editable,onSaved}:{recording:Recor
     {open&&<MomentDialog recording={recording} pets={pets} editable={editable} onSaved={onSaved} onClose={()=>setOpen(false)}/>}
   </div>;
 }
-export function MomentDialog({recording,pets,editable,onSaved,onClose}:{recording:Recording;pets:Pet[];editable:boolean;onSaved:()=>Promise<unknown>;onClose:()=>void}) {
+export function MomentDialog({recording,pets,editable,onSaved,onClose,initialSelection}:{recording:Recording;pets:Pet[];editable:boolean;onSaved:()=>Promise<unknown>;onClose:()=>void;initialSelection?:string[]}) {
   const {dateTime}=useDates();
   const dialog=useRef<HTMLDialogElement>(null),video=useRef<HTMLVideoElement>(null);
-  const [selected,setSelected]=useState(identities(recording));
+  const [selected,setSelected]=useState(initialSelection??identities(recording));
   const [noAnimals,setNoAnimals]=useState(recording.animalReview==="none");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const [mediaError,setMediaError]=useState(false),[ready,setReady]=useState(false);
-  useEffect(()=>{dialog.current?.showModal();},[]);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
   async function save() {
     setBusy(true);setError("");
     try {
@@ -45,19 +47,24 @@ export function MomentDialog({recording,pets,editable,onSaved,onClose}:{recordin
   }
   return <dialog ref={dialog} className="animal-review-dialog moment-dialog" aria-label="A little moment" onClose={onClose}>
     <header className="animal-review-heading"><div><h2>A little moment</h2><p className="moment-date">{dateTime(recording.startedAt)} · {recording.durationSeconds}s</p></div><div className="moment-header-actions"><MomentShare id={recording.id}/><button aria-label="Close moment" onClick={()=>dialog.current?.close()}><X size={22}/></button></div></header>
-    <video ref={video} controls autoPlay playsInline preload="metadata" src={`/api/v1/recordings/${recording.id}/media`} poster={`/api/v1/recordings/${recording.id}/thumbnail`} onLoadedMetadata={()=>{setReady(true);setMediaError(false);}} onError={()=>setMediaError(true)}/>
+    <video aria-label="Moment playback" key={recording.id} ref={video} controls autoPlay playsInline preload="metadata" src={`/api/v1/recordings/${recording.id}/media`} onLoadedMetadata={()=>{setReady(true);setMediaError(false);}} onError={()=>setMediaError(true)}/>
+    <div className="moment-review-body" role="region" aria-label="Keyframes and animals" tabIndex={0}>
     {!ready&&!mediaError&&<p role="status">Loading your moment…</p>}
     {mediaError&&<div className="inline-error" role="alert"><AlertCircle size={22}/><div><strong>We couldn’t play this moment.</strong><p>The video may be temporarily unavailable. Try loading it again.</p><Button variant="outline" onClick={()=>{setMediaError(false);setReady(false);video.current?.load();}}><RefreshCw size={16}/> Retry playback</Button></div></div>}
-    <MomentKeyframes id={recording.id} onSeek={seconds=>{if(video.current){video.current.currentTime=seconds;video.current.pause();}}}/>
     <h3 className="moment-review-title">Who’s visiting?</h3>
-    {!recording.identityReviewedAt&&!recording.petId&&!recording.petIds?.length&&recording.recognition?.matches.length? <p className="identity-suggestion-info"><Sparkles size={16}/> AI suggests {pets.filter(p=>recording.recognition!.matches.some(m=>m.petId===p.id)).map(p=>p.name).join(" and ")}, using approved gallery photos and confirmed moments. Please check before saving.</p> : null}
-    <p>{editable?"Choose everyone you can see, or confirm that no animals appear.":"The animals currently identified in this moment."}</p>
+    {!recording.identityReviewedAt&&!recording.petId&&!recording.petIds?.length&&recording.recognition?.matches.length? <p className="identity-suggestion-info"><Sparkles size={16}/> AI suggests {pets.filter(p=>recording.recognition!.matches.some(m=>m.petId===p.id)).map(p=>p.name).join(" and ")}. Check before saving.</p> : null}
+    <p>{editable?"Choose everyone you can see.":"The animals currently identified in this moment."}</p>
     {!recording.identityReviewedAt&&!recording.petId&&!recording.petIds?.length&&recording.recognition?.status==="uncertain"?<p className="muted">AI could not make a reliable identity match. Confirming who is here helps future matching.</p>:null}
     {editable?<>
       <div className="animal-review-choices">{pets.map(p=><button key={p.id} type="button" aria-pressed={selected.includes(p.id)} onClick={()=>{setNoAnimals(false);setSelected(s=>s.includes(p.id)?s.filter(id=>id!==p.id):[...s,p.id]);}}><Portrait pet={p}/><span>{p.name}</span>{selected.includes(p.id)&&<Check size={16}/>}</button>)}</div>
       <div className="animal-review-outcomes"><button type="button" aria-pressed={noAnimals} onClick={()=>{setSelected([]);setNoAnimals(true);}}><EyeOff size={18}/> No animals</button><button type="button" aria-pressed={!noAnimals&&!selected.length} onClick={()=>{setSelected([]);setNoAnimals(false);}}><CircleHelp size={18}/> I’m not sure</button></div>
+    </>:<div className="moment-pet-links">{pets.filter(p=>selected.includes(p.id)).map(p=><Link key={p.id} className="moment-pet-chip" href={`/app/pets/${p.id}`}><Portrait pet={p}/>{p.name}</Link>)}{noAnimals?"No animals":!selected.length?"Unidentified visitor":null}</div>}
+    <h3 className="moment-frames-title">Jump to a frame</h3>
+    <MomentKeyframes key={`frames-${recording.id}`} id={recording.id} onSeek={seconds=>{if(video.current){video.current.currentTime=seconds;video.current.pause();}}}/>
+    </div>
+    {editable && <>
       {error&&<div className="inline-error" role="alert"><AlertCircle size={22}/><div><strong>Your correction wasn’t saved.</strong><p>{error==="The request could not be completed."?"Something went wrong while saving. Your selection is still here—please try again.":error}</p></div></div>}
       <footer className="animal-review-actions"><Button variant="outline" onClick={()=>dialog.current?.close()}>Cancel</Button><Button disabled={busy} onClick={()=>void save()}>{busy?"Saving…":noAnimals?"Confirm no animals":selected.length?"Save familiar faces":"Leave unidentified"}</Button></footer>
-    </>:<div className="moment-pet-links">{pets.filter(p=>selected.includes(p.id)).map(p=><Link key={p.id} className="moment-pet-chip" href={`/app/pets/${p.id}`}><Portrait pet={p}/>{p.name}</Link>)}{noAnimals?"No animals":!selected.length?"Unidentified visitor":null}</div>}
+    </>}
   </dialog>;
 }

@@ -1,9 +1,12 @@
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { findPendingInvitation, invitedRegistrationEnabled } from "./pending-invitation";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, organization, twoFactor } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
 import { db } from "./db";
 import { sendInvitationEmail } from "./invitation-email";
+import { authBaseURL, trustedWebOrigins } from "./app-url";
 import {
   defaultAc,
   ownerAc,
@@ -11,20 +14,48 @@ import {
   memberAc,
 } from "better-auth/plugins/organization/access";
 
+async function requireInvitation(headers: Headers | undefined, email: unknown) {
+  const id = headers?.get("x-niblie-invitation");
+  const pending = id && invitedRegistrationEnabled() ? await findPendingInvitation(id) : null;
+  if (!pending || typeof email !== "string" || pending.email.toLowerCase() !== email.trim().toLowerCase()) {
+    throw new APIError("FORBIDDEN", {
+      message: "Open your current family invitation and use the email address it was sent to.",
+    });
+  }
+}
+
 export const auth = betterAuth({
   appName: "Niblie",
-  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+  baseURL: authBaseURL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "sqlite" }),
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 12,
-    disableSignUp: process.env.ALLOW_SIGNUP === "false",
+    disableSignUp: !invitedRegistrationEnabled(),
   },
-  trustedOrigins: [
-    "niblie://",
-    ...(process.env.TRUSTED_ORIGINS?.split(",").filter(Boolean) ?? []),
-  ],
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      // Only Niblie's household routes apply membership, role and 2FA checks.
+      if (ctx.request && ctx.path.startsWith("/organization/"))
+        throw new APIError("FORBIDDEN", { message: "Use the household settings in Niblie." });
+      // Reject unsolicited signup before checking whether the email exists.
+      if (ctx.path === "/sign-up/email")
+        await requireInvitation(ctx.headers, ctx.body?.email);
+    }),
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        async before(user, ctx) {
+          // Recheck the actual account email after password hashing. An invite
+          // can be cancelled or expire while someone fills in the form.
+          await requireInvitation(ctx?.headers, user.email);
+        },
+      },
+    },
+  },
+  trustedOrigins: ["niblie://", ...trustedWebOrigins],
   plugins: [
     organization({
       sendInvitationEmail,

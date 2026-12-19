@@ -7,6 +7,7 @@ export const demoPets: Pet[] = [
     breed: "Domestic shorthair",
     color: "#b6c8a5",
     weightKg: 4100,
+    stats: { galleryCount: 0, taggedMomentCount: 1, latestWeightGrams: 4100 },
     notes: "First in line for breakfast. Last to leave the sunny spot.",
   },
   {
@@ -16,6 +17,7 @@ export const demoPets: Pet[] = [
     breed: "Tabby",
     color: "#e8b07b",
     weightKg: 4600,
+    stats: { galleryCount: 0, taggedMomentCount: 1, latestWeightGrams: 4600 },
     notes: "Small adventurer. Serious snack enthusiast.",
   },
   {
@@ -25,6 +27,7 @@ export const demoPets: Pet[] = [
     breed: "Pygmy goat",
     color: "#c2b5d9",
     weightKg: 24000,
+    stats: { galleryCount: 0, taggedMomentCount: 0, latestWeightGrams: 24000 },
     notes: "Head of the breakfast committee.",
   },
   {
@@ -34,6 +37,7 @@ export const demoPets: Pet[] = [
     breed: "Pygmy goat",
     color: "#e4c87a",
     weightKg: 22000,
+    stats: { galleryCount: 0, taggedMomentCount: 0, latestWeightGrams: 22000 },
     notes: "Will investigate absolutely everything.",
   },
 ];

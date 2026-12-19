@@ -1,26 +1,206 @@
 "use client";
+import { eventKind } from "@/lib/moment-activity";
 import { momentAnimalIds } from "@/lib/types";
 import { useState } from "react";
-import Image from "next/image";
-import { CalendarDays, GalleryHorizontalEnd, List, Filter, Film } from "lucide-react";
+import {
+  CalendarDays,
+  GalleryHorizontalEnd,
+  List,
+  Filter,
+  Film,
+} from "lucide-react";
 import { useDates } from "./date-preferences";
-import { MomentAnimals } from "./moment-animals";
-import { RecordingPlayer } from "./recording-player";
-import type { Pet,Recording } from "@/lib/types";
-type Mode="days"|"timeline"|"day-cards";
-export function DeviceMoments({recordings,pets,editable,onSaved}:{recordings:Recording[];pets:Pet[];editable:boolean;onSaved:()=>Promise<unknown>}) {
-  const {date,time,preferences}=useDates();
-  const [mode,setMode]=useState<Mode>("days"),[animal,setAnimal]=useState(""),[event,setEvent]=useState("animal"),[review,setReview]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState("");
-  const [playing,setPlaying]=useState<Recording|null>(null);
-  const dayKey=(value:string)=>{const p=new Intl.DateTimeFormat("en-GB",{timeZone:preferences.timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(value));const part=(type:string)=>p.find(p=>p.type===type)?.value??"";return `${part("year")}-${part("month")}-${part("day")}`;};
-  const filtered=recordings.filter(r=>{const ids=momentAnimalIds(r);const key=dayKey(r.startedAt);return (!animal||(animal==="no-animals"?r.animalReview==="none":animal==="unidentified"?!ids.length&&r.animalReview!=="none":ids.includes(animal)))&&(!event||(event==="animal"?r.animalReview!=="none"&&(ids.length>0||r.source==="animal-camera"):event==="movement"?r.source==="motion-camera":r.source==="scheduled-feed-window"))&&(!review||(review==="reviewed"?!!r.identityReviewedAt:!r.identityReviewedAt))&&(!from||key>=from)&&(!to||key<=to);});
-  const groups=new Map<string,Recording[]>();for(const r of filtered){const key=dayKey(r.startedAt);groups.set(key,[...(groups.get(key)??[]),r]);}
-  const today=dayKey(new Date().toISOString());
-  function card(r:Recording){const ids=momentAnimalIds(r);const names=pets.filter(p=>ids.includes(p.id)).map(p=>p.name);return <article key={r.id} className="device-moment grouped-moment"><button className="grouped-moment-thumbnail" onClick={()=>setPlaying(r)} aria-label="Play recording"><Image src={`/api/v1/recordings/${r.id}/thumbnail`} alt="Frame from this moment" width={320} height={180} unoptimized/><span className="moment-duration">{r.durationSeconds}s</span></button><div className="grouped-moment-copy"><p className="grouped-moment-time">{time(r.startedAt)}</p><h4>{r.animalReview==="none"?"No animals":names.length?names.join(" & "):r.source==="animal-camera"?"Animal detected":r.source==="scheduled-feed-window"?"Scheduled feed window":"Movement"}</h4><MomentAnimals recording={r} pets={pets} editable={editable} onSaved={onSaved}/></div></article>;}
-  return <section className="profile-panel device-moments-panel"><div className="moments-section-heading"><div><h2>Little moments</h2><p>{filtered.length} of {recordings.length} saved moments · {preferences.timeZone}</p></div><div className="moment-layout-options" aria-label="Moment grouping options">{([{value:"days",label:"By day",icon:CalendarDays},{value:"timeline",label:"Timeline",icon:List},{value:"day-cards",label:"Day cards",icon:GalleryHorizontalEnd}] as const).map(({value,label,icon:Icon})=><button key={value} aria-pressed={mode===value} onClick={()=>setMode(value)}><Icon size={16}/>{label}</button>)}</div></div>
-    <div className="device-moment-filters"><span className="moment-filter-label"><Filter size={16}/> Filter</span><label>Animal<select aria-label="Filter device moments by animal" value={animal} onChange={e=>setAnimal(e.target.value)}><option value="">All animals</option><option value="unidentified">Unidentified</option><option value="no-animals">No animals</option>{pets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>Event<select aria-label="Filter device moments by event" value={event} onChange={e=>setEvent(e.target.value)}><option value="">All events</option><option value="animal">Animal detected</option><option value="movement">Other movement</option><option value="scheduled">Scheduled feed windows</option></select></label><label>Review<select aria-label="Filter device moments by review" value={review} onChange={e=>setReview(e.target.value)}><option value="">All moments</option><option value="needs-review">Needs review</option><option value="reviewed">Reviewed</option></select></label><label>From<input type="date" aria-label="Device moments from date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label><label>To<input type="date" aria-label="Device moments to date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>{(animal||event||review||from||to)&&<button className="section-link" onClick={()=>{setAnimal("");setEvent("");setReview("");setFrom("");setTo("");}}>Clear filters</button>}</div>
-    <div className={`grouped-moments layout-${mode}`}>{[...groups].map(([key,items],index)=>mode==="day-cards"?<details key={key} className="moment-day-bundle" open={index===0}><summary><CalendarDays size={20}/><strong>{key===today?"Today":date(key)}</strong><span>{items.length} moments</span></summary><div className="device-moments">{items.map(card)}</div></details>:<section key={key} className="moment-day-section"><h3><CalendarDays size={17}/>{key===today?`Today · ${date(key)}`:date(key)}<span>{items.length}</span></h3><div className="device-moments">{items.map(card)}</div></section>)}</div>
-    {!filtered.length&&<div className="moment-filter-empty"><Film size={30}/><h3>No matching moments</h3><p>{event==="scheduled"?"Scheduled feed recording is not connected to a verified full schedule yet.":"Try changing or clearing the filters."}</p></div>}
-    {playing&&<RecordingPlayer recording={playing} onClose={()=>setPlaying(null)}/>}
-  </section>;
+import { MomentGrid } from "./moment-grid";
+import { calendarDay } from "@/lib/calendar-day";
+import type { Device, Pet, Recording } from "@/lib/types";
+type Mode = "days" | "timeline" | "day-cards";
+export function DeviceMoments({
+  device,
+  recordings,
+  pets,
+  editable,
+  onSaved,
+}: {
+  device: Device;
+  recordings: Recording[];
+  pets: Pet[];
+  editable: boolean;
+  onSaved: () => Promise<unknown>;
+}) {
+  const { preferences } = useDates();
+  const [mode, setMode] = useState<Mode>("days"),
+    [animal, setAnimal] = useState(""),
+    [event, setEvent] = useState(""),
+    [review, setReview] = useState(""),
+    [from, setFrom] = useState(""),
+    [to, setTo] = useState("");
+  const [visible, setVisible] = useState(24);
+  const dayKey = (value: string) => calendarDay(value, preferences.timeZone);
+  const filtered = recordings.filter((r) => {
+    const ids = momentAnimalIds(r);
+    const key = dayKey(r.startedAt);
+    return (
+      (!animal ||
+        (animal === "no-animals"
+          ? r.animalReview === "none"
+          : animal === "unidentified"
+            ? !ids.length && r.animalReview !== "none"
+            : ids.includes(animal))) &&
+      (!event || eventKind(r) === event) &&
+      (!review ||
+        (review === "reviewed"
+          ? !!r.identityReviewedAt
+          : !r.identityReviewedAt)) &&
+      (!from || key >= from) &&
+      (!to || key <= to)
+    );
+  });
+  return (
+    <section className="profile-panel device-moments-panel">
+      <div className="moments-section-heading">
+        <div>
+          <h2>Saved moments</h2>
+          <p role="status">
+            Showing {Math.min(visible, filtered.length)} of {filtered.length}{" "}
+            matching moments · {preferences.timeZone}
+          </p>
+        </div>
+        <div
+          className="moment-layout-options"
+          role="group"
+          aria-label="Moment grouping options"
+        >
+          {(
+            [
+              { value: "days", label: "By day", icon: CalendarDays },
+              { value: "timeline", label: "Timeline", icon: List },
+              {
+                value: "day-cards",
+                label: "Day cards",
+                icon: GalleryHorizontalEnd,
+              },
+            ] as const
+          ).map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              aria-pressed={mode === value}
+              onClick={() => setMode(value)}
+            >
+              <Icon size={16} />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="device-moment-filters" onChange={() => setVisible(24)}>
+        <span className="moment-filter-label">
+          <Filter size={16} /> Filter
+        </span>
+        <label>
+          Animal
+          <select
+            aria-label="Filter device moments by animal"
+            value={animal}
+            onChange={(e) => setAnimal(e.target.value)}
+          >
+            <option value="">All animals</option>
+            <option value="unidentified">Unidentified</option>
+            <option value="no-animals">No animals</option>
+            {pets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Event
+          <select
+            aria-label="Filter device moments by event"
+            value={event}
+            onChange={(e) => setEvent(e.target.value)}
+          >
+            <option value="">All events</option>
+            <option value="animal">Animal detected</option>
+            <option value="motion">Other movement</option>
+            <option value="feed">Scheduled feed windows</option>
+          </select>
+        </label>
+        <label>
+          Review
+          <select
+            aria-label="Filter device moments by review"
+            value={review}
+            onChange={(e) => setReview(e.target.value)}
+          >
+            <option value="">All moments</option>
+            <option value="needs-review">Needs review</option>
+            <option value="reviewed">Reviewed</option>
+          </select>
+        </label>
+        <label>
+          From
+          <input
+            type="date"
+            aria-label="Device moments from date"
+            value={from}
+            max={to || undefined}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+        <label>
+          To
+          <input
+            type="date"
+            aria-label="Device moments to date"
+            value={to}
+            min={from || undefined}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </label>
+        {(animal || event || review || from || to) && (
+          <button
+            className="section-link"
+            onClick={() => {
+              setVisible(24);
+              setAnimal("");
+              setEvent("");
+              setReview("");
+              setFrom("");
+              setTo("");
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+      <MomentGrid
+        devices={[device]}
+        recordings={filtered.slice(0, visible)}
+        pets={pets}
+        editable={editable}
+        onSaved={onSaved}
+        mode={mode}
+      />
+      {filtered.length > visible && (
+        <button
+          className="button button-outline"
+          onClick={() => setVisible((count) => count + 24)}
+        >
+          Show more moments ({filtered.length - visible} left)
+        </button>
+      )}
+      {!filtered.length && (
+        <div className="moment-filter-empty">
+          <Film size={30} />
+          <h3>No matching moments</h3>
+          <p>
+            {event === "feed"
+              ? "No recordings match these scheduled feed windows. Check the feeding schedule separately."
+              : "Try changing or clearing the filters."}
+          </p>
+        </div>
+      )}
+    </section>
+  );
 }
