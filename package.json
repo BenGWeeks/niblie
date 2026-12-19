@@ -14,7 +14,7 @@
     "bridge:inspect": "bun services/bridge/inspect.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "prettier": "^3.10.3"
   }
 }
