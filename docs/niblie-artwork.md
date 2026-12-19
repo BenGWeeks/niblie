@@ -20,8 +20,11 @@ Final adjustment prompt: Move the title a little further inward, approximately
 
 The unlettered original remains available for layouts that overlay their own copy.
 
-The current app emblem is the ginger n-shaped cat on dark teal, with the tail
-matching the body. `niblie-cat-icon.png` is generated artwork. The web sidebar
-pairs it with the original approved Niblie lettering, displayed separately from
-the older cat-and-goat emblem. The existing approved TV illustration remains
-the launcher thumbnail.
+## Ginger cat wordmark
+
+The approved [wordmark](../apps/web/public/brand/niblie-logo.png) uses the ginger
+cat as the capital N. The built-in image generator produced the full transparent
+wordmark. Web and mobile use identical copies so the lettering and tail stay
+aligned. Use the full image on sign-in screens and in the expanded sidebar.
+The collapsed sidebar, browser icons and mobile launcher use the same initial
+in a square frame. The TV illustration above remains the launcher thumbnail.

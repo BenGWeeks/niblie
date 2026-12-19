@@ -63,7 +63,7 @@ shows the goal as a dashed line. A target never changes a feeding schedule or
 triggers dispensing. Targets are household-entered goals, not AI medical advice.
 
 Each feeder has a Currently feeding selector backed by a household food library.
-Adding food may include a weighed/count sample (10, 20, 30 g or custom).
+Adding food may include a sample weight in grams and its biscuit count.
 Food assignments and sample calibrations retain their history. Biscuit mass
 calibration does not establish how much food an animal actually ate.
 
@@ -80,3 +80,24 @@ observations, with an optional source; editors can add, edit and remove them.
 Removing a note requires confirmation. Every note mutation is scoped to the
 animal and household. The target weight appears as a dashed horizontal line
 across the complete chart, including profiles with a single measured weight.
+
+The Pets cards show total gallery photo count, tagged moment count, latest
+recorded weight and target weight. Gallery totals include unapproved photos;
+tagged moments include saved animal labels, including multi-animal clips, but
+exclude unconfirmed AI suggestions and clips marked No animals. Totals cover the
+whole household history rather than the latest page of recordings. Latest weight
+uses measurement date order and falls back to the original profile weight when
+there is no weight history. Missing measurements and targets are labelled clearly.
+
+Use AI Training on the web or Moments → Review guesses in the phone app.
+Swipe right to confirm the suggested names or left to dismiss the suggestion.
+Skip defers a guess for this session. The web also supports the arrow keys.
+Choose **Tell me who’s in it** to save the full set of animals in a clip.
+A dismissal can be reconsidered after the reference library changes. A saved
+human correction takes precedence over an AI guess. See [recognition](recognition.md).
+
+The Gallery and Moments shortcuts jump to the selected section of a pet profile.
+The web gallery loads 24 photos at a time. Open a thumbnail to manage that photo.
+On mobile, use Training photos to review new uploads and retry individual failures.
+The weight chart appears after the first measurement. Dates use the account’s
+time zone, even if the device is set to another region.

@@ -38,7 +38,7 @@ These screenshots contain synthetic households and food records, with placeholde
 packaging illustrations. They do not show a real household's food or uploads.
 
 Under a device's Currently feeding section, Calibrate food & portions records
-weighed-and-counted biscuit samples (10 g, 20 g, 30 g or custom) and measured
+weighed-and-counted biscuit samples (weight in grams and biscuit count) and measured
 portion samples for that device and food. Portion samples can contain a count,
 a measured weight, or both. Weight inferred from biscuit count is explicitly an
 estimate. Saving a calibration never dispenses food. Calibration updates retain
@@ -49,3 +49,13 @@ in the same database transaction. A background cleanup retries filesystem failur
 household deletion uses the same queue through a database trigger. Keep the
 `queue_deleted_food_photo` trigger when rebuilding the food-photo table in future
 migrations, and back up the cleanup table with the database.
+
+Packaging cards fit the complete image inside a fixed preview area, including
+tall bags. Ingredients, additives and manufacturer feeding guidance remain
+visible without disclosure controls. The product-search link opens a browser
+search; the local packaging reader does not perform autonomous web research.
+
+Food lives under Household. The food page also records 10/20/30 g or custom
+weighed-and-counted samples. A new sample versions all current assignments for
+that food, preserving portion calibrations and historical assignments. Device
+calibration explicitly identifies the selected formula and feeder.

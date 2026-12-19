@@ -62,9 +62,22 @@ make mistakes. This is not yet continuous archival capture or a calibrated
 feeding detector.
 
 Quiet chunks and chunks without detected animals are temporary and discarded
-before registration. Existing registered recordings are never deleted by this
-filter. Detector errors leave the clip unregistered for operator inspection.
-Capture stops at the configured storage limit (default 10 GiB).
+before registration. Detector errors can leave a clip unregistered for operator
+inspection. Capture stops at the configured storage limit (default 10 GiB).
+
+### Camera retention
+
+In Settings → Household → Recording settings, an owner or admin can keep
+camera moments for 1 to 365 days. The default is 30 days from capture.
+Reducing the limit also applies to existing moments. The web server checks on
+startup and every 15 minutes while running. Each pass handles up to 1,000
+expired moments. A database queue retries failed file removals.
+
+Expiry permanently removes the registered moment, including any review,
+its MP4, thumbnail and cached keyframes. It stops being a reference for
+future recognition. Uploaded gallery and packaging photos are separate.
+Unregistered operator files and external backups are outside this policy.
+The recorder and web server must share the same private recordings directory.
 
 The bridge supervisor checks incoming byte counters while clients are active.
 If video stops advancing for 45 seconds, it restarts its own bridge process;
@@ -91,3 +104,32 @@ navigation points, not model-detected eating/start/end events. Extraction is
 limited to two concurrent jobs with a 15-second timeout and private caching.
 An AI badge means animal presence was detected, not that identity is known.
 Human identity/no-animal corrections take precedence over that badge.
+
+## Failed feed alerts
+
+[Manual PLAF103 requests](local-feeding.md) also appear on Home when the feeder
+reports zero portions, delivers fewer than requested or cannot confirm output.
+These alerts use the recorded request time and stay visible until an owner or
+admin records a physical bowl check.
+
+On a [paired PLAF103](local-feeding.md), Niblie checks the latest Home
+Assistant output event when Home or the device page refreshes, and in the
+phone alert check when enabled. Manual dispensing can stay disabled. A
+complete scheduled event with unequal expected and reported portions
+triggers a warning, including when zero or extra portions were reported.
+Niblie stores one latest verified scheduled result per feeder, with pairing
+and event identifiers hashed. A newer successful scheduled result clears
+the warning. A manual feed, a duplicate event or loss of contact cannot
+clear it. A later event can replace one in Home Assistant before Niblie
+observes it. This check cannot detect a missed feed if no report arrives.
+
+Home and the device page display the latest failed feed reported by an enabled feeder in the active household. The newer of the local scheduled result and a dated snapshot takes precedence. Set `DEVICE_DETAILS_FILE` to the server-side device snapshot. Each feeder entry is keyed by its Niblie device ID. It needs `latestFeed.time` (HH:mm), `latestFeed.status` (failed or success) and an ISO timestamp in `capturedAt` for phone alerts. A saved snapshot can be stale. The alert reader does not contact PETLIBRO, run a feeder or check that a pet ate. Without fresh reports it cannot detect new failures.
+
+Phone delivery is optional and off by default. Leave `NIBLIE_PUSH_CONFIGURED` unset for local-only operation. Enabling it sends a phone token and generic alert through the external Expo push service.
+
+1. Run `bun run db:migrate` from apps/web against the intended database, through migration 0028.
+2. Follow the [Expo push setup guide](https://docs.expo.dev/push-notifications/push-notifications-setup/) for the project ID, platform credentials and native build. For Android, point `GOOGLE_SERVICES_JSON` at the configuration file when building. Keep credentials out of source control.
+3. On a persistent web server, set `NIBLIE_PUSH_CONFIGURED=true` and restart. Supply `EXPO_ACCESS_TOKEN` on the server if Expo push security is enabled.
+4. Sign in on the rebuilt phone app and opt in to feed alerts. Allow notifications on the phone. Subscription follows the signed-in session and household.
+
+The server checks once a minute. It skips existing reports on enrolment, stale reports and duplicates. Local reports are identified by their event time. Snapshot failures at the same scheduled hour are suppressed until the result or hour changes. Quiet hours suppress delivery. Delivery is best effort, with no retries or delivery receipt checks. Other notification preferences do not enable phone delivery for those categories.
