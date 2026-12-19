@@ -122,3 +122,11 @@ for (const [width, height] of [
     },
   );
 }
+
+test("TV sign-in returns to the protected TV view", async ({ page }) => {
+  await page.goto("/app/tv?next=https://example.org");
+  await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Ftv$/);
+  await expect(page.locator(".tv-view")).toHaveCount(0);
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/login$/);
+});
