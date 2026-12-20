@@ -1,4 +1,6 @@
 "use client";
+import { readingPeriod } from "@/lib/reading-time";
+import { useMinuteClock } from "./use-minute-clock";
 import { useDates } from "./date-preferences";
 import useSWR from "swr";
 type Reading = {
@@ -14,13 +16,16 @@ export function FountainReading({
   deviceId,
   householdId,
   demo = false,
+  compact = false,
 }: {
   deviceId: string;
   householdId?: string;
   demo?: boolean;
+  compact?: boolean;
 }) {
-  const {time}=useDates();
-  const { data, error } = useSWR<{ readings: Reading[] }>(
+  const { dateTime, preferences } = useDates();
+  const now = useMinuteClock();
+  const { data, error, isLoading } = useSWR<{ readings: Reading[] }>(
     demo || !householdId ? null : ["fountain-readings", householdId],
     async () => {
       const r = await fetch("/api/v1/telemetry");
@@ -40,7 +45,13 @@ export function FountainReading({
         capturedAt: "",
       }
     : data?.readings.find((r) => r.deviceId === deviceId);
-  if (error)
+  if (isLoading && !reading)
+    return (
+      <p className="telemetry-note" role="status">
+        Loading water readings…
+      </p>
+    );
+  if (error && !reading)
     return <p className="telemetry-note">Fountain readings are unavailable.</p>;
   if (!reading)
     return (
@@ -48,40 +59,55 @@ export function FountainReading({
         Connect the fountain adapter to see water readings.
       </p>
     );
+  const period = readingPeriod(
+    reading.capturedAt,
+    now,
+    preferences.timeZone,
+    reading.stale || reading.online === false || !!error,
+  );
+  const current = !demo && period === "current";
+  const drinks = reading.todayDrinkCount;
   return (
     <div className="fountain-reading">
+      <small className="reading-time">
+        {demo ? (
+          "Sample reading"
+        ) : period === "unknown" ? (
+          "Reading time unknown"
+        ) : (
+          <>
+            {current ? "Updated" : "Recorded"}{" "}
+            <time dateTime={reading.capturedAt}>
+              {dateTime(reading.capturedAt)}
+            </time>
+          </>
+        )}
+        {drinks != null && ` · ${drinks} ${drinks === 1 ? "drink" : "drinks"}`}
+      </small>
       <div>
         <strong>
           {reading.todayWaterMl ?? "—"}
-          <small> ml</small>
+          {reading.todayWaterMl != null && <small> ml</small>}
         </strong>
-        <span>drunk today{demo ? " · sample" : ""}</span>
+        <span>{current ? "drunk today" : "water drunk"}</span>
       </div>
       <div>
         <strong>
           {reading.waterPercent ?? "—"}
-          <small>%</small>
+          {reading.waterPercent != null && <small>%</small>}
         </strong>
-        <span>water remaining</span>
+        <span>{current ? "water remaining" : "tank level"}</span>
       </div>
-      <p>
-        {reading.stale
-          ? "Last known reading"
-          : reading.online === true
-            ? "Online"
+      {!demo && (!compact || !current) && (
+        <small className="reading-status">
+          {error
+            ? "Refresh failed"
             : reading.online === false
               ? "Offline"
-              : "Status unavailable"}{" "}
-        · {demo ? "Illustrative readings" : "PETLIBRO cloud"}
-        {reading.todayDrinkCount !== null
-          ? ` · ${reading.todayDrinkCount} drinks today`
-          : ""}
-      </p>
-      {!demo && (
-        <small>
-          Updated{" "}
-          {time(reading.capturedAt)}
-          {reading.stale ? " · refresh overdue" : ""}
+              : current
+                ? "PETLIBRO cloud"
+                : "No current reading"}
+          {!compact && !current && " · Last saved values from PETLIBRO"}
         </small>
       )}
     </div>

@@ -12,7 +12,11 @@ import {
 } from "@/lib/access";
 import { db } from "@/lib/db";
 import { pets } from "@/lib/schema";
-const dir = () => resolve(process.env.PET_PHOTOS_DIR ?? "./data/pet-photos");
+const dir = () =>
+  resolve(
+    /* turbopackIgnore: true */ process.env.PET_PHOTOS_DIR ??
+      "./data/pet-photos",
+  );
 async function find(request: Request, id: string) {
   const ctx = await household(request.headers);
   const [pet] = await db

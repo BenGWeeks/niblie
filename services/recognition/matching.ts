@@ -1,0 +1,275 @@
+export type Detection = {
+  species: string;
+  box: number[];
+  detectionScore: number;
+  embedding: number[];
+};
+export type Preview = {
+  frame: number;
+  phase: "middle" | "start";
+  box: number[];
+  detectionScore: number;
+};
+export type Reference = {
+  id: string;
+  petId: string;
+  species: string;
+  source: "gallery" | "confirmed-moment" | "confirmed-still";
+  preview?: Preview;
+  version: string;
+  filename?: string;
+  durationSeconds?: number;
+};
+export type Example = Reference & {
+  embedding: number[];
+  detectedSpecies: string;
+  frameIndex?: number;
+  box?: number[];
+};
+export type IdentityResult = {
+  model: string;
+  status: "matched" | "uncertain";
+  matches: {
+    petId: string;
+    similarity: number;
+    margin: number;
+    support: number;
+    frames: number;
+    preview?: Preview;
+  }[];
+  referenceCount: number;
+  maxVisibleAnimals: number;
+  reason: string;
+};
+export const modelVersion = "rtdetr-v2-r18+pet-reid-small-v1";
+export function cosine(a: number[], b: number[]) {
+  if (a.length !== b.length || a.length !== 512) return -1;
+  return a.reduce((sum, x, i) => sum + x * b[i], 0);
+}
+export function compatible(a: string, b: string) {
+  const norm = (x: string) =>
+    x.toLowerCase().includes("goat")
+      ? "sheep"
+      : ["cat", "dog"].includes(x.toLowerCase())
+        ? "small-pet"
+        : x.toLowerCase();
+  return norm(a) === norm(b);
+}
+type MatchOptions = {
+  minimumSimilarity?: number;
+  minimumMargin?: number;
+  minimumSupport?: number;
+  minimumFrames?: number;
+};
+type Support = {
+  detectionScore: number;
+  frameIndex: number;
+  box: number[];
+  similarity: number;
+  margin: number;
+  references: { example: Example; score: number }[];
+};
+export type Evidence = {
+  observations: Pick<Support, "frameIndex" | "box" | "detectionScore">[];
+  references: Example[];
+};
+
+export function matchFrames(
+  frames: Detection[][],
+  references: Example[],
+  options?: MatchOptions,
+) {
+  return matchWithEvidence(frames, references, options).result;
+}
+
+// Keep the provenance of the winning detections separate from the public result.
+// A weaker sighting elsewhere in the clip must neither add nor cancel a strong vote.
+export function matchWithEvidence(
+  frames: Detection[][],
+  references: Example[],
+  options: MatchOptions = {},
+) {
+  const minimumSimilarity = options.minimumSimilarity ?? 0.5,
+    minimumMargin = options.minimumMargin ?? 0.08,
+    minimumSupport = options.minimumSupport ?? 2,
+    minimumFrames = options.minimumFrames ?? 2;
+  const candidates = new Map<string, Support[]>();
+  frames.forEach((detections, frameIndex) => {
+    for (const detection of detections) {
+      const scored = references
+        .filter((r) => compatible(r.detectedSpecies, detection.species))
+        .map((example) => ({
+          example,
+          score: cosine(detection.embedding, example.embedding),
+        }))
+        .sort((a, b) => b.score - a.score);
+      const winner = scored[0];
+      if (!winner || winner.score < minimumSimilarity) continue;
+      const petId = winner.example.petId;
+      const runner = scored.find((r) => r.example.petId !== petId);
+      const margin = winner.score - (runner?.score ?? 0);
+      if (margin < minimumMargin) continue;
+      const seen = new Set<string>();
+      const independent = scored.filter(({ example, score }) => {
+        if (
+          example.petId !== petId ||
+          score < minimumSimilarity ||
+          seen.has(example.id)
+        )
+          return false;
+        seen.add(example.id);
+        return true;
+      });
+      const votes = candidates.get(petId) ?? [];
+      votes.push({
+        frameIndex,
+        box: detection.box,
+        detectionScore: detection.detectionScore,
+        similarity: winner.score,
+        margin,
+        references: independent,
+      });
+      candidates.set(petId, votes);
+    }
+  });
+  const matches: IdentityResult["matches"] = [];
+  const evidence = new Map<string, Evidence>();
+  for (const [petId, votes] of candidates) {
+    votes.sort((a, b) => b.similarity - a.similarity);
+    function strongestPerFrame(qualified: Support[]) {
+      return qualified.filter(
+        (v, i) =>
+          qualified.findIndex((w) => w.frameIndex === v.frameIndex) === i,
+      );
+    }
+    let eligible = strongestPerFrame(
+      votes.filter((v) => v.references.length >= minimumSupport),
+    );
+    if (eligible.length < minimumFrames) {
+      eligible = strongestPerFrame(
+        votes.filter(
+          (v) =>
+            v.similarity >= Math.max(0.55, minimumSimilarity) &&
+            v.margin >= Math.max(0.08, minimumMargin),
+        ),
+      );
+      if (eligible.length < Math.max(3, minimumFrames)) continue;
+    }
+    matches.push({
+      petId,
+      similarity: Number(
+        Math.min(...eligible.map((v) => v.similarity)).toFixed(4),
+      ),
+      margin: Number(Math.min(...eligible.map((v) => v.margin)).toFixed(4)),
+      support: Math.min(...eligible.map((v) => v.references.length)),
+      frames: eligible.length,
+    });
+    const selected = eligible.slice(0, 3);
+    const refs: Example[] = [];
+    for (const { example } of selected
+      .flatMap((v) => v.references)
+      .sort((a, b) => b.score - a.score)) {
+      if (!refs.some((e) => e.id === example.id)) refs.push(example);
+      if (refs.length === 2) break;
+    }
+    evidence.set(petId, {
+      observations: selected.map(({ frameIndex, box, detectionScore }) => ({
+        detectionScore,
+        frameIndex,
+        box,
+      })),
+      references: refs,
+    });
+  }
+  const result: IdentityResult = {
+    model: modelVersion,
+    status: matches.length ? "matched" : "uncertain",
+    matches,
+    referenceCount: references.length,
+    maxVisibleAnimals: Math.max(0, ...frames.map((f) => f.length)),
+    reason: !references.length
+      ? "No usable approved references"
+      : matches.length
+        ? "Consistent visual match across sampled frames"
+        : "Insufficient visual similarity, separation or repeated evidence",
+  };
+  return { result, evidence, candidates: new Set(candidates.keys()) };
+}
+
+// A brief view between sample points can contain the clearest markings.
+// Never add up weak votes from successive passes or accept a new, unrelated
+// name. The second set must qualify on its own under exactly the same rules.
+export async function matchMoment(
+  frames: Detection[][],
+  references: Example[],
+  between?: () => Promise<Detection[][]>,
+  excludedPetIds: string[] = [],
+) {
+  if (excludedPetIds.length)
+    references = references.filter((r) => !excludedPetIds.includes(r.petId));
+  const first = matchWithEvidence(frames, references);
+  if (between && !first.result.matches.length && first.candidates.size) {
+    const second = matchWithEvidence(await between(), references);
+    const consistent = second.result.matches.filter((m) =>
+      first.candidates.has(m.petId),
+    );
+    if (consistent.length) {
+      second.result.matches = consistent;
+      second.result.maxVisibleAnimals = Math.max(
+        first.result.maxVisibleAnimals,
+        second.result.maxVisibleAnimals,
+      );
+      return {
+        result: second.result,
+        evidence: second.evidence,
+        alternate: true,
+      };
+    }
+  }
+  return { result: first.result, evidence: first.evidence, alternate: false };
+}
+// A different cat elsewhere in the clip cannot answer a rejected still.
+export function supportsTarget(
+  target: Preview,
+  observation: Evidence["observations"][number],
+) {
+  if (observation.frameIndex !== target.frame) return false;
+  const [x, y, r, b] = observation.box,
+    [l, t, right, bottom] = target.box;
+  const intersection =
+    Math.max(0, Math.min(right, r) - Math.max(l, x)) *
+    Math.max(0, Math.min(bottom, b) - Math.max(t, y));
+  const union = (r - x) * (b - y) + (right - l) * (bottom - t) - intersection;
+  return union > 0 && intersection / union >= 0.85;
+}
+
+/** A clip-level label must not label every passing animal frame automatically. */
+export function coherentReferences(examples: Example[]): Example[] {
+  const groups = new Map<string, Example[]>(),
+    result = examples.filter(
+      (e) => e.source === "gallery" || e.source === "confirmed-still",
+    );
+  for (const e of examples.filter((e) => e.source === "confirmed-moment")) {
+    const key = e.id + ":" + e.petId;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  for (const group of groups.values()) {
+    const remaining = new Set(group),
+      clusters: Example[][] = [];
+    while (remaining.size) {
+      const seed = [...remaining][0],
+        cluster = [...remaining].filter(
+          (e) => e === seed || cosine(seed.embedding, e.embedding) >= 0.7,
+        );
+      for (const e of cluster) remaining.delete(e);
+      clusters.push(cluster);
+    }
+    clusters.sort((a, b) => b.length - a.length);
+    if (
+      clusters[0]?.length >= 2 &&
+      clusters[0].length > (clusters[1]?.length ?? 0)
+    )
+      result.push(...clusters[0]);
+  }
+  return result;
+}

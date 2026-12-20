@@ -11,10 +11,7 @@
       }
     },
     "production": {
-      "autoIncrement": true,
-      "env": {
-        "EXPO_PUBLIC_API_URL": "https://pets.example.com"
-      }
+      "autoIncrement": true
     }
   },
   "submit": {

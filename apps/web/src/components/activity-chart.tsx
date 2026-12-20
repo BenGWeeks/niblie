@@ -30,7 +30,7 @@ export function ActivityChart({
   demo?: boolean;
   householdId?: string;
 }) {
-  const {date}=useDates();
+  const { date } = useDates();
   const [days, setDays] = useState(7);
   const [sampleToday] = useState(() => Date.now());
   const [metric, setMetric] = useState<"clips" | "minutes">("clips");
@@ -117,7 +117,7 @@ export function ActivityChart({
               role="img"
               data={{
                 labels: points.map((p) =>
-                  date(p.date, {month:"short",day:"numeric"}),
+                  date(p.date, { month: "short", day: "numeric" }),
                 ),
                 datasets: [
                   {

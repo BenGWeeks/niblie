@@ -1,186 +1,475 @@
-import { useDateFormats } from "../../dates";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { ScrollView, Text, View, TextInput, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useState } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import App from "../../../App";
+import { useDateFormats, type DateFormats } from "../../dates";
+import { validDay } from "../../calendar";
 import { request, type Pet, type Recording } from "../../api";
-import { AnimalPhoto } from "../../AnimalPhoto";
+import { PetPortrait } from "../../AnimalPhoto";
+import { DaySection } from "../../DaySection";
+import { PetSummary } from "../../PetSummary";
 import { TrainingPhotos } from "../../TrainingPhotos";
+import { ClipPreview, MomentCorrection } from "../../Moments";
+import { useResource, useSubmission } from "../../resource";
+import { Action, RequestState, ui, WebLink } from "../../ui";
+import { identity } from "../../labels";
+import {
+  petProfileMoments,
+  hasSuggestedIdentity,
+} from "../../../../web/src/lib/moment-activity";
+
 type Weight = { id: string; grams: number; measuredAt: string };
+
 export default function AnimalProfile() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <App>
+      <Profile id={id} key={id} />
+    </App>
+  );
+}
+function Profile({ id }: { id: string }) {
+  const router = useRouter();
   const formats = useDateFormats();
-  const { id } = useLocalSearchParams<{ id: string }>(),
-    router = useRouter();
-  const base = `/api/v1/pets/${id}`;
-  const [profile, setProfile] = useState<{ pet: Pet; canEdit: boolean }>(),
-    [weights, setWeights] = useState<Weight[]>([]),
-    [clips, setClips] = useState<Recording[]>([]),
-    [message, setMessage] = useState("");
-  const [dob, setDob] = useState(""),
-    [kg, setKg] = useState(""),
-    [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  useEffect(() => {
-    let live = true;
-    void Promise.all([
-      request<{ pet: Pet; canEdit: boolean }>(base),
-      request<{ weights: Weight[] }>(base + "/weights"),
-      request<{ recordings: Recording[] }>(`/api/v1/recordings?petId=${id}`),
-    ])
-      .then(([p, w, c]) => {
-        if (live) {
-          setProfile(p);
-          setDob(p.pet.dateOfBirth ?? "");
-          setWeights(w.weights);
-          setClips(c.recordings);
+  const base = "/api/v1/pets/" + encodeURIComponent(id);
+  const profile = useResource<{ pet: Pet; canEdit: boolean }>(base);
+  const weights = useResource<{ weights: Weight[] }>(base + "/weights");
+  const clips = useResource<{ recordings: Recording[] }>(
+    "/api/v1/recordings?petId=" +
+      encodeURIComponent(id) +
+      "&includeSuggested=1",
+  );
+  const pets = useResource<{ pets: Pet[] }>(
+    profile.data?.canEdit ? "/api/v1/pets" : null,
+  );
+  const [revision, setRevision] = useState(0);
+  async function refreshMoments() {
+    setRevision((value) => value + 1);
+    await clips.refresh();
+  }
+  const [open, setOpen] = useState<string>();
+  const [limit, setLimit] = useState(8);
+  const visible = clips.data && petProfileMoments(clips.data.recordings, id);
+  const suggestions = visible?.filter(hasSuggestedIdentity).length ?? 0;
+  const confirmed = (visible?.length ?? 0) - suggestions;
+  const details = profile.data;
+  return (
+    <ScrollView
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{
+        padding: 18,
+        gap: 16,
+        width: "100%",
+        maxWidth: 700,
+        alignSelf: "center",
+      }}
+    >
+      <Action
+        title="← Pets"
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace("/pets")
         }
-      })
-      .catch((e) => {
-        if (live) setMessage(e.message);
-      });
-    return () => {
-      live = false;
-    };
-  }, [base, id]);
-  async function update(path: string, data: unknown, method = "POST") {
-    setMessage("");
+      />
+      <RequestState resource={profile} name="animal profile" />
+      {details && (
+        <>
+          <Text accessibilityRole="header" style={[ui.title, { fontSize: 30 }]}>
+            {details.pet.name}
+          </Text>
+          <Text style={ui.muted}>
+            {[details.pet.species, details.pet.breed]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+          {!!details.pet.photoFilename && (
+            <PetPortrait path={base + "/photo"} label={details.pet.name} />
+          )}
+          {!!details.pet.notes && (
+            <Text style={ui.muted}>{details.pet.notes}</Text>
+          )}
+          {formats.error && (
+            <Text style={ui.error}>
+              Date settings unavailable. Using {formats.timeZone}.
+            </Text>
+          )}
+          <PetSummary
+            key={weights.data?.weights.length ?? 0}
+            base={base}
+            formats={formats}
+          />
+          <DaySection
+            pet={details.pet}
+            formats={formats}
+            revision={revision}
+            onSaved={clips.refresh}
+          />
+          {formats.ready && (
+            <Birthday
+              pet={details.pet}
+              editable={details.canEdit}
+              formats={formats}
+              base={base}
+            />
+          )}
+          <View style={ui.card}>
+            <Text style={ui.title}>Weight history</Text>
+            <RequestState resource={weights} name="weight history" />
+            {weights.data?.weights
+              .slice()
+              .reverse()
+              .map((w) => (
+                <Text style={ui.muted} key={w.id}>
+                  {formats.date(w.measuredAt)} · {w.grams / 1000} kg
+                </Text>
+              ))}
+            {weights.data?.weights.length === 0 && (
+              <Text style={ui.muted}>No measured weights yet.</Text>
+            )}
+            {formats.ready && details.canEdit && (
+              <WeightEntry
+                base={base}
+                formats={formats}
+                refresh={weights.refresh}
+              />
+            )}
+          </View>
+          {details.canEdit && (
+            <TrainingPhotos petId={id} name={details.pet.name} />
+          )}
+          <Text style={ui.title}>Recent moments and labels</Text>
+          <RequestState resource={clips} name="moments" />
+          <RequestState resource={pets} name="pets for label editing" />
+          {visible && (
+            <Text style={ui.muted}>
+              {confirmed}{" "}
+              {confirmed === 1 ? "confirmed moment" : "confirmed moments"}
+              {suggestions > 0 &&
+                ` · ${suggestions} ${suggestions === 1 ? "AI suggestion" : "AI suggestions"}`}
+              . Visits do not measure food eaten.
+            </Text>
+          )}
+          {visible?.slice(0, limit).map((c) => (
+            <View key={c.id} style={ui.card}>
+              <Text style={ui.muted}>
+                {formats.dateTime(c.startedAt)} · {c.durationSeconds}s
+              </Text>
+              {open === c.id ? (
+                <>
+                  <ClipPreview clip={c} />
+                  <Action
+                    title="Close preview"
+                    onPress={() => setOpen(undefined)}
+                  />
+                </>
+              ) : (
+                <Action title="View moment" onPress={() => setOpen(c.id)} />
+              )}
+              <MomentLabel
+                clip={c}
+                pet={details.pet}
+                canEdit={details.canEdit}
+                onRemoved={refreshMoments}
+              />
+              {details.canEdit && pets.data && (
+                <MomentCorrection
+                  clip={c}
+                  pets={pets.data.pets}
+                  onSaved={refreshMoments}
+                />
+              )}
+            </View>
+          ))}
+          {visible && visible.length > limit && (
+            <Action
+              title="Show more moments"
+              onPress={() => setLimit(limit + 8)}
+            />
+          )}
+          <WebLink path={"/app/pets/" + id} title="Full profile on the web" />
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+async function save(path: string, body: unknown, method: string) {
+  const result = await request<{ saved: boolean }>(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!result.saved) throw Error("Couldn’t save. Please try again.");
+}
+function Birthday({
+  pet,
+  editable,
+  formats,
+  base,
+}: {
+  pet: Pet;
+  editable: boolean;
+  formats: DateFormats;
+  base: string;
+}) {
+  const [dob, setDob] = useState(pet.dateOfBirth ?? "");
+  const [saved, setSaved] = useState(dob);
+  const [error, setError] = useState("");
+  const { busy, begin, finish } = useSubmission();
+  async function submit() {
+    if (dob && (!validDay(dob) || dob > formats.today)) {
+      setError("Enter a valid date up to today in YYYY-MM-DD format.");
+      return;
+    }
+    if (!begin()) return;
+    setError("");
     try {
-      await request(path, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      setMessage("Saved.");
-      if (path.endsWith("/weights"))
-        setWeights((await request<{ weights: Weight[] }>(path)).weights);
+      await save(base, { dateOfBirth: dob || null }, "PATCH");
+      setSaved(dob);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Could not save.");
+      setError(e instanceof Error ? e.message : "Couldn’t save birthday.");
+    } finally {
+      finish();
     }
   }
-  const input = {
-    borderWidth: 1,
-    borderColor: "#becbbf",
-    borderRadius: 8,
-    padding: 12,
-    marginVertical: 8,
-  };
-  const button = {
-    padding: 12,
-    backgroundColor: "#e4ecde",
-    borderRadius: 10,
-    marginVertical: 8,
-  };
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#faf9f5" }}>
-      <ScrollView contentContainerStyle={{ padding: 22, gap: 12 }}>
-        <Pressable onPress={() => router.back()}>
-          <Text>← Our animals</Text>
-        </Pressable>
-        <Text accessibilityRole="alert">{message}</Text>
-        {profile && (
-          <>
-            <Text style={{ fontSize: 32, color: "#254d3e" }}>
-              {profile.pet.name}
+    <View style={ui.card}>
+      <Text style={ui.title}>Birthday</Text>
+      <Text accessibilityLiveRegion="polite" style={ui.muted}>
+        {saved
+          ? "Saved birthday · " + formats.date(saved)
+          : "No birthday recorded."}
+      </Text>
+      {editable && (
+        <>
+          <Text style={ui.link}>Date of birth (YYYY-MM-DD)</Text>
+          <TextInput
+            accessibilityLabel="Date of birth YYYY-MM-DD"
+            placeholder="YYYY-MM-DD"
+            style={ui.input}
+            editable={!busy}
+            value={dob}
+            onChangeText={(v) => {
+              setDob(v);
+              setError("");
+            }}
+            maxLength={10}
+          />
+          {!!error && (
+            <Text accessibilityRole="alert" style={ui.error}>
+              {error}
             </Text>
-            <AnimalPhoto
-              path={base + "/photo"}
-              label={profile.pet.name}
-              style={{ width: "100%", height: 230 }}
-            />
-            <Text>{profile.pet.notes}</Text>
-            <Text>Date of birth</Text>
-            <TextInput
-              accessibilityLabel="Date of birth YYYY-MM-DD"
-              placeholder="YYYY-MM-DD"
-              value={dob}
-              onChangeText={setDob}
-              editable={profile.canEdit}
-              style={input}
-            />
-            {profile.canEdit && (
-              <Pressable
-                style={button}
-                onPress={() =>
-                  void update(base, { dateOfBirth: dob || null }, "PATCH")
+          )}
+          <Action
+            title={
+              busy
+                ? "Saving…"
+                : !dob && saved
+                  ? "Remove birthday"
+                  : "Save birthday"
+            }
+            disabled={busy || dob === saved}
+            onPress={() => void submit()}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
+function WeightEntry({
+  base,
+  formats,
+  refresh,
+}: {
+  base: string;
+  formats: DateFormats;
+  refresh: () => Promise<void>;
+}) {
+  const [kg, setKg] = useState(""),
+    [day, setDay] = useState(formats.today),
+    { busy, begin, finish } = useSubmission();
+  const [error, setError] = useState(""),
+    [saved, setSaved] = useState("");
+  async function submit() {
+    if (!begin()) return;
+    setError("");
+    setSaved("");
+    try {
+      const value = Number(kg.trim().replace(",", "."));
+      if (
+        !/^\d+(?:[.,]\d{1,3})?$/.test(kg.trim()) ||
+        value < 0.001 ||
+        value > 2000
+      )
+        throw Error(
+          "Enter a weight between 0.001 and 2,000 kg, with up to three decimal places.",
+        );
+      const measuredAt = formats.measurement(day);
+      await save(base + "/weights", { kg: value, measuredAt }, "POST");
+      setSaved("Saved " + value + " kg for " + formats.date(day) + ".");
+      setKg("");
+      setDay(formats.today);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t record weight.");
+    } finally {
+      finish();
+    }
+  }
+  return (
+    <>
+      <Text style={ui.link}>Weight in kilograms</Text>
+      <TextInput
+        style={ui.input}
+        editable={!busy}
+        accessibilityLabel="Weight in kilograms"
+        placeholder="e.g. 4.25"
+        keyboardType="decimal-pad"
+        value={kg}
+        onChangeText={(v) => {
+          setKg(v);
+          setSaved("");
+          setError("");
+        }}
+      />
+      <Text style={ui.link}>Measurement date (YYYY-MM-DD)</Text>
+      <Text style={ui.muted}>{formats.timeZone}</Text>
+      <TextInput
+        style={ui.input}
+        accessibilityLabel="Weight measurement date YYYY-MM-DD"
+        editable={!busy}
+        maxLength={10}
+        value={day}
+        onChangeText={(v) => {
+          setDay(v);
+          setError("");
+          setSaved("");
+        }}
+      />
+      {day !== formats.today && (
+        <Action
+          title="Use today"
+          disabled={busy}
+          onPress={() => {
+            setDay(formats.today);
+            setError("");
+          }}
+        />
+      )}
+      {!!error && (
+        <Text style={ui.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      {!!saved && (
+        <Text style={ui.link} accessibilityLiveRegion="polite">
+          {saved}
+        </Text>
+      )}
+      <Action
+        primary
+        title={busy ? "Saving…" : "Record weight entry"}
+        disabled={busy || !kg.trim()}
+        onPress={() => void submit()}
+      />
+    </>
+  );
+}
+
+function MomentLabel({
+  clip,
+  pet,
+  canEdit,
+  onRemoved,
+}: {
+  clip: Recording;
+  pet: Pet;
+  canEdit: boolean;
+  onRemoved: () => Promise<void>;
+}) {
+  const { busy: saving, begin, finish } = useSubmission();
+  const [error, setError] = useState("");
+  const confirmed = identity(clip).confirmed.includes(pet.id);
+  const guess = identity(clip).expectedGuess ? clip.recognition : null;
+  if (!confirmed && !guess?.matches.some((m) => m.petId === pet.id))
+    return null;
+
+  async function remove() {
+    setError("");
+    if (!begin()) return;
+    try {
+      const result = await request<{ saved: boolean }>(
+        `/api/v1/recordings/${clip.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            removePetId: pet.id,
+            expectedGuess: guess
+              ? {
+                  version: guess.referenceVersion ?? null,
+                  petIds: guess.matches.map((m) => m.petId),
                 }
-              >
-                <Text>Save birthday</Text>
-              </Pressable>
-            )}
-            <Text style={{ fontSize: 22 }}>Weight history</Text>
-            {weights.map((w) => (
-              <Text key={w.id}>
-                {formats.date(w.measuredAt)}: {w.grams / 1000}{" "}
-                kg
-              </Text>
-            ))}
-            {!weights.length && <Text>No measured weights yet.</Text>}
-            {profile.canEdit && (
-              <View>
-                <TextInput
-                  style={input}
-                  accessibilityLabel="Weight in kilograms"
-                  placeholder="Weight (kg)"
-                  keyboardType="decimal-pad"
-                  value={kg}
-                  onChangeText={setKg}
-                />
-                <TextInput
-                  style={input}
-                  accessibilityLabel="Weight measurement date YYYY-MM-DD"
-                  value={date}
-                  onChangeText={setDate}
-                />
-                <Pressable
-                  style={button}
-                  onPress={() => {
-                    if (
-                      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-                      !Number.isFinite(new Date(date).getTime())
-                    ) {
-                      setMessage("Enter a valid date (YYYY-MM-DD).");
-                      return;
-                    }
-                    void update(base + "/weights", {
-                      kg: Number(kg),
-                      measuredAt: new Date(date + "T00:00:00").toISOString(),
-                    });
-                  }}
-                >
-                  <Text>Add weight entry</Text>
-                </Pressable>
-                <TrainingPhotos petId={id} name={profile.pet.name} />
-              </View>
-            )}
-            <Text style={{ fontSize: 22 }}>Little moments</Text>
-            <Text>
-              {clips.length} labelled recordings. Food eaten is not estimated.
-            </Text>
-            {clips.map((c) => (
-              <View key={c.id} style={button}>
-                <Text>
-                  {formats.dateTime(c.startedAt)} · {c.durationSeconds}
-                  s
-                </Text>
-                {profile.canEdit && (
-                  <Pressable
-                    onPress={() =>
-                      void update(
-                        `/api/v1/recordings/${c.id}`,
-                        { petId: null },
-                        "PATCH",
-                      ).then(() =>
-                        setClips((v) => v.filter((r) => r.id !== c.id)),
-                      )
-                    }
-                  >
-                    <Text>Wrong animal? Mark unidentified</Text>
-                  </Pressable>
-                )}
-              </View>
-            ))}
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+              : undefined,
+          }),
+        },
+      );
+      if (!result.saved) throw new Error("Could not update this moment.");
+      await onRemoved();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not update this moment.",
+      );
+    } finally {
+      finish();
+    }
+  }
+
+  const action = guess
+    ? `Dismiss guess for ${pet.name}`
+    : `Remove ${pet.name}’s label`;
+  return (
+    <>
+      <Text style={{ color: "#52665b", marginTop: 4 }}>
+        {guess ? "AI suggestion" : "Confirmed"}
+      </Text>
+      {canEdit && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={saving}
+          style={{ minHeight: 44, justifyContent: "center" }}
+          onPress={() =>
+            Alert.alert(
+              action + "?",
+              "The recording and all other animals’ labels will stay in place.",
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: guess ? "Dismiss" : "Remove",
+                  onPress: () => void remove(),
+                },
+              ],
+            )
+          }
+        >
+          <Text style={{ color: "#254d3e", fontWeight: "600" }}>
+            {saving ? "Saving…" : action}
+          </Text>
+        </Pressable>
+      )}
+      {!!error && (
+        <Text accessibilityRole="alert" style={{ color: "#9b302a" }}>
+          {error}
+        </Text>
+      )}
+    </>
   );
 }

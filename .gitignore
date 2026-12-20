@@ -23,3 +23,19 @@ apps/mobile/ios/
 *.apk
 *.aab
 *.ipa
+
+# Local Python inference environment and bytecode.
+.venv/
+__pycache__/
+*.pyc
+
+# Local tooling, distribution keys and personal build configuration.
+.claude/
+.codex/
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist

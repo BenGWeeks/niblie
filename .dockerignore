@@ -13,3 +13,7 @@
 apps/mobile
 docs
 **/*.log
+
+**/.venv
+**/__pycache__
+**/*.pyc

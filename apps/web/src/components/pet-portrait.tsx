@@ -5,9 +5,11 @@ import { Camera } from "lucide-react";
 import type { Pet } from "@/lib/types";
 export function PetPortrait({
   pet,
+  eager = false,
   editable = false,
 }: {
   pet: Pet;
+  eager?: boolean;
   editable?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -25,6 +27,7 @@ export function PetPortrait({
           alt={pet.name}
           width={640}
           height={640}
+          loading={eager || editable ? "eager" : undefined}
           unoptimized
           className="pet-photo"
         />

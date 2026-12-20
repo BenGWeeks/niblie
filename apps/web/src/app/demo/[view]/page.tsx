@@ -7,6 +7,7 @@ export default async function Page({
 }) {
   const { view } = await params;
   if (
+    view !== "devices" &&
     view !== "cameras" &&
     view !== "pets" &&
     view !== "recordings" &&

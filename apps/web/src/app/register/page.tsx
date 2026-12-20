@@ -1,4 +1,13 @@
+import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
-export default function Register() {
-  return <AuthForm register />;
+import { registrationInvitation } from "@/lib/pending-invitation";
+import { safeNext } from "@/lib/safe-next";
+
+export default async function Register({
+  searchParams,
+}: PageProps<"/register">) {
+  const next = safeNext((await searchParams).next);
+  const invitationId = await registrationInvitation(next);
+  if (!invitationId) redirect(next.startsWith("/invite/") ? next : "/login");
+  return <AuthForm register invitationId={invitationId} next={next} />;
 }

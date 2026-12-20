@@ -4,6 +4,7 @@ import { apiError, household, requireAdmin, sameOrigin } from "@/lib/access";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { invitation, member, user } from "@/lib/schema";
+import { pendingInvitation } from "@/lib/pending-invitation";
 import { invitationUrl } from "@/lib/invitation-email";
 export async function GET(request: Request) {
   try {
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
           .where(
             and(
               eq(invitation.organizationId, ctx.householdId),
-              eq(invitation.status, "pending"),
+              pendingInvitation(),
             ),
           )
       : [];
@@ -41,9 +42,7 @@ export async function GET(request: Request) {
       {
         members,
         canInvite,
-        invitations: invites
-          .filter((i) => i.expiresAt.getTime() > Date.now())
-          .map((i) => ({ ...i, url: invitationUrl(i.id) })),
+        invitations: invites.map((i) => ({ ...i, url: invitationUrl(i.id) })),
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );

@@ -6,14 +6,14 @@ services:
     network_mode: host
     env_file: .env.runtime
     environment:
-      PORT: '3100'
+      PORT: "3100"
       CAMERA_BRIDGE_URL: http://127.0.0.1:1985
       DEVICE_DETAILS_FILE: /config/device-details.local.json
     volumes:
       - ./data:/data
       - ./config:/config:ro
     logging:
-      options: { max-size: 10m, max-file: '3' }
+      options: { max-size: 10m, max-file: "3" }
   camera:
     image: niblie:local
     restart: unless-stopped
@@ -27,7 +27,7 @@ services:
       - ./go2rtc:/opt/go2rtc:ro
       - ./config:/config:ro
     logging:
-      options: { max-size: 10m, max-file: '3' }
+      options: { max-size: 10m, max-file: "3" }
   recorder:
     image: niblie:local
     restart: unless-stopped
@@ -39,10 +39,10 @@ services:
       NIBLIE_API_URL: http://127.0.0.1:3100
       RECORDINGS_DIR: /data/recordings
       RECORDER_CONFIG: /config/recorders.local.json
-      MAX_RECORDING_BYTES: '10737418240'
+      MAX_RECORDING_BYTES: "10737418240"
     volumes:
       - ./data:/data
       - ./config:/config:ro
     depends_on: [web, camera]
     logging:
-      options: { max-size: 10m, max-file: '3' }
+      options: { max-size: 10m, max-file: "3" }

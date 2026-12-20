@@ -42,17 +42,15 @@ export async function POST(request: Request, { params }: Context) {
           .refine((v) => new Date(v).getTime() <= Date.now() + 60000),
       })
       .parse(await request.json());
-    await db
-      .insert(petWeights)
-      .values({
-        id: randomUUID(),
-        petId: pet.id,
-        householdId: ctx.householdId,
-        grams: Math.round(data.kg * 1000),
-        measuredAt: new Date(data.measuredAt),
-        addedBy: ctx.user.id,
-        createdAt: new Date(),
-      });
+    await db.insert(petWeights).values({
+      id: randomUUID(),
+      petId: pet.id,
+      householdId: ctx.householdId,
+      grams: Math.round(data.kg * 1000),
+      measuredAt: new Date(data.measuredAt),
+      addedBy: ctx.user.id,
+      createdAt: new Date(),
+    });
     return Response.json({ saved: true }, { status: 201 });
   } catch (e) {
     return apiError(e);

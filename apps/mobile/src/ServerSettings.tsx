@@ -1,4 +1,119 @@
+import { useSubmission } from "./resource";
 import { useState } from "react";
-import { Modal, Pressable, Text, TextInput, View } from "react-native";
+import {
+  Modal,
+  ScrollView,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { API_URL, configureServer } from "./api";
-export function ServerSettings(){const [open,setOpen]=useState(false),[address,setAddress]=useState(API_URL),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);return <><Pressable accessibilityRole="button" onPress={()=>setOpen(true)} style={{paddingVertical:10}}><Text style={{color:"#346550"}}>Server: {API_URL.replace(/^https?:\/\//,"")} · Change</Text></Pressable><Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}><View style={{flex:1,justifyContent:"center",padding:24,backgroundColor:"#142d2588"}}><View style={{backgroundColor:"#faf9f5",borderRadius:18,padding:24,gap:16}}><Text style={{fontSize:24,color:"#254d3e"}}>Your Niblie server</Text><Text>Enter the address supplied by your household, for example pets.example.com.</Text><TextInput accessibilityLabel="Niblie server address" autoCapitalize="none" autoCorrect={false} keyboardType="url" value={address} onChangeText={setAddress} style={{borderWidth:1,borderColor:"#bacbbd",borderRadius:10,padding:12}}/><Text accessibilityRole="alert">{message}</Text><Pressable disabled={busy} onPress={async()=>{setBusy(true);setMessage("");try{await configureServer(address);}catch(e){setMessage(e instanceof Error?e.message:"Could not connect.");}finally{setBusy(false);}}} style={{backgroundColor:"#346550",padding:13,borderRadius:10}}><Text style={{color:"white",textAlign:"center"}}>{busy?"Checking server…":"Connect"}</Text></Pressable><Pressable onPress={()=>setOpen(false)}><Text style={{textAlign:"center"}}>Cancel</Text></Pressable></View></View></Modal></>;}
+import { Action, ui } from "./ui";
+
+export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
+  const [address, setAddress] = useState(API_URL);
+  const { busy, begin, finish } = useSubmission();
+  const [error, setError] = useState("");
+  async function connect() {
+    if (!begin()) return;
+    setError("");
+    try {
+      await configureServer(address);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Couldn’t connect. Check your address.",
+      );
+    } finally {
+      finish();
+    }
+  }
+  const form = (
+    <View style={ui.card}>
+      <Text accessibilityRole="header" style={ui.title}>
+        Your Niblie server
+      </Text>
+      <Text style={ui.muted}>
+        Use the website address from your family invitation. Leave out the part
+        starting with /invite/.
+      </Text>
+      <Text style={ui.link}>Server address</Text>
+      <TextInput
+        accessibilityLabel="Niblie server address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        returnKeyType="go"
+        placeholder="https://pets.example.org"
+        placeholderTextColor="#596f64"
+        editable={!busy}
+        value={address}
+        onChangeText={(value) => {
+          setAddress(value);
+          setError("");
+        }}
+        onSubmitEditing={() => void connect()}
+        style={ui.input}
+      />
+      {!!error && (
+        <Text accessibilityRole="alert" style={ui.error}>
+          {error}
+        </Text>
+      )}
+      <Action
+        primary
+        title={busy ? "Checking server…" : "Connect"}
+        disabled={busy || !address.trim()}
+        onPress={() => void connect()}
+      />
+      {onCancel && <Action title="Cancel" disabled={busy} onPress={onCancel} />}
+    </View>
+  );
+  if (!onCancel) return form;
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={() => {
+        if (!busy) onCancel();
+      }}
+    >
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        style={{ backgroundColor: "#142d2588" }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          padding: 22,
+          justifyContent: "center",
+        }}
+      >
+        {form}
+      </ScrollView>
+    </Modal>
+  );
+}
+
+export function ServerSettings() {
+  const [open, setOpen] = useState(false);
+  function close() {
+    setOpen(false);
+  }
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        style={{ minHeight: 44, justifyContent: "center" }}
+        onPress={() => setOpen(true)}
+      >
+        <Text style={ui.link}>
+          Server · {API_URL.replace(/^https?:\/\//, "")} · Change
+        </Text>
+      </Pressable>
+      {open && <ServerSetup onCancel={close} />}
+    </>
+  );
+}

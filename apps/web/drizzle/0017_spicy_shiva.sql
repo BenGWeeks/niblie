@@ -1,0 +1,1 @@
+ALTER TABLE `recording` ADD `frame_labels` text DEFAULT '[]' NOT NULL;

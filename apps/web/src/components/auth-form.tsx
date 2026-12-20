@@ -1,4 +1,5 @@
 "use client";
+import { authLink } from "@/lib/safe-next";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -6,16 +7,20 @@ import { ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { BrandLogo } from "./brand";
 import { Button } from "./ui/button";
-export function AuthForm({ register = false }: { register?: boolean }) {
+export function AuthForm({
+  register = false,
+  invitationId,
+  next,
+}: {
+  register?: boolean;
+  invitationId?: string;
+  next: string;
+}) {
   const router = useRouter();
   const [secondFactor, setSecondFactor] = useState(false);
   const [backup, setBackup] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  function nextPath() {
-    const next = new URLSearchParams(window.location.search).get("next") ?? "";
-    return /^\/invite\/[a-zA-Z0-9_-]+$/.test(next) ? next : "/app";
-  }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -31,20 +36,25 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           throw new Error(
             result.error.message ?? "The code could not be verified.",
           );
-        router.push(nextPath());
+        router.push(next);
         return;
       }
-      const email = String(form.get("email"));
+      const email = String(form.get("email")).trim();
       const password = String(form.get("password"));
       if (register) {
-        const result = await authClient.signUp.email({
-          email,
-          password,
-          name: String(form.get("name")),
-        });
+        if (!invitationId)
+          throw new Error("Open your family invitation to continue.");
+        const result = await authClient.signUp.email(
+          {
+            email,
+            password,
+            name: String(form.get("name")),
+          },
+          { headers: { "x-niblie-invitation": invitationId } },
+        );
         if (result.error)
           throw new Error(result.error.message ?? "Could not create account.");
-        router.push(`/security?next=${encodeURIComponent(nextPath())}`);
+        router.push(authLink("/security", next));
       } else {
         const result = await authClient.signIn.email({ email, password });
         if (result.error)
@@ -55,7 +65,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           result.data.twoFactorRedirect
         )
           setSecondFactor(true);
-        else router.push(nextPath());
+        else router.push(next);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");
@@ -72,13 +82,13 @@ export function AuthForm({ register = false }: { register?: boolean }) {
         <span className="auth-icon">
           {secondFactor ? <KeyRound /> : <ShieldCheck />}
         </span>
-        <div className="eyebrow">YOUR PRIVATE LITTLE CORNER</div>
+        <div className="eyebrow">PRIVATE FAMILY ACCESS</div>
         <h1>
           {secondFactor
             ? "One more little check."
             : register
               ? "Welcome to the family."
-              : "Good to have you back."}
+              : "Welcome home."}
         </h1>
         <p>
           {secondFactor
@@ -86,7 +96,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
               ? "Enter one of your saved recovery codes."
               : "Enter the six-digit code from your authenticator app."
             : register
-              ? "Create an account, then protect it with two-factor authentication."
+              ? "Use your invited email address and choose a password. You’ll set up your authenticator next."
               : "Sign in to see how everyone’s getting on."}
         </p>
         <form onSubmit={submit}>
@@ -150,7 +160,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
               : secondFactor
                 ? "Verify & continue"
                 : register
-                  ? "Create account"
+                  ? "Continue to security"
                   : "Sign in"}
             <ArrowRight size={17} />
           </Button>
@@ -165,12 +175,16 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           >
             {backup ? "Use authenticator instead" : "Use a recovery code"}
           </button>
+        ) : invitationId ? (
+          <p className="auth-switch">
+            {register ? "Already have an account?" : "First time here?"}{" "}
+            <Link href={authLink(register ? "/login" : "/register", next)}>
+              {register ? "Sign in" : "Set up family access"}
+            </Link>
+          </p>
         ) : (
           <p className="auth-switch">
-            {register ? "Already part of the family?" : "New around here?"}{" "}
-            <Link href={register ? "/login" : "/register"}>
-              {register ? "Sign in" : "Create an account"}
-            </Link>
+            New to Niblie? Open the invitation link from your family.
           </p>
         )}
       </div>

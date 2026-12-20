@@ -6,14 +6,16 @@ export async function POST(
 ) {
   try {
     sameOrigin(request);
-    const device = await camera(request, (await params).id);
+    const { device } = await camera(request, (await params).id);
+    if (!device.streamKey) throw new HttpError(404, "Live stream unavailable.");
     const offer = await request.text();
     if (offer.length > 65536 || !offer.startsWith("v=0"))
       throw new HttpError(400, "Invalid video negotiation.");
     const response = await bridge(
-      `/api/webrtc?src=${encodeURIComponent(device.streamKey!)}`,
+      `/api/webrtc?src=${encodeURIComponent(device.streamKey)}`,
       {
         method: "POST",
+        signal: request.signal,
         headers: { "Content-Type": "application/sdp" },
         body: offer,
       },

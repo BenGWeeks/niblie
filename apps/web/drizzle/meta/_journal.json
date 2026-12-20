@@ -113,6 +113,132 @@
       "when": 1797538004838,
       "tag": "0015_rainy_firebird",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797539643145,
+      "tag": "0016_confused_junta",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797541339007,
+      "tag": "0017_spicy_shiva",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797541613867,
+      "tag": "0018_next_firebrand",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797544988159,
+      "tag": "0019_abandoned_riptide",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797548960135,
+      "tag": "0020_rapid_spitfire",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797552064639,
+      "tag": "0021_numerous_william_stryker",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797552879779,
+      "tag": "0022_acoustic_george_stacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797556118839,
+      "tag": "0023_camera_sightings",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797557907524,
+      "tag": "0024_feed_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797559997233,
+      "tag": "0025_camera_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797602722425,
+      "tag": "0026_manual_feeds",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1797619464026,
+      "tag": "0027_scheduled_output",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1797622614615,
+      "tag": "0028_manual_output",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797729469495,
+      "tag": "0029_feed_alert_dismissal",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797730729264,
+      "tag": "0030_camera_motion",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797731204280,
+      "tag": "0031_activity_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797747540000,
+      "tag": "0032_preserve_legacy_moments",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797748550000,
+      "tag": "0033_camera_activity",
+      "breakpoints": true
     }
   ]
 }
