@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
+import {
+  androidRelease,
+  testFlightApp,
+  testFlightJoin,
+} from "../src/lib/install-links";
+
 export async function checkInvitation(
   page: Page,
   settings: Page,
@@ -95,9 +101,9 @@ export async function checkInvitation(
     (await other.post(accept, { headers: { Origin: origin } })).status(),
   ).toBe(403);
 
-  const fitsPhone = async () =>
+  const fitsPhone = async (view = page) =>
     expect(
-      await page.evaluate(
+      await view.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       ),
     ).toBeLessThanOrEqual(1);
@@ -105,16 +111,51 @@ export async function checkInvitation(
     (await register(id, `wrong-${randomUUID()}@example.test`)).status(),
   ).toBe(403);
   await page.goto(url);
-  const apps = page.getByRole("region", { name: "Niblie phone app" });
-  await expect(apps.getByRole("link", { name: "Open Niblie" })).toHaveCount(0);
-  await expect(apps.getByRole("link", { name: /Android APK/ })).toBeVisible();
-  await expect(apps.getByRole("link", { name: /TestFlight/ })).toBeVisible();
-  await expect(apps.getByRole("link")).toHaveCount(2);
-  for (const link of await apps.getByRole("link").all()) {
-    await expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
-    expect(await link.getAttribute("href")).not.toContain(id);
+  const checkDownloads = async (view: Page, mobile: boolean) => {
+    const apps = view.getByRole("region", { name: "Niblie phone app" });
+    const open = apps.getByRole("link", { name: "Open Niblie" });
+    if (mobile) await expect(open).toHaveAttribute("href", "niblie:///");
+    else await expect(open).toHaveCount(0);
+    const android = apps.getByRole("link", { name: /Android APK/ });
+    const apple = apps.getByRole("link", { name: /TestFlight/ });
+    await expect(android).toBeVisible();
+    await expect(android).toHaveAttribute(
+      "href",
+      androidRelease(process.env.NIBLIE_ANDROID_RELEASE),
+    );
+    await expect(apple).toBeVisible();
+    const join = testFlightJoin(process.env.TESTFLIGHT_JOIN_URL);
+    await expect(apple).toHaveAttribute("href", join ?? testFlightApp);
+    await expect(apps.getByText(/separate TestFlight invitation/)).toHaveCount(
+      join ? 0 : 1,
+    );
+    await expect(apps.getByRole("link")).toHaveCount(mobile ? 3 : 2);
+    for (const link of await apps.getByRole("link").all()) {
+      await expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
+      expect(await link.getAttribute("href")).not.toContain(id);
+    }
+    await fitsPhone(view);
+  };
+  await checkDownloads(page, false);
+  const browser = page.context().browser();
+  if (!browser)
+    throw new Error("A browser is required to check mobile invitations.");
+  for (const agent of [
+    "Linux; Android 16; Mobile",
+    "iPhone; CPU iPhone OS 18_5 like Mac OS X",
+  ]) {
+    const mobile = await browser.newPage({
+      userAgent: `Mozilla/5.0 (${agent}) AppleWebKit/605.1.15 Mobile`,
+      viewport: { width: 320, height: 740 },
+      hasTouch: true,
+    });
+    try {
+      await mobile.goto(url);
+      await checkDownloads(mobile, true);
+    } finally {
+      await mobile.close();
+    }
   }
-  await fitsPhone();
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Set up family access" }).click();
   await page.getByRole("link", { name: "Sign in" }).click();
