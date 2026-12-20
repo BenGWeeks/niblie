@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf9f5" />
+    <meta
+      name="description"
+      content="Bring your pet cameras, feeding records and weight history together in Niblie. Self-host the open-source app and run pet recognition on your own hardware."
+    />
+    <meta property="og:title" content="Niblie · A little closer, every day" />
+    <meta
+      property="og:description"
+      content="Follow each pet’s day across your cameras with local AI and a private timeline."
+    />
+    <meta property="og:type" content="website" />
+    <title>Niblie · Local AI for your pet cameras</title>
+    <link rel="icon" type="image/png" href="images/niblie-cat.png" />
+    <link rel="apple-touch-icon" href="images/niblie-cat.png" />
+    <link rel="stylesheet" href="site.css" />
+    <script src="site.js" defer=""></script>
+    <link rel="alternate" hreflang="en" href="index.html" />
+    <link rel="alternate" hreflang="fr" href="fr.html" />
+    <link rel="alternate" hreflang="es" href="es.html" />
+    <link rel="alternate" hreflang="hu" href="hu.html" />
+    <link rel="alternate" hreflang="x-default" href="index.html" />
+  </head>
+  <body id="top">
+    <a href="#main" class="skip">Skip to content</a>
+    <svg
+      class="symbols"
+      width="0"
+      height="0"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M4 12h16m-7-7 7 7-7 7"></path>
+      </symbol>
+      <symbol id="out" viewBox="0 0 24 24">
+        <path d="M6 18 18 6M6 6h12v12"></path>
+      </symbol>
+      <symbol id="sparkle" viewBox="0 0 24 24">
+        <path
+          d="M10 3c1 7 2 8 9 10-7 1-8 2-9 9-2-7-3-8-9-9 6-2 7-3 9-10ZM19 2v6m-3-3h6"
+        ></path>
+      </symbol>
+      <symbol id="photo" viewBox="0 0 24 24">
+        <path
+          d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"
+        ></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </symbol>
+      <symbol id="paw" viewBox="0 0 24 24">
+        <g fill="currentColor" stroke="none">
+          <ellipse
+            cx="8.6"
+            cy="5.35"
+            rx="2.5"
+            ry="3.4"
+            transform="rotate(-12 8.6 5.35)"
+          ></ellipse>
+          <ellipse
+            cx="15.4"
+            cy="5.35"
+            rx="2.5"
+            ry="3.4"
+            transform="rotate(12 15.4 5.35)"
+          ></ellipse>
+          <ellipse
+            cx="3.64"
+            cy="11"
+            rx="2.12"
+            ry="3.16"
+            transform="rotate(-22 3.64 11)"
+          ></ellipse>
+          <ellipse
+            cx="20.36"
+            cy="11"
+            rx="2.12"
+            ry="3.16"
+            transform="rotate(22 20.36 11)"
+          ></ellipse>
+          <path
+            d="M12 10c-3.3 0-7.2 5-7.2 8.5 0 2.2 2 3.4 4 3 2.4-.6 4-.6 6.4 0 2 .4 4-.8 4-3C19.2 15 15.3 10 12 10Z"
+          ></path>
+        </g>
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24">
+        <path d="M8 4H4v4M16 4h4v4M16 20h4v-4M8 20H4v-4"></path>
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m5 5 14 14M19 5 5 19"></path>
+      </symbol>
+      <symbol id="branch" viewBox="0 0 24 24">
+        <path d="M6 3v12m12-6a9 9 0 0 1-9 9"></path>
+        <circle cx="6" cy="18" r="3"></circle>
+        <circle cx="18" cy="6" r="3"></circle>
+      </symbol>
+      <symbol id="chart" viewBox="0 0 24 24">
+        <path d="M3 20V4m0 16h18M7 15l4-5 3 2 7-8"></path>
+      </symbol>
+      <symbol id="timeline" viewBox="0 0 24 24">
+        <path d="M4 4v16M10 5h8m-8 7h11m-11 7h5"></path>
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="4" y="10" width="16" height="12" rx="3"></rect>
+        <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"></path>
+      </symbol>
+      <symbol id="bowl" viewBox="0 0 24 24">
+        <path
+          d="M2 11h20c-.4 6-4.2 10-10 10S2.4 17 2 11ZM5 11c-1-3 2-5 4-4 0-4 6-5 7 0 3-1 5 1 4 4"
+        ></path>
+      </symbol>
+      <symbol id="home" viewBox="0 0 24 24">
+        <path
+          d="M3 10 12 2l9 8v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2Z"
+        ></path>
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path
+          d="M12 3v12m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"
+        ></path>
+      </symbol>
+      <symbol id="ios" viewBox="0 0 24 24">
+        <rect width="13" height="20" x="5.5" y="2" rx="3"></rect>
+        <path d="M10 18h4M11 5h2"></path>
+      </symbol>
+      <symbol id="menu" viewBox="0 0 24 24">
+        <path d="M3 8h18M3 16h18"></path>
+      </symbol>
+    </svg>
+
+    <header class="masthead">
+      <div class="wrap header-inner">
+        <a class="wordmark" href="#top" aria-label="Niblie home"
+          ><img src="images/niblie.webp" alt="Niblie" width="560" height="187"
+        /></a>
+        <nav aria-label="Main" id="navigation">
+          <a href="#tour">App tour</a>
+          <a href="#local">Local AI</a>
+          <a href="#connections">Integrations</a>
+          <a href="https://github.com/BenGWeeks/niblie"
+            >GitHub
+            <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+          ></a>
+        </nav>
+        <details class="language">
+          <summary aria-label="Language · English">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"></circle>
+              <ellipse cx="12" cy="12" rx="4" ry="9"></ellipse>
+              <path d="M3 12h18"></path></svg
+            ><span>English</span>
+          </summary>
+          <div>
+            <a href="index.html" hreflang="en" lang="en" aria-current="page"
+              >English</a
+            ><a href="fr.html" hreflang="fr" lang="fr">Français</a
+            ><a href="es.html" hreflang="es" lang="es">Español</a
+            ><a href="hu.html" hreflang="hu" lang="hu">Magyar</a>
+          </div>
+        </details>
+        <a class="button small" href="#get"
+          >Get Niblie
+          <svg class="icon" aria-hidden="true"><use href="#arrow"></use></svg
+        ></a>
+        <button
+          type="button"
+          class="menu-toggle"
+          aria-expanded="false"
+          aria-controls="navigation"
+          aria-label="Open menu"
+          hidden=""
+          data-close-label="Close menu"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#menu"></use></svg>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="intro">
+        <div class="pitch">
+          <p class="eyebrow">
+            <svg class="icon" aria-hidden="true"><use href="#paw"></use></svg>
+            Open-source pet care
+          </p>
+          <h1 id="intro">
+            A little closer,<br /><em
+              >every day.<svg
+                aria-hidden="true"
+                viewBox="0 0 330 24"
+                preserveAspectRatio="none"
+              >
+                <path
+                  d="M4 21 Q127 -6 325 13 Q155 5 9 24Z"
+                  fill="currentColor"
+                ></path></svg
+            ></em>
+          </h1>
+          <p class="lead">
+            See who visited the bowl and who stole your spot on the sofa. Niblie
+            uses <strong>AI on your own hardware</strong> to turn camera
+            sightings into a private timeline for each pet.
+          </p>
+          <div class="buttons">
+            <a href="#get" class="button"
+              >Get Niblie
+              <svg class="icon" aria-hidden="true">
+                <use href="#arrow"></use></svg
+            ></a>
+            <a href="#tour" class="button light">Explore the app</a>
+          </div>
+          <p class="note">
+            <svg class="icon" aria-hidden="true"><use href="#lock"></use></svg>
+            Self-hosted with invite-only sharing.
+          </p>
+        </div>
+        <div
+          class="sample"
+          role="group"
+          aria-label="Explore a fictional day at Fern Cottage"
+        >
+          <div class="scenes" aria-live="polite" aria-atomic="true">
+            <figure id="kitchen">
+              <img
+                width="1360"
+                height="907"
+                src="images/hero.webp"
+                fetchpriority="high"
+                alt="Suki, a blue-eyed Birman, lifting a paw beside a bowl of biscuits"
+              />
+              <figcaption>
+                <span class="place"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#photo"></use>
+                  </svg>
+                  Kitchen</span
+                ><span class="sighting">Suki <time>08:14</time></span>
+              </figcaption>
+            </figure>
+            <figure id="garden" hidden="">
+              <img
+                width="1360"
+                height="907"
+                src="images/garden.webp"
+                alt="Moss, a chocolate spaniel, running down a garden path with a tennis ball"
+              />
+              <figcaption>
+                <span class="place"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#photo"></use>
+                  </svg>
+                  Garden</span
+                ><span class="sighting">Moss <time>10:40</time></span>
+              </figcaption>
+            </figure>
+            <figure id="meadow" hidden="">
+              <img
+                width="1360"
+                height="907"
+                src="images/meadow.webp"
+                alt="Dottie, a caramel-spotted goat, peeking over the meadow gate"
+              />
+              <figcaption>
+                <span class="place"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#photo"></use>
+                  </svg>
+                  Meadow</span
+                ><span class="sighting">Dottie <time>15:22</time></span>
+              </figcaption>
+            </figure>
+            <figure id="lounge" hidden="">
+              <img
+                width="1360"
+                height="907"
+                src="images/sofa.webp"
+                alt="Suki sleeping with her chin on her paws on the lounge sofa"
+              />
+              <figcaption>
+                <span class="place"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#photo"></use>
+                  </svg>
+                  Lounge</span
+                ><span class="sighting">Suki <time>20:42</time></span>
+              </figcaption>
+            </figure>
+          </div>
+          <div
+            class="times"
+            aria-label="Choose a sample moment"
+            role="group"
+            hidden=""
+          >
+            <button
+              type="button"
+              aria-controls="kitchen"
+              aria-pressed="true"
+              aria-label="Suki, kitchen at 08:14"
+            >
+              <img alt="" src="images/hero.webp" width="52" height="52" />08:14
+            </button>
+            <button
+              type="button"
+              aria-controls="garden"
+              aria-pressed="false"
+              aria-label="Moss, garden at 10:40"
+            >
+              <img
+                alt=""
+                src="images/garden.webp"
+                width="52"
+                height="52"
+              />10:40
+            </button>
+            <button
+              type="button"
+              aria-controls="meadow"
+              aria-pressed="false"
+              aria-label="Dottie, meadow at 15:22"
+            >
+              <img
+                alt=""
+                src="images/meadow.webp"
+                width="52"
+                height="52"
+              />15:22
+            </button>
+            <button
+              type="button"
+              aria-controls="lounge"
+              aria-pressed="false"
+              aria-label="Suki, lounge at 20:42"
+            >
+              <img alt="" src="images/sofa.webp" width="52" height="52" />20:42
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="tour" class="tour" aria-labelledby="tour-title">
+        <div class="wrap tour-inner">
+          <div class="tour-heading">
+            <p class="eyebrow">
+              <svg class="icon" aria-hidden="true">
+                <use href="#timeline"></use>
+              </svg>
+              Inside Niblie
+            </p>
+            <h2 id="tour-title">
+              See their day<br />
+              unfold.
+            </h2>
+          </div>
+          <div class="views" role="group" aria-label="Choose a screen">
+            <button aria-controls="activity" aria-pressed="true" type="button">
+              <svg class="icon" aria-hidden="true">
+                <use href="#timeline"></use>
+              </svg>
+              Timeline
+            </button>
+            <button aria-controls="training" aria-pressed="false" type="button">
+              <svg class="icon" aria-hidden="true">
+                <use href="#sparkle"></use>
+              </svg>
+              AI Training
+            </button>
+            <button aria-controls="health" aria-pressed="false" type="button">
+              <svg class="icon" aria-hidden="true">
+                <use href="#chart"></use>
+              </svg>
+              Health
+            </button>
+          </div>
+          <article class="view" id="activity">
+            <div class="explanation">
+              <h3>From room to room</h3>
+              <p>
+                Pick a pet to follow their sightings across cameras, or switch
+                to a device to see who passed by. Tap a group of moments to play
+                each clip.
+              </p>
+            </div>
+            <a
+              class="screenshot"
+              href="images/day.webp"
+              aria-label="Enlarge the activity timeline screenshot"
+            >
+              <picture>
+                <source
+                  media="(max-width: 640px)"
+                  srcset="images/day-phone.webp"
+                  width="852"
+                  height="1962"
+                />
+                <img
+                  src="images/day.webp"
+                  width="2100"
+                  height="1377"
+                  loading="lazy"
+                  alt="Niblie’s timeline shows Suki, Moss and Dottie on separate rows with sightings by camera."
+                />
+              </picture>
+              <span class="zoom"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#expand"></use></svg
+              ></span>
+            </a>
+          </article>
+          <article class="view" id="training">
+            <div class="explanation">
+              <h3>You know them best</h3>
+              <p>
+                Swipe right to confirm a suggested name, left to dismiss it, or
+                tell Niblie who you see. Clear, confirmed moments can help with
+                future matches.
+              </p>
+            </div>
+            <a
+              class="screenshot"
+              href="images/training.webp"
+              aria-label="Enlarge the AI Training screenshot"
+            >
+              <picture>
+                <source
+                  media="(max-width: 640px)"
+                  srcset="images/training-phone.webp"
+                  width="852"
+                  height="1962"
+                />
+                <img
+                  src="images/training.webp"
+                  width="2100"
+                  height="1377"
+                  loading="lazy"
+                  alt="An AI suggestion for Suki at the bowl, with buttons to reject, skip or confirm the match."
+                />
+              </picture>
+              <span class="zoom"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#expand"></use></svg
+              ></span>
+            </a>
+          </article>
+          <article class="view" id="health">
+            <div class="explanation">
+              <h3>A record for each pet</h3>
+              <p>
+                Log a weigh-in, see how their weight changes and keep care notes
+                together. Daily and health summaries help you spot changes worth
+                a closer look.
+              </p>
+            </div>
+            <a
+              class="screenshot"
+              href="images/health.webp"
+              aria-label="Enlarge the pet profile screenshot"
+            >
+              <picture>
+                <source
+                  media="(max-width: 640px)"
+                  srcset="images/health-phone.webp"
+                  width="852"
+                  height="1962"
+                />
+                <img
+                  src="images/health.webp"
+                  width="2100"
+                  height="1377"
+                  loading="lazy"
+                  alt="Suki’s profile includes measured weight history, a target line, and separate activity and health summaries."
+                />
+              </picture>
+              <span class="zoom"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#expand"></use></svg
+              ></span>
+            </a>
+          </article>
+          <p class="sample-note">
+            Web app screenshots with a fictional household and AI-generated pet
+            photos.
+          </p>
+        </div>
+      </section>
+
+      <section id="local" class="local" aria-labelledby="local-title">
+        <div class="wrap local-inner">
+          <div class="privacy">
+            <p class="eyebrow">
+              <svg class="icon" aria-hidden="true">
+                <use href="#sparkle"></use>
+              </svg>
+              Local AI
+            </p>
+            <h2 id="local-title">Pet recognition<br />runs at home.</h2>
+            <p>
+              Your server compares animals in camera clips with the photos you
+              approve. Connect your own local vision model to check suggested
+              names. Your household can review the guesses together.
+            </p>
+            <p>
+              You choose who has access and how long to keep recordings. Niblie
+              can recognise pets without sending images to a cloud AI service.
+            </p>
+            <a
+              class="text-link"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.8/docs/recognition.md"
+              >How recognition works
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+            ></a>
+          </div>
+          <img
+            class="nap"
+            src="images/sofa.webp"
+            width="1360"
+            height="907"
+            loading="lazy"
+            alt="Suki curled up on the sofa in the evening light"
+          />
+        </div>
+      </section>
+
+      <section
+        id="connections"
+        class="wrap connections"
+        aria-labelledby="connections-title"
+      >
+        <p class="eyebrow">
+          <svg class="icon" aria-hidden="true"><use href="#home"></use></svg>
+          Integrations
+        </p>
+        <h2 id="connections-title">Make use of the kit you own.</h2>
+        <div class="connect-grid">
+          <article>
+            <svg class="icon" aria-hidden="true"><use href="#photo"></use></svg>
+            <h3>Home Assistant cameras</h3>
+            <p>
+              Choose connected cameras, check a snapshot and decide which ones
+              should save short motion clips. Follow activity for a pet or
+              camera and choose when to receive alerts.
+            </p>
+            <p>Camera features and cloud requirements vary by manufacturer.</p>
+            <a
+              class="text-link"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.8/docs/home-assistant.md"
+              >Connect cameras
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+            ></a>
+          </article>
+          <article>
+            <svg class="icon" aria-hidden="true"><use href="#bowl"></use></svg>
+            <h3>PETLIBRO feeders</h3>
+            <p>
+              Watch a supported camera feeder through a local bridge. Keep a
+              food profile and weigh and count a sample to estimate grams per
+              biscuit. Feeder controls depend on the model.
+            </p>
+            <p>
+              <strong>In development</strong> · Estimating how much each pet ate
+              from before-and-after views of each bowl.
+            </p>
+            <a
+              class="text-link"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.8/docs/local-feeding.md"
+              >Check feeder support
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+            ></a>
+          </article>
+        </div>
+      </section>
+
+      <section id="get" class="get" aria-labelledby="get-title">
+        <div class="wrap">
+          <p class="eyebrow">
+            <svg class="icon" aria-hidden="true"><use href="#paw"></use></svg>
+            Get Niblie
+          </p>
+          <h2 id="get-title">Bring Niblie home.</h2>
+          <p class="get-copy">
+            Set up the open-source server first. Then connect from your browser
+            or sign in to the mobile app with your server’s HTTPS address.
+          </p>
+          <div class="downloads">
+            <a
+              href="https://github.com/BenGWeeks/niblie/tree/v1.0.0-rc.8#start-locally"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#branch"></use>
+              </svg>
+              <span
+                ><strong>Set up on GitHub</strong
+                ><small>Source code and server guide</small></span
+              >
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg>
+            </a>
+            <a
+              href="https://github.com/BenGWeeks/niblie/releases/download/v1.0.0-rc.8/Niblie.apk"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#download"></use>
+              </svg>
+              <span
+                ><strong>Download Android APK</strong
+                ><small>Signed prerelease · 1.0.0 RC8</small></span
+              >
+              <svg class="icon" aria-hidden="true">
+                <use href="#arrow"></use>
+              </svg>
+            </a>
+            <a href="https://testflight.apple.com/">
+              <svg class="icon" aria-hidden="true"><use href="#ios"></use></svg>
+              <span
+                ><strong>Get TestFlight for iOS</strong
+                ><small>Niblie beta invitation required</small></span
+              >
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg>
+            </a>
+          </div>
+          <a
+            class="verify-download"
+            href="https://github.com/BenGWeeks/niblie/releases/tag/v1.0.0-rc.8"
+            >Android release notes and SHA-256 checksum</a
+          >
+        </div>
+      </section>
+    </main>
+    <footer class="wrap footer">
+      <a class="wordmark" href="#top"
+        ><img
+          src="images/niblie.webp"
+          width="560"
+          height="187"
+          alt="Niblie, back to top"
+      /></a>
+      <p>
+        Open source under the
+        <a href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.8/LICENSE"
+          >MIT licence</a
+        >.
+      </p>
+      <a class="text-link" href="https://github.com/BenGWeeks/niblie"
+        >GitHub
+        <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+      ></a>
+    </footer>
+    <dialog aria-label="Enlarged app screenshot">
+      <form method="dialog">
+        <button aria-label="Close screenshot" class="close" autofocus="">
+          <svg class="icon" aria-hidden="true"><use href="#close"></use></svg>
+        </button>
+      </form>
+      <img src="images/day.webp" loading="lazy" alt="" />
+    </dialog>
+  </body>
+</html>

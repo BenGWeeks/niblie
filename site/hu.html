@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf9f5" />
+    <meta
+      name="description"
+      content="A Niblie egy helyen mutatja meg a kamerák felvételeit, az etetési naplót és kedvenceid testsúlyának alakulását. A nyílt forráskódú alkalmazás a saját gépeden ismeri fel az állatokat."
+    />
+    <meta property="og:title" content="Niblie · Még közelebb, mindennap" />
+    <meta
+      property="og:description"
+      content="Kövesd kedvenceid napját a kamerák felvételein. A felismerés a saját gépeden történik, az idővonalat csak azok láthatják, akiket meghívsz."
+    />
+    <meta property="og:type" content="website" />
+    <title>Niblie · Ismerd fel kedvenceidet otthon futó AI segítségével</title>
+    <link rel="icon" type="image/png" href="images/niblie-cat.png" />
+    <link rel="apple-touch-icon" href="images/niblie-cat.png" />
+    <link rel="stylesheet" href="site.css" />
+    <script src="site.js" defer=""></script>
+    <link rel="alternate" hreflang="en" href="index.html" />
+    <link rel="alternate" hreflang="fr" href="fr.html" />
+    <link rel="alternate" hreflang="es" href="es.html" />
+    <link rel="alternate" hreflang="hu" href="hu.html" />
+    <link rel="alternate" hreflang="x-default" href="index.html" />
+  </head>
+  <body id="top">
+    <a href="#main" class="skip">Ugrás a tartalomhoz</a>
+    <svg
+      class="symbols"
+      width="0"
+      height="0"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M4 12h16m-7-7 7 7-7 7"></path>
+      </symbol>
+      <symbol id="out" viewBox="0 0 24 24">
+        <path d="M6 18 18 6M6 6h12v12"></path>
+      </symbol>
+      <symbol id="sparkle" viewBox="0 0 24 24">
+        <path
+          d="M10 3c1 7 2 8 9 10-7 1-8 2-9 9-2-7-3-8-9-9 6-2 7-3 9-10ZM19 2v6m-3-3h6"
+        ></path>
+      </symbol>
+      <symbol id="photo" viewBox="0 0 24 24">
+        <path
+          d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"
+        ></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </symbol>
+      <symbol id="paw" viewBox="0 0 24 24">
+        <g fill="currentColor" stroke="none">
+          <ellipse
+            cx="8.6"
+            cy="5.35"
+            rx="2.5"
+            ry="3.4"
+            transform="rotate(-12 8.6 5.35)"
+          ></ellipse>
+          <ellipse
+            cx="15.4"
+            cy="5.35"
+            rx="2.5"
+            ry="3.4"
+            transform="rotate(12 15.4 5.35)"
+          ></ellipse>
+          <ellipse
+            cx="3.64"
+            cy="11"
+            rx="2.12"
+            ry="3.16"
+            transform="rotate(-22 3.64 11)"
+          ></ellipse>
+          <ellipse
+            cx="20.36"
+            cy="11"
+            rx="2.12"
+            ry="3.16"
+            transform="rotate(22 20.36 11)"
+          ></ellipse>
+          <path
+            d="M12 10c-3.3 0-7.2 5-7.2 8.5 0 2.2 2 3.4 4 3 2.4-.6 4-.6 6.4 0 2 .4 4-.8 4-3C19.2 15 15.3 10 12 10Z"
+          ></path>
+        </g>
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24">
+        <path d="M8 4H4v4M16 4h4v4M16 20h4v-4M8 20H4v-4"></path>
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m5 5 14 14M19 5 5 19"></path>
+      </symbol>
+      <symbol id="branch" viewBox="0 0 24 24">
+        <path d="M6 3v12m12-6a9 9 0 0 1-9 9"></path>
+        <circle cx="6" cy="18" r="3"></circle>
+        <circle cx="18" cy="6" r="3"></circle>
+      </symbol>
+      <symbol id="chart" viewBox="0 0 24 24">
+        <path d="M3 20V4m0 16h18M7 15l4-5 3 2 7-8"></path>
+      </symbol>
+      <symbol id="timeline" viewBox="0 0 24 24">
+        <path d="M4 4v16M10 5h8m-8 7h11m-11 7h5"></path>
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="4" y="10" width="16" height="12" rx="3"></rect>
+        <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"></path>
+      </symbol>
+      <symbol id="bowl" viewBox="0 0 24 24">
+        <path
+          d="M2 11h20c-.4 6-4.2 10-10 10S2.4 17 2 11ZM5 11c-1-3 2-5 4-4 0-4 6-5 7 0 3-1 5 1 4 4"
+        ></path>
+      </symbol>
+      <symbol id="home" viewBox="0 0 24 24">
+        <path
+          d="M3 10 12 2l9 8v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2Z"
+        ></path>
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path
+          d="M12 3v12m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"
+        ></path>
+      </symbol>
+      <symbol id="ios" viewBox="0 0 24 24">
+        <rect width="13" height="20" x="5.5" y="2" rx="3"></rect>
+        <path d="M10 18h4M11 5h2"></path>
+      </symbol>
+      <symbol id="menu" viewBox="0 0 24 24">
+        <path d="M3 8h18M3 16h18"></path>
+      </symbol>
+    </svg>
+
+    <header class="masthead">
+      <div class="wrap header-inner">
+        <a class="wordmark" href="#top" aria-label="Niblie kezdőlap"
+          ><img src="images/niblie.webp" alt="Niblie" width="560" height="187"
+        /></a>
+        <nav aria-label="Főmenü" id="navigation">
+          <a href="#tour">Bemutató</a>
+          <a href="#local">Helyi AI</a>
+          <a href="#connections">Integrációk</a>
+          <a href="https://github.com/BenGWeeks/niblie"
+            >GitHub
+            <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+          ></a>
+        </nav>
+        <details class="language">
+          <summary aria-label="Nyelv · Magyar">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"></circle>
+              <ellipse cx="12" cy="12" rx="4" ry="9"></ellipse>
+              <path d="M3 12h18"></path></svg
+            ><span>Magyar</span>
+          </summary>
+          <div>
+            <a href="index.html" hreflang="en" lang="en">English</a
+            ><a href="fr.html" hreflang="fr" lang="fr">Français</a
+            ><a href="es.html" hreflang="es" lang="es">Español</a
+            ><a href="hu.html" hreflang="hu" lang="hu" aria-current="page"
+              >Magyar</a
+            >
+          </div>
+        </details>
+        <a class="button small" href="#get"
+          >Letöltés
+          <svg class="icon" aria-hidden="true"><use href="#arrow"></use></svg
+        ></a>
+        <button
+          type="button"
+          class="menu-toggle"
+          aria-expanded="false"
+          aria-controls="navigation"
+          aria-label="Menü megnyitása"
+          hidden=""
+          data-close-label="Menü bezárása"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#menu"></use></svg>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="intro">
+        <div class="pitch">
+          <p class="eyebrow">
+            <svg class="icon" aria-hidden="true"><use href="#paw"></use></svg>
+            Nyílt forráskódú kisállatnapló
+          </p>
+          <h1 id="intro">
+            Még közelebb,<br /><em
+              >mindennap.<svg
+                aria-hidden="true"
+                viewBox="0 0 330 24"
+                preserveAspectRatio="none"
+              >
+                <path
+                  d="M4 21 Q127 -6 325 13 Q155 5 9 24Z"
+                  fill="currentColor"
+                ></path></svg
+            ></em>
+          </h1>
+          <p class="lead">
+            Ki járt az etetőtálnál, és ki foglalta el a helyed a kanapén? A
+            Niblie a <strong>saját gépeden futó AI</strong> segítségével minden
+            kedvencednek külön idővonalat készít a kamerák felvételeiből.
+          </p>
+          <div class="buttons">
+            <a href="#get" class="button"
+              >Letöltés
+              <svg class="icon" aria-hidden="true">
+                <use href="#arrow"></use></svg
+            ></a>
+            <a href="#tour" class="button light">Így működik</a>
+          </div>
+          <p class="note">
+            <svg class="icon" aria-hidden="true"><use href="#lock"></use></svg>
+            Saját szerver, megosztás meghívóval.
+          </p>
+        </div>
+        <div
+          class="sample"
+          role="group"
+          aria-label="Egy nap a képzeletbeli Páfránylakban"
+        >
+          <div class="scenes" aria-live="polite" aria-atomic="true">
+            <figure id="kitchen">
+              <img
+                width="1360"
+                height="907"
+                src="images/hero.webp"
+                fetchpriority="high"
+                alt="Suki, a kék szemű birman macska felemeli a mancsát a száraztápos tál mellett."
+              />
+              <figcaption>
+                <span class="place"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#photo"></use>
+                  </svg>
+                  Konyha</span
+                ><span class="sighting">Suki <time>08:14</time></span>
+              </figcaption>
+            </figure>
+            <figure id="garden" hidden="">
+              <img
+                width="1360"
+                height="907"
+                src="images/garden.webp"
+                alt="Moss, a csokoládébarna spániel teniszlabdával a szájában szalad a kerti ösvényen."
+              />
+              <figcaption>
+                <span class="place"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#photo"></use>
+                  </svg>
+                  Kert</span
+                ><span class="sighting">Moss <time>10:40</time></span>
+              </figcaption>
+            </figure>
+            <figure id="meadow" hidden="">
+              <img
+                width="1360"
+                height="907"
+                src="images/meadow.webp"
+                alt="Dottie, a karamellszínű foltos kecske átkukucskál a legelő kapuja fölött."
+              />
+              <figcaption>
+                <span class="place"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#photo"></use>
+                  </svg>
+                  Legelő</span
+                ><span class="sighting">Dottie <time>15:22</time></span>
+              </figcaption>
+            </figure>
+            <figure id="lounge" hidden="">
+              <img
+                width="1360"
+                height="907"
+                src="images/sofa.webp"
+                alt="Suki a nappali kanapéján alszik, az állát a mancsain pihenteti."
+              />
+              <figcaption>
+                <span class="place"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#photo"></use>
+                  </svg>
+                  Nappali</span
+                ><span class="sighting">Suki <time>20:42</time></span>
+              </figcaption>
+            </figure>
+          </div>
+          <div
+            class="times"
+            aria-label="Válassz egy pillanatot a napból"
+            role="group"
+            hidden=""
+          >
+            <button
+              type="button"
+              aria-controls="kitchen"
+              aria-pressed="true"
+              aria-label="Suki a konyhában, 08:14"
+            >
+              <img alt="" src="images/hero.webp" width="52" height="52" />08:14
+            </button>
+            <button
+              type="button"
+              aria-controls="garden"
+              aria-pressed="false"
+              aria-label="Moss a kertben, 10:40"
+            >
+              <img
+                alt=""
+                src="images/garden.webp"
+                width="52"
+                height="52"
+              />10:40
+            </button>
+            <button
+              type="button"
+              aria-controls="meadow"
+              aria-pressed="false"
+              aria-label="Dottie a legelőn, 15:22"
+            >
+              <img
+                alt=""
+                src="images/meadow.webp"
+                width="52"
+                height="52"
+              />15:22
+            </button>
+            <button
+              type="button"
+              aria-controls="lounge"
+              aria-pressed="false"
+              aria-label="Suki a nappaliban, 20:42"
+            >
+              <img alt="" src="images/sofa.webp" width="52" height="52" />20:42
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="tour" class="tour" aria-labelledby="tour-title">
+        <div class="wrap tour-inner">
+          <div class="tour-heading">
+            <p class="eyebrow">
+              <svg class="icon" aria-hidden="true">
+                <use href="#timeline"></use>
+              </svg>
+              A Niblie közelről
+            </p>
+            <h2 id="tour-title">
+              Így telt<br />
+              a napjuk.
+            </h2>
+          </div>
+          <div class="views" role="group" aria-label="Válassz egy képernyőt">
+            <button aria-controls="activity" aria-pressed="true" type="button">
+              <svg class="icon" aria-hidden="true">
+                <use href="#timeline"></use>
+              </svg>
+              Idővonal
+            </button>
+            <button aria-controls="training" aria-pressed="false" type="button">
+              <svg class="icon" aria-hidden="true">
+                <use href="#sparkle"></use>
+              </svg>
+              AI tanítása
+            </button>
+            <button aria-controls="health" aria-pressed="false" type="button">
+              <svg class="icon" aria-hidden="true">
+                <use href="#chart"></use>
+              </svg>
+              Egészség
+            </button>
+          </div>
+          <article class="view" id="activity">
+            <div class="explanation">
+              <h3>Ki merre járt?</h3>
+              <p>
+                Válassz egy kedvencet, és nézd meg, melyik kamera mikor látta.
+                Ha egy kamerára váltasz, az előtte elhaladókat láthatod.
+                Koppints egy csoportra a felvételek lejátszásához.
+              </p>
+            </div>
+            <a
+              class="screenshot"
+              href="images/day-hu.webp"
+              aria-label="Az idővonal képének nagyítása"
+            >
+              <picture>
+                <source
+                  media="(max-width: 640px)"
+                  srcset="images/day-phone-hu.webp"
+                  width="852"
+                  height="1962"
+                />
+                <img
+                  src="images/day-hu.webp"
+                  width="2100"
+                  height="1377"
+                  loading="lazy"
+                  alt="Az idővonalon külön sor mutatja, hogy Suki, Moss és Dottie mikor melyik kamera előtt tűnt fel."
+                />
+              </picture>
+              <span class="zoom"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#expand"></use></svg
+              ></span>
+            </a>
+          </article>
+          <article class="view" id="training">
+            <div class="explanation">
+              <h3>Te ismered őket a legjobban</h3>
+              <p>
+                Ha stimmel a név, húzd jobbra a képet. Ha téves a tipp, húzd
+                balra, vagy add meg, kit látsz. A jóváhagyott, éles felvételek
+                segíthetnek a későbbi felismerésben.
+              </p>
+            </div>
+            <a
+              class="screenshot"
+              href="images/training-hu.webp"
+              aria-label="Az AI tanítása lap képernyőképének nagyítása"
+            >
+              <picture>
+                <source
+                  media="(max-width: 640px)"
+                  srcset="images/training-phone-hu.webp"
+                  width="852"
+                  height="1962"
+                />
+                <img
+                  src="images/training-hu.webp"
+                  width="2100"
+                  height="1377"
+                  loading="lazy"
+                  alt="Az AI szerint Suki áll a tálnál. A javaslatot elutasíthatod, kihagyhatod vagy elfogadhatod."
+                />
+              </picture>
+              <span class="zoom"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#expand"></use></svg
+              ></span>
+            </a>
+          </article>
+          <article class="view" id="health">
+            <div class="explanation">
+              <h3>Minden kedvencnek saját napló</h3>
+              <p>
+                Jegyezd fel a méréseket, kövesd a testsúly változását, és
+                gyűjtsd egy helyre a megfigyeléseidet. A napi és az egészségi
+                összefoglalók segítenek észrevenni, mire érdemes odafigyelned.
+              </p>
+            </div>
+            <a
+              class="screenshot"
+              href="images/health-hu.webp"
+              aria-label="Az adatlap képének nagyítása"
+            >
+              <picture>
+                <source
+                  media="(max-width: 640px)"
+                  srcset="images/health-phone-hu.webp"
+                  width="852"
+                  height="1962"
+                />
+                <img
+                  src="images/health-hu.webp"
+                  width="2100"
+                  height="1377"
+                  loading="lazy"
+                  alt="Suki adatlapján grafikon mutatja a testsúly változását és a célsúlyt. Alatta külön összefoglaló látható a napjáról és az egészségéről."
+                />
+              </picture>
+              <span class="zoom"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#expand"></use></svg
+              ></span>
+            </a>
+          </article>
+          <p class="sample-note">
+            A webalkalmazás magyarra fordított képernyőképei kitalált adatokkal
+            és AI-val készített állatfotókkal.
+          </p>
+        </div>
+      </section>
+
+      <section id="local" class="local" aria-labelledby="local-title">
+        <div class="wrap local-inner">
+          <div class="privacy">
+            <p class="eyebrow">
+              <svg class="icon" aria-hidden="true">
+                <use href="#sparkle"></use>
+              </svg>
+              Helyi AI
+            </p>
+            <h2 id="local-title">A felismerés<br />otthon történik.</h2>
+            <p>
+              A szervered összehasonlítja a felvételeken látható állatokat az
+              általad jóváhagyott fotókkal. A javasolt neveket a saját gépeden
+              futó képfelismerő modellel is ellenőrizheted. A találatokat az
+              egész család közösen nézheti át.
+            </p>
+            <p>
+              Te döntöd el, ki férhet hozzá a felvételekhez, és meddig őrzöd meg
+              őket. A Niblie úgy is felismeri kedvenceidet, hogy a képeket nem
+              kell felhőalapú AI-szolgáltatásnak elküldened.
+            </p>
+            <a
+              class="text-link"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.8/docs/recognition.md"
+              >Így működik a felismerés
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+            ></a>
+          </div>
+          <img
+            class="nap"
+            src="images/sofa.webp"
+            width="1360"
+            height="907"
+            loading="lazy"
+            alt="Suki összegömbölyödve pihen a kanapén az esti fényben."
+          />
+        </div>
+      </section>
+
+      <section
+        id="connections"
+        class="wrap connections"
+        aria-labelledby="connections-title"
+      >
+        <p class="eyebrow">
+          <svg class="icon" aria-hidden="true"><use href="#home"></use></svg>
+          Integrációk
+        </p>
+        <h2 id="connections-title">Használd a meglévő eszközeidet.</h2>
+        <div class="connect-grid">
+          <article>
+            <svg class="icon" aria-hidden="true"><use href="#photo"></use></svg>
+            <h3>Kamerák a Home Assistantban</h3>
+            <p>
+              Nézd meg a csatlakoztatott kamerák pillanatképeit, és válaszd ki,
+              melyik rögzítsen rövid videót, ha mozgást érzékel. Az eseményeket
+              kedvencenként vagy kameránként is átnézheted, és beállíthatod,
+              mikor kérsz értesítést.
+            </p>
+            <p>
+              Gyártónként eltér, mely funkciók érhetők el, és melyekhez kell
+              felhőkapcsolat.
+            </p>
+            <a
+              class="text-link"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.8/docs/home-assistant.md"
+              >Kamerák csatlakoztatása
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+            ></a>
+          </article>
+          <article>
+            <svg class="icon" aria-hidden="true"><use href="#bowl"></use></svg>
+            <h3>PETLIBRO etetők</h3>
+            <p>
+              A támogatott etetők kameraképét helyi hídon keresztül nézheted. Az
+              eledel adatlapján add meg egy lemért adag tömegét és a tápszemek
+              számát. A Niblie ebből kiszámítja egy szem átlagos tömegét. A
+              vezérlési lehetőségek modellenként eltérnek.
+            </p>
+            <p>
+              <strong>Fejlesztés alatt</strong> · Annak becslése, hogy melyik
+              kedvenced mennyit evett. Ehhez tálanként hasonlítjuk össze az evés
+              előtt és után készült képeket.
+            </p>
+            <a
+              class="text-link"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.8/docs/local-feeding.md"
+              >Támogatott etetők
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+            ></a>
+          </article>
+        </div>
+      </section>
+
+      <section id="get" class="get" aria-labelledby="get-title">
+        <div class="wrap">
+          <p class="eyebrow">
+            <svg class="icon" aria-hidden="true"><use href="#paw"></use></svg>
+            Letöltés
+          </p>
+          <h2 id="get-title">Indítsd el otthon a Niblie-t.</h2>
+          <p class="get-copy">
+            Először telepítsd a nyílt forráskódú szervert. Ezután nyisd meg a
+            böngészőben, vagy add meg a szerver HTTPS-címét a
+            mobilalkalmazásban, és jelentkezz be.
+          </p>
+          <div class="downloads">
+            <a
+              href="https://github.com/BenGWeeks/niblie/tree/v1.0.0-rc.8#start-locally"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#branch"></use>
+              </svg>
+              <span
+                ><strong>Telepítési útmutató</strong
+                ><small>Forráskód és leírás a GitHubon</small></span
+              >
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg>
+            </a>
+            <a
+              href="https://github.com/BenGWeeks/niblie/releases/download/v1.0.0-rc.8/Niblie.apk"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#download"></use>
+              </svg>
+              <span
+                ><strong>Android APK letöltése</strong
+                ><small>Aláírt előzetes kiadás · 1.0.0 RC8</small></span
+              >
+              <svg class="icon" aria-hidden="true">
+                <use href="#arrow"></use>
+              </svg>
+            </a>
+            <a href="https://testflight.apple.com/">
+              <svg class="icon" aria-hidden="true"><use href="#ios"></use></svg>
+              <span
+                ><strong>TestFlight iOS-re</strong
+                ><small>A Niblie bétájához meghívó kell</small></span
+              >
+              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg>
+            </a>
+          </div>
+          <a
+            class="verify-download"
+            href="https://github.com/BenGWeeks/niblie/releases/tag/v1.0.0-rc.8"
+            >Android kiadási megjegyzések és SHA-256 ellenőrzőösszeg</a
+          >
+        </div>
+      </section>
+    </main>
+    <footer class="wrap footer">
+      <a class="wordmark" href="#top"
+        ><img
+          src="images/niblie.webp"
+          width="560"
+          height="187"
+          alt="Niblie, vissza az oldal tetejére"
+      /></a>
+      <p>
+        Nyílt forráskódú,
+        <a href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.8/LICENSE"
+          >MIT-licenccel</a
+        >.
+      </p>
+      <a class="text-link" href="https://github.com/BenGWeeks/niblie"
+        >GitHub
+        <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+      ></a>
+    </footer>
+    <dialog aria-label="Nagyított képernyőkép">
+      <form method="dialog">
+        <button aria-label="Képernyőkép bezárása" class="close" autofocus="">
+          <svg class="icon" aria-hidden="true"><use href="#close"></use></svg>
+        </button>
+      </form>
+      <img src="images/day-hu.webp" loading="lazy" alt="" />
+    </dialog>
+  </body>
+</html>
