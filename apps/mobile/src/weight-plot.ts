@@ -39,3 +39,36 @@ export function weightPlot(weights: Reading[], target?: number | null) {
     })),
   };
 }
+
+type Point = { x: number; y: number };
+
+// Use one shared tangent at each reading. Flatten it at turns, and limit
+// the slope on uneven intervals so the curve stays between measurements.
+export function weightPath(points: Point[]) {
+  if (points.length < 2) return "";
+  const slopes = points.slice(1).map((p, i) => {
+    const dx = p.x - points[i].x;
+    return dx > 0 ? (p.y - points[i].y) / dx : 0;
+  });
+  const tangent = points.map((_, i) => {
+    const a = slopes[i - 1] ?? slopes[0];
+    const b = slopes[i] ?? slopes[i - 1];
+    if (a * b <= 0) return 0;
+    return (
+      Math.sign(a) *
+      Math.min(Math.abs(a + b) / 2, 1.5 * Math.abs(a), 1.5 * Math.abs(b))
+    );
+  });
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i - 1],
+      q = points[i],
+      h = (q.x - p.x) / 3;
+    if (h <= 0) {
+      d += ` L ${q.x} ${q.y}`;
+      continue;
+    }
+    d += ` C ${p.x + h} ${p.y + h * tangent[i - 1]} ${q.x - h} ${q.y - h * tangent[i]} ${q.x} ${q.y}`;
+  }
+  return d;
+}

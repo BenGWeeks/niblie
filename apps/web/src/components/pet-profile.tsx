@@ -293,7 +293,12 @@ export function PetProfile({ id }: { id: string }) {
                       data: history.map((w) => w.grams / 1000),
                       borderColor: "#477b61",
                       backgroundColor: "#477b61",
-                      tension: 0.25,
+                      cubicInterpolationMode: "monotone",
+                      borderCapStyle: "round",
+                      pointRadius: 3.5,
+                      pointHoverRadius: 5,
+                      pointBorderColor: "#fff",
+                      pointBorderWidth: 1.5,
                     },
                   ],
                 }}
