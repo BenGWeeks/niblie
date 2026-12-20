@@ -1,7 +1,8 @@
+import { MediaScrollView } from "./ZoomSurface";
 import { useTranslate } from "./language";
 import { useEffect, useRef } from "react";
 import { useIsFocused, useRouter } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { Device } from "./api";
 import { useCameraOpen } from "./CameraView";
 import { useDateFormats } from "./dates";
@@ -72,7 +73,7 @@ export function AlertActivity({
       open(device);
   }, [alert.data, alert.receivedAt, device, event, focused, mode, open]);
   return (
-    <ScrollView
+    <MediaScrollView
       contentContainerStyle={{
         padding: 16,
         gap: 16,
@@ -149,6 +150,6 @@ export function AlertActivity({
         title={tr("All alerts and settings")}
         onPress={() => router.replace("/notifications")}
       />
-    </ScrollView>
+    </MediaScrollView>
   );
 }

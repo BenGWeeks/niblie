@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -89,6 +90,31 @@ export function ZoomReset({ zoom, reset }: { zoom: Zoom; reset: () => void }) {
   );
 }
 
+// A native ScrollView can intercept vertical movement as soon as a second
+// finger lands, before React grants the child the responder. Let a pinch
+// finish, including separate lifts, then immediately restore normal scrolling.
+export function MediaScrollView(props: ComponentProps<typeof ScrollView>) {
+  const [pinching, setPinching] = useState(false);
+  return (
+    <ScrollView
+      {...props}
+      scrollEnabled={!pinching && props.scrollEnabled !== false}
+      onTouchStart={(e) => {
+        setPinching(e.nativeEvent.touches.length > 1);
+        props.onTouchStart?.(e);
+      }}
+      onTouchEnd={(e) => {
+        if (!e.nativeEvent.touches.length) setPinching(false);
+        props.onTouchEnd?.(e);
+      }}
+      onTouchCancel={(e) => {
+        setPinching(false);
+        props.onTouchCancel?.(e);
+      }}
+    />
+  );
+}
+
 export function ZoomSurface({
   children,
   toggle,
@@ -121,11 +147,15 @@ export function ZoomSurface({
         accessibilityLabel={label}
         onAccessibilityTap={toggle}
         // Observe taps without taking one-finger drags from a scrolling page.
-        onTouchStart={({ nativeEvent: e }) => {
+        onTouchStart={(event) => {
+          pinch.touch(event, true);
+          const e = event.nativeEvent;
           start.current =
             e.touches.length === 1 ? { x: e.pageX, y: e.pageY } : null;
         }}
-        onTouchMove={({ nativeEvent: e }) => {
+        onTouchMove={(event) => {
+          pinch.touch(event);
+          const e = event.nativeEvent;
           const p = start.current;
           if (
             e.touches.length > 1 ||
@@ -133,7 +163,9 @@ export function ZoomSurface({
           )
             start.current = null;
         }}
-        onTouchEnd={({ nativeEvent: e }) => {
+        onTouchEnd={(event) => {
+          pinch.touch(event);
+          const e = event.nativeEvent;
           const p = start.current;
           start.current = null;
           if (
@@ -150,20 +182,7 @@ export function ZoomSurface({
           pinch.zoomed || e.nativeEvent.touches.length >= 2
         }
         onMoveShouldSetResponder={(e) => e.nativeEvent.touches.length >= 2}
-        onResponderGrant={(e) => {
-          pinch.touch(e, true);
-          // Hold the native scroll view still only for a pinch or zoomed pan.
-          return true;
-        }}
-        onResponderStart={(e) => {
-          pinch.touch(e);
-        }}
-        onResponderMove={(e) => {
-          pinch.touch(e);
-        }}
-        onResponderEnd={(e) => {
-          pinch.touch(e);
-        }}
+        onResponderGrant={() => true}
         onResponderTerminationRequest={(e) =>
           e.nativeEvent.touches.length < 2 && !pinch.owned()
         }

@@ -1,3 +1,4 @@
+import { MediaScrollView } from "./ZoomSurface";
 import { speciesLabel, roleLabel } from "../../web/src/lib/language";
 import { LanguagePicker, useTranslate } from "./language";
 import { useCallback, useRef, useState, type ReactNode } from "react";
@@ -5,7 +6,6 @@ import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import {
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -127,7 +127,7 @@ export function Dashboard({
   const reviewPets = trainingDay ? suggestions.data?.pets : animals;
   return (
     <>
-      <ScrollView
+      <MediaScrollView
         {...(view === "devices" ? previews.scrollProps : {})}
         contentContainerStyle={{
           padding: 14,
@@ -396,7 +396,7 @@ export function Dashboard({
             </View>
           </>
         )}
-      </ScrollView>
+      </MediaScrollView>
       <Navigation view={view} />
     </>
   );
