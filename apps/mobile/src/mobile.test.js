@@ -4,7 +4,7 @@ import { initialServer, serverOrigin } from "./server-url";
 import { cameraMode, identity } from "./labels";
 import { swipeDecision, swipeProgress } from "../../web/src/lib/still-review";
 import { createFormats, validDay } from "./calendar";
-import { weightPlot } from "./weight-plot";
+import { weightPlot, weightPath } from "./weight-plot";
 import { visiblePreviews } from "./camera-visibility";
 
 test("an unconfigured phone asks for the family server before sign-in", () => {
@@ -240,4 +240,44 @@ test("zoom moves both the outline and the photo without scaling the stroke", () 
     height: "80%",
   });
   expect(visibleOutline(rect, { x: -3, y: 0, scale: 4 })).toBeUndefined();
+});
+
+test("weight curves pass through each weigh-in without inventing a peak or dip", () => {
+  const data = [
+    { x: 0, y: 8 },
+    { x: 1, y: 1 },
+    { x: 30, y: 3 },
+    { x: 33, y: 3 },
+    { x: 39, y: 9 },
+    { x: 44, y: 12 },
+  ];
+  expect(weightPath([])).toBe("");
+  expect(weightPath(data.slice(0, 1))).toBe("");
+  expect(
+    weightPath([
+      { x: 2, y: 3 },
+      { x: 2, y: 6 },
+    ]),
+  ).toBe("M 2 3 L 2 6");
+  const [start, ...segments] = weightPath(data).split(" C ");
+  expect(start).toBe("M 0 8");
+  expect(segments).toHaveLength(data.length - 1);
+  const parts = segments.map((s) => s.split(" ").map(Number));
+  for (const [i, [a, b, c, d, x, y]] of parts.entries()) {
+    const p = data[i];
+    expect({ x, y }).toEqual(data[i + 1]);
+    expect(a).toBeGreaterThan(p.x);
+    expect(c).toBeGreaterThan(a);
+    expect(c).toBeLessThan(x);
+    for (const height of [b, d]) {
+      expect(height).toBeGreaterThanOrEqual(Math.min(p.y, y));
+      expect(height).toBeLessThanOrEqual(Math.max(p.y, y));
+    }
+    if (i) {
+      const [, , u, v] = parts[i - 1];
+      expect((b - p.y) / (a - p.x)).toBeCloseTo((p.y - v) / (p.x - u));
+    }
+  }
+  expect(parts[0][3]).toBe(1);
+  expect(parts[1][1]).toBe(1);
 });

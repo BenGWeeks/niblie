@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import Svg, { Circle, Line, Polyline } from "react-native-svg";
+import Svg, { Circle, Line, Path } from "react-native-svg";
 import { languageInfo } from "../../web/src/lib/language";
 import { useLanguage, useTranslate } from "./language";
 import { Action, ui } from "./ui";
 import type { DateFormats } from "./dates";
-import { weightPlot, type Reading } from "./weight-plot";
+import { weightPath, weightPlot, type Reading } from "./weight-plot";
 
 export function WeightHistory({
   weights,
@@ -113,11 +113,14 @@ export function WeightHistory({
               />
             )}
             {width > 0 && plot.points.length > 1 && (
-              <Polyline
-                points={plot.points.map((p) => x(p.x) + "," + y(p.y)).join(" ")}
+              <Path
+                d={weightPath(
+                  plot.points.map((p) => ({ x: x(p.x), y: y(p.y) })),
+                )}
                 fill="none"
                 stroke={colour}
                 strokeWidth={2.5}
+                strokeLinecap="round"
                 strokeLinejoin="round"
               />
             )}
