@@ -65,7 +65,7 @@ export function MomentList({
               ? tr("Feed window")
               : status === "Unidentified" && kind !== "animal"
                 ? detected || tr("Movement")
-                : status;
+                : tr(status);
           const showSubjects = !!detected && label !== detected;
           const title = ids
             .map((id) => names.get(id)?.name ?? tr("Unknown pet"))
@@ -83,7 +83,9 @@ export function MomentList({
                 label,
                 showSubjects && detected,
                 title,
-                clip.durationSeconds + " seconds",
+                clip.durationSeconds === 1
+                  ? tr("1 second")
+                  : tr("{0} seconds", clip.durationSeconds),
               ]
                 .filter(Boolean)
                 .join(", ")}
@@ -178,7 +180,7 @@ export function MomentList({
               <ClipPreview clip={open} startPlaying inset={14} />
               <Text style={ui.link}>
                 {[
-                  identity(open).status,
+                  tr(identity(open).status),
                   ...identity(open).ids.map((id) => names.get(id)?.name),
                 ]
                   .filter(Boolean)

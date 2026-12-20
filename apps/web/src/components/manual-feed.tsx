@@ -16,7 +16,6 @@ import {
   type FeedLink,
   type FeedReceipt,
   type FeedReview,
-  portionLabel,
 } from "@/lib/manual-feed";
 import { useDates } from "./date-preferences";
 import { ModalDialog } from "./modal-dialog";
@@ -75,7 +74,9 @@ export function FeedHistory({
                 <small>
                   {item.purpose === "empty-test"
                     ? tr("No food loaded")
-                    : portionLabel(item.requestedPortions) + " requested"}
+                    : item.requestedPortions === 1
+                      ? tr("1 portion requested")
+                      : tr("{0} portions requested", item.requestedPortions)}
                   {item.reportedAt &&
                     " " + tr("· Reported") + " " + time(item.reportedAt)}
                   {item.estimatedGrams != null &&
@@ -392,7 +393,9 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
                   <Utensils size={16} aria-hidden />
                   {review.emptyHopper
                     ? tr("Run motor once")
-                    : tr("Dispense") + " " + portionLabel(review.portions)}
+                    : review.portions === 1
+                      ? tr("Dispense 1 portion")
+                      : tr("Dispense {0} portions", review.portions)}
                 </>
               ) : (
                 <>

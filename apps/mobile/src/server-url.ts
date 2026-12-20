@@ -1,3 +1,6 @@
+// Only these app-generated validation errors contain translation keys.
+export class ServerSetupError extends Error {}
+
 // Neither an invitation path nor credentials belong in a stored server address.
 export function serverOrigin(value: string, allowHttp: boolean) {
   const input = value.trim();
@@ -5,7 +8,7 @@ export function serverOrigin(value: string, allowHttp: boolean) {
   try {
     url = new URL(input.includes("://") ? input : "https://" + input);
   } catch {
-    throw new Error("Enter your Niblie server address.");
+    throw new ServerSetupError("Enter your Niblie server address.");
   }
   if (
     !url.hostname ||
@@ -15,11 +18,11 @@ export function serverOrigin(value: string, allowHttp: boolean) {
     url.hash ||
     url.pathname !== "/"
   )
-    throw new Error(
+    throw new ServerSetupError(
       "Enter only your server address, without a path or login details.",
     );
   if (url.protocol !== "https:" && !(url.protocol === "http:" && allowHttp))
-    throw new Error("Use an HTTPS server address.");
+    throw new ServerSetupError("Use an HTTPS server address.");
   return url.origin;
 }
 

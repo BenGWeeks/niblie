@@ -281,14 +281,16 @@ export function MomentDialog({
         !recording.petIds?.length &&
         recording.recognition?.matches.length ? (
           <p className="identity-suggestion-info">
-            <Sparkles size={16} /> {tr("AI suggests")}{" "}
-            {pets
-              .filter((p) =>
-                recording.recognition!.matches.some((m) => m.petId === p.id),
-              )
-              .map((p) => p.name)
-              .join(" and ")}
-            {tr(". Check before saving.")}
+            <Sparkles size={16} />{" "}
+            {tr(
+              "AI suggests {0}. Check before saving.",
+              pets
+                .filter((p) =>
+                  recording.recognition!.matches.some((m) => m.petId === p.id),
+                )
+                .map((p) => p.name)
+                .join(" " + tr("and") + " "),
+            )}
           </p>
         ) : null}
         <p>

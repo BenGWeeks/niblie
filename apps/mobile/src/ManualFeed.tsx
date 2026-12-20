@@ -136,12 +136,9 @@ export function ManualFeed({
           {
             text: review.emptyHopper
               ? tr("Run motor once")
-              : tr("Dispense") +
-                " " +
-                review.portions +
-                (review.portions === 1
-                  ? " " + tr("portion")
-                  : " " + tr("portions")),
+              : review.portions === 1
+                ? tr("Dispense 1 portion")
+                : tr("Dispense {0} portions", review.portions),
             onPress: () => void submit(review),
           },
         ],

@@ -252,7 +252,9 @@ export function AITraining({
           </h2>
           {older && (
             <Button onClick={() => setBefore(older)}>
-              {tr("Review")} {remaining} {tr("older guesses")}
+              {remaining === 1
+                ? tr("Review 1 older guess")
+                : tr("Review {0} older guesses", remaining)}
             </Button>
           )}
           {!before && !skipped.length && (

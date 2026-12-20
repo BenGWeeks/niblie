@@ -81,7 +81,14 @@ export function RequestState({
   return (
     <View style={ui.stack}>
       <Text accessibilityRole="alert" style={ui.error}>
-        {tr("Couldn’t load {0}.", tr(name))} {tr(resource.error.message)}
+        {tr("Couldn’t load {0}.", tr(name))}{" "}
+        {[
+          "Could not load your household.",
+          "The server returned an unreadable response.",
+          "Check your connection and try again.",
+        ].includes(resource.error.message)
+          ? tr(resource.error.message)
+          : resource.error.message}
       </Text>
       <Action
         title={tr("Retry {0}", tr(name))}

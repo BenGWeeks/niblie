@@ -1,3 +1,4 @@
+import { ServerSetupError } from "./server-url";
 import { useTranslate } from "./language";
 import { useSubmission } from "./resource";
 import { useState } from "react";
@@ -25,7 +26,7 @@ export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
       await configureServer(address);
     } catch (e) {
       setError(
-        e instanceof Error
+        e instanceof ServerSetupError
           ? tr(e.message)
           : tr("Couldn’t connect. Check your address."),
       );

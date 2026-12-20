@@ -399,9 +399,9 @@ function ConnectedApp({ view = "home", children }: AppProps) {
       <Form>
         <Text style={ui.title}>{tr("Set up your authenticator")}</Text>
         <Text style={ui.muted}>
-          {tr("Sign in as")} {session.user.email}{" "}
           {tr(
-            "in your browser. Save the recovery codes and come back here to continue.",
+            "Sign in as {0} in your browser. Save the recovery codes and come back here to continue.",
+            session.user.email,
           )}
         </Text>
         <WebLink title={tr("Open security setup")} path="/security" />

@@ -166,7 +166,11 @@ export function PhotoControls({
     <View style={{ gap: 9, paddingTop: 8, paddingBottom: 4 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={tr("Watch the clip,") + " " + duration + " seconds"}
+        accessibilityLabel={
+          duration === 1
+            ? tr("Watch the clip, 1 second")
+            : tr("Watch the clip, {0} seconds", duration)
+        }
         style={s.play}
         onPress={play}
         disabled={busy}

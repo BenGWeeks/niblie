@@ -49,14 +49,7 @@ export function TrainingPhotos({
       const failures: Failed[] = [];
       for (const [index, asset] of assets.entries()) {
         if (controller.signal.aborted) return;
-        setProgress(
-          tr("Saving") +
-            " " +
-            (index + 1) +
-            (" " + tr("of") + " ") +
-            assets.length +
-            "…",
-        );
+        setProgress(tr("Saving {0} of {1}…", index + 1, assets.length));
         try {
           if ((asset.fileSize ?? 0) > 16 * 1024 * 1024)
             throw Error(tr("Choose a smaller photo, up to 16 MB."));
@@ -83,9 +76,14 @@ export function TrainingPhotos({
       if (controller.signal.aborted) return;
       const count = assets.length - failures.length;
       setProgress(
-        count +
-          " saved. " +
-          (count ? tr("Review and approve the new photos below.") : ""),
+        count === 0
+          ? tr("No photos saved.")
+          : count === 1
+            ? tr("1 photo saved. Review and approve it below.")
+            : tr(
+                "{0} photos saved. Review and approve the new photos below.",
+                count,
+              ),
       );
       setFailed((current) => [
         ...current.filter((item) => !assets.includes(item.asset)),

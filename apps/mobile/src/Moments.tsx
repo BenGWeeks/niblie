@@ -205,9 +205,9 @@ export function Moments({
         );
         return (
           <View style={ui.card} key={r.id}>
-            <Text style={ui.link}>{status}</Text>
+            <Text style={ui.link}>{tr(status)}</Text>
             {!!names.length && (
-              <Text style={ui.title}>{names.join(" and ")}</Text>
+              <Text style={ui.title}>{names.join(" " + tr("and") + " ")}</Text>
             )}
             <Text style={ui.muted}>
               {formats.dateTime(r.startedAt)} · {r.durationSeconds}s
@@ -357,7 +357,9 @@ function ReviewQueue({
               <Action
                 primary
                 title={
-                  tr("Review") + " " + remaining + (" " + tr("older guesses"))
+                  remaining === 1
+                    ? tr("Review 1 older guess")
+                    : tr("Review {0} older guesses", remaining)
                 }
                 onPress={() => setBefore?.(older)}
               />

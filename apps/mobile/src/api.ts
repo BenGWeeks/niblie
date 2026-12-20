@@ -5,7 +5,7 @@ import * as SecureStore from "expo-secure-store";
 import Constants from "expo-constants";
 import { reloadAppAsync } from "expo";
 
-import { initialServer, serverOrigin } from "./server-url";
+import { initialServer, serverOrigin, ServerSetupError } from "./server-url";
 
 const allowHttp = Constants.expoConfig?.extra?.allowInsecureServer === true;
 export const API_URL = initialServer(
@@ -72,12 +72,12 @@ export async function configureServer(value: string) {
     signal: AbortSignal.timeout(6000),
   }).catch(() => null);
   if (!response?.ok)
-    throw new Error(
+    throw new ServerSetupError(
       "Could not reach that server. Check the address and your connection.",
     );
   const health = await response.json().catch(() => null);
   if (health?.app !== "Niblie" || health.apiVersion !== 1)
-    throw new Error(
+    throw new ServerSetupError(
       "That address does not identify a compatible Niblie server.",
     );
   if (API_URL && API_URL !== server) {
