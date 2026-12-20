@@ -185,6 +185,10 @@ Compose installation, run `docker compose exec web bun run setup:owner "Your nam
 from the repository root after the web container has migrated its database.
 **Skip this step on an existing installation.**
 
+After updating a Compose installation with a camera recorder, run the
+[camera deployment check](docs/bridge.md#check-a-compose-deployment) to
+verify the private video connection and frame decoding.
+
 Open `http://localhost:3000`, sign in, set up your authenticator and save the
 recovery codes. The site opens at sign-in for visitors. The separate `/demo`
 routes show sample data only.

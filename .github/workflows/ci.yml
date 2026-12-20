@@ -69,6 +69,10 @@ jobs:
         run: bun run typecheck
       - name: Check feeder link types and tests
         run: bun run test:link
+      - name: Check camera deployment diagnostics
+        run: |
+          shellcheck scripts/check-camera-deployment.sh scripts/tests/check-camera-deployment.sh
+          bash scripts/tests/check-camera-deployment.sh
       - name: Ensure video sampling tools are available
         run: |
           if ! command -v ffmpeg || ! command -v ffprobe; then

@@ -18,6 +18,28 @@ schedules or install anything on the feeder.
 If the bridge is on another host, use a private authenticated network path.
 Never expose the go2rtc management API, RTSP listener or camera UID publicly.
 
+## Check a Compose deployment
+
+When updating a stack with a local camera and recorder, run the check from
+the directory containing the deployment's Compose file. Use the same Compose
+project and environment for both commands.
+
+```sh
+docker compose up -d --wait
+bash scripts/check-camera-deployment.sh
+```
+
+The check reads the bridge from the web service, reaches the Niblie API from
+the recorder and decodes one frame from each configured recorder stream.
+It discards the frames, prints no camera names and creates no moments. After
+a change to the public proxy, also verify playback through the signed-in app.
+
+If your Compose override uses `network_mode: service:web`, replacing only
+`web` can leave running workers attached to its old network. Recreate the
+services together with `docker compose up -d --force-recreate --wait` from
+the Niblie project and rerun the check. This briefly interrupts capture.
+Use the same check after a rollback.
+
 ## Remote playback
 
 The browser first tries WebRTC. If the connection fails or frames stop
