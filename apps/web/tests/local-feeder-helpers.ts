@@ -581,6 +581,13 @@ export async function checkLocalFeeder(
     ).toContainText("Feeder reported 2 portions");
     await page.goto("about:blank");
     const date = first.requestedAt.slice(0, 10);
+    const deviceDay = "/api/v1/day?date=" + date + "&timeZone=UTC&deviceId=";
+    expect(
+      (await (await owner.get(deviceDay + deviceId)).json()).feeds,
+    ).toContainEqual(expect.objectContaining({ id: first.id, deviceId }));
+    expect((await (await owner.get(deviceDay + other)).json()).feeds).toEqual(
+      [],
+    );
     const anotherDay = await visitor.get(
       "/api/v1/day?date=" + date + "&timeZone=UTC",
     );

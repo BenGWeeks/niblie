@@ -3,7 +3,7 @@ import { useDates } from "./date-preferences";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { ArrowLeft, Pencil, Clock3, Utensils, History } from "lucide-react";
 import { FeedWarning } from "./feeding-warnings";
 import {
@@ -42,6 +42,7 @@ type Details = ScheduleSnapshot & {
 };
 export function DeviceProfile({ id }: { id: string }) {
   const { dateTime } = useDates();
+  const { mutate: refresh } = useSWRConfig();
   const { data, error, mutate } = useSWR<{
     device: Device;
     canManage: boolean;
@@ -336,7 +337,10 @@ export function DeviceProfile({ id }: { id: string }) {
             />
           )}
         </aside>
-        {(recordings.length > 0 || !!details.feedingPlans?.length) && activity}
+        {(hasCamera ||
+          recordings.length > 0 ||
+          !!details.feedingPlans?.length) &&
+          activity}
       </div>
       {clipsError && (
         <p role="alert">
@@ -346,23 +350,26 @@ export function DeviceProfile({ id }: { id: string }) {
           </button>
         </p>
       )}
-      {recordings.length > 0 ? (
+      {recordings.length > 0 && (
         <DeviceMoments
           device={device}
           recordings={recordings}
           pets={animals?.pets ?? []}
           editable={["owner", "admin", "editor"].includes(home?.role ?? "")}
-          onSaved={reloadClips}
+          onSaved={() =>
+            Promise.all([
+              reloadClips(),
+              refresh(
+                (key) =>
+                  typeof key === "string" &&
+                  key.startsWith("/api/v1/day?") &&
+                  new URLSearchParams(key.slice(key.indexOf("?") + 1)).get(
+                    "deviceId",
+                  ) === id,
+              ),
+            ])
+          }
         />
-      ) : (
-        hasCamera &&
-        !clipsError && (
-          <p className="profile-panel" role="status">
-            {clips
-              ? "No saved moments from this camera yet."
-              : "Loading saved moments…"}
-          </p>
-        )
       )}
       <dialog
         ref={editDialog}

@@ -239,8 +239,28 @@
   overflow-wrap: anywhere;
 }
 .device-profile .device-overview-grid > .device-activity {
+  container: device-day / inline-size;
   margin: 0;
   min-width: 0;
+}
+.device-activity .profile-panel {
+  margin: 0;
+}
+.device-activity .pet-day-heading {
+  row-gap: 4px;
+  margin: 0 0 12px;
+}
+.device-activity .day-navigation {
+  margin-left: auto;
+}
+@container device-day (max-width: 580px) {
+  .device-activity .day-navigation {
+    width: 100%;
+  }
+  .device-activity .day-controls {
+    flex: 1;
+    grid-template-columns: 42px minmax(0, 1fr) 42px;
+  }
 }
 .device-profile .device-overview-grid > .device-details-panel {
   align-self: start;

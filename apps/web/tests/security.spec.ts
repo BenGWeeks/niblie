@@ -1421,6 +1421,22 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       },
     ]);
     expect(day.recordings[0]).not.toHaveProperty("filename");
+    const forDevice = dayPath + "&deviceId=" + encodeURIComponent(deviceId);
+    const deviceDay = await (await owner.get(forDevice)).json();
+    expect(deviceDay.devices).toEqual(day.devices);
+    expect(deviceDay.recordings).toHaveLength(day.recordings.length);
+    expect(deviceDay.recordings).toContainEqual(
+      expect.objectContaining({ id, deviceId }),
+    );
+    expect((await visitor.get(forDevice)).status()).toBe(401);
+    expect(
+      await (await owner.get(dayPath + "&deviceId=other")).json(),
+    ).toMatchObject({
+      devices: [],
+      recordings: [],
+      feeds: [],
+    });
+    expect((await owner.get(dayPath + "&deviceId=")).status()).toBe(400);
     const timeline = `/api/v1/recordings?deviceId=${deviceId}&includeDay=1`;
     try {
       expect(

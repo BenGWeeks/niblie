@@ -36,6 +36,12 @@ without a named pet appear under **Other moments**.
 | Pets → pet profile    | Shows only that pet’s sightings, grouped by device. Open a moment to correct the identification.                                                     |
 | Devices → device name | Shows activity on that device, grouped by pet, with a row for other movement. Dashed lines mark scheduled feed times when a saved plan is available. |
 
+Device details open on the current calendar day in your chosen time zone.
+Choose a date to see that day's moments, manual feed reports and scheduled
+feed times. The website also offers **Last 24 hours** for activity across
+midnight. The **Saved moments** filters below the timeline have their own
+date range.
+
 Select a marker to preview a moment, then select the preview image to play it.
 A numbered badge groups nearby moments. Selecting a badge marked **5**
 shows all five playable thumbnails below the lanes. Pick a thumbnail to play

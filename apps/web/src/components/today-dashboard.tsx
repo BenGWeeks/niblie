@@ -28,7 +28,8 @@ import { demoDevices, demoPets, demoRecordings } from "@/lib/demo";
 import { useDates } from "./date-preferences";
 import { FeedingWarnings } from "./feeding-warnings";
 import { MomentGrid } from "./moment-grid";
-import type { FeedReceipt } from "@/lib/manual-feed";
+import type { FeedReceipt, ScheduleSnapshot } from "@/lib/manual-feed";
+import { activitySchedule } from "@/lib/activity-schedule";
 import { ActivityTimeline } from "./activity-timeline";
 import {
   activityMinute,
@@ -51,10 +52,16 @@ type Day = {
 export function TodayDashboard({
   demo = false,
   pet,
+  device,
   onSaved,
 }: {
   demo?: boolean;
   pet?: Pet;
+  device?: {
+    id: string;
+    feedingPlans?: ScheduleSnapshot["feedingPlans"];
+    showRecent: () => void;
+  };
   onSaved?: () => Promise<unknown>;
 }) {
   const { preferences, date } = useDates(),
@@ -69,13 +76,17 @@ export function TodayDashboard({
     ? calendarDay(demoRecordings[0].startedAt, preferences.timeZone)
     : null;
   const day = chosen ?? sampleDay ?? today;
+  const scoped = !!(pet || device);
+  const deviceQuery = device
+    ? "&deviceId=" + encodeURIComponent(device.id)
+    : "";
   const {
     data: remote,
     error,
     mutate,
   } = useSWR<Day>(
     !demo
-      ? `/api/v1/day?date=${day}&timeZone=${encodeURIComponent(preferences.timeZone)}`
+      ? `/api/v1/day?date=${day}&timeZone=${encodeURIComponent(preferences.timeZone)}${deviceQuery}`
       : null,
     async (u: string) => {
       const r = await fetch(u);
@@ -96,7 +107,9 @@ export function TodayDashboard({
       }
     : remote;
   const events = (data?.recordings ?? []).filter(
-    (r) => !pet || momentAnimalIds(r).includes(pet.id),
+    (r) =>
+      (!device || r.deviceId === device.id) &&
+      (!pet || momentAnimalIds(r).includes(pet.id)),
   );
   const view = activityView(
     !pet && filter ? events.filter((r) => eventKind(r) === filter) : events,
@@ -110,6 +123,7 @@ export function TodayDashboard({
     pet || (filter && filter !== "feed")
       ? []
       : data?.feeds?.filter((feed) => {
+          if (device && feed.deviceId !== device.id) return false;
           const minute = minuteOfDay(Date.parse(feed.requestedAt));
           return minute >= start && minute < start + ranges[zoom];
         });
@@ -192,10 +206,15 @@ export function TodayDashboard({
   );
   return (
     <section className="today-page">
-      {!demo && !pet && <FeedingWarnings />}
-      {pet ? (
+      {!demo && !scoped && <FeedingWarnings />}
+      {scoped ? (
         <div className="profile-section-heading pet-day-heading">
-          <h2>{pet.name}’s daily activity</h2>
+          <h2>{pet ? pet.name + "’s daily activity" : "Daily activity"}</h2>
+          {device && (
+            <Button variant="ghost" onClick={device.showRecent}>
+              Last 24 hours
+            </Button>
+          )}
           {navigation}
         </div>
       ) : (
@@ -236,7 +255,7 @@ export function TodayDashboard({
         <p role="status">Loading the day…</p>
       ) : (
         <>
-          {!pet && (
+          {!scoped && (
             <div className="today-kpis">
               {[
                 {
@@ -298,10 +317,16 @@ export function TodayDashboard({
             </div>
           )}
           <ActivityTimeline
+            key={day}
             view={view}
             feeds={feeds}
+            schedule={
+              device
+                ? activitySchedule(device.feedingPlans, range, { day })
+                : undefined
+            }
             mode={pet ? "cameras" : mode}
-            onMode={pet ? undefined : setMode}
+            onMode={scoped ? undefined : setMode}
             onRange={updateRange}
             pets={data.pets}
             devices={data.devices}
@@ -311,7 +336,7 @@ export function TodayDashboard({
             onSaved={saved}
             demo={demo}
           />
-          {!pet && (
+          {!scoped && (
             <section className="profile-panel today-events">
               <div className="profile-section-heading">
                 <h2>{heading}</h2>

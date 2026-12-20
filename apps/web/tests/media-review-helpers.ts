@@ -107,6 +107,21 @@ export async function checkMediaReview(page: Page, origin: string) {
     if (path.endsWith("/media"))
       return route.fulfill({ status: 404, body: "" });
     if (path.endsWith("/frames")) return route.fulfill({ json: { frames } });
+    if (path === "/day" && url.searchParams.has("deviceId")) {
+      const requested = url.searchParams.get("date");
+      const selected = url.searchParams.get("deviceId");
+      return route.fulfill({
+        json: {
+          pets,
+          devices,
+          recordings: daily.filter(
+            (r) =>
+              r.deviceId === selected && r.startedAt.slice(0, 10) === requested,
+          ),
+          canEdit: true,
+        },
+      });
+    }
     if (path === "/recordings")
       return route.fulfill({
         json: {
@@ -122,6 +137,28 @@ export async function checkMediaReview(page: Page, origin: string) {
     await page.goto(origin + "/app/devices/testcamera");
     const clips = page.locator(".pet-moment-image");
     await expect(clips).toHaveCount(2);
+    const calendar = page.locator(".device-overview-grid > .device-activity");
+    const picker = calendar.getByLabel("Choose day");
+    await picker.fill("2026-01-15");
+    await expect(calendar.locator("[data-timeline-marker]")).toHaveCount(2);
+    await expect(
+      calendar.getByRole("group", { name: "Group activity by" }),
+    ).toHaveCount(0);
+    await calendar.getByRole("button", { name: "Previous day" }).click();
+    await expect(picker).toHaveValue("2026-01-14");
+    await expect(
+      calendar.getByText("No saved moments in this period."),
+    ).toBeVisible();
+    // The archive retains its own date range, independent of the calendar.
+    await expect(clips).toHaveCount(2);
+    await calendar.getByRole("button", { name: "Next day" }).click();
+    await expect(calendar.locator("[data-timeline-marker]")).toHaveCount(2);
+    await calendar.getByRole("button", { name: "Last 24 hours" }).click();
+    await expect(picker).toHaveCount(0);
+    await calendar.getByRole("button", { name: "Today" }).click();
+    await expect(picker).toHaveValue(
+      await picker.evaluate((input: HTMLInputElement) => input.max),
+    );
     await expect(clips.first()).toHaveAccessibleName(
       /12:05:32.+Studio camera.+AI suggests Miso/,
     );
@@ -159,6 +196,14 @@ export async function checkMediaReview(page: Page, origin: string) {
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto(origin + "/app/devices/testscheduled");
     const timeline = page.getByRole("region", { name: "Activity timeline" });
+    await picker.fill("2026-01-15");
+    await expect(timeline).toContainText("Thu 08:00");
+    await expect(timeline.locator("[data-timeline-marker]")).toHaveCount(0);
+    await expect
+      .poll(() => calendar.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(1);
+    await calendar.getByRole("button", { name: "Previous day" }).click();
+    await expect(timeline).toContainText("Wed 08:00");
     await expect(timeline.locator("[data-scheduled-feed]")).toHaveCSS(
       "border-left-style",
       "dashed",

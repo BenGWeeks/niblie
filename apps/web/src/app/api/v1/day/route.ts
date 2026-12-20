@@ -9,6 +9,12 @@ export async function GET(request: Request) {
   try {
     const ctx = await household(request.headers),
       query = new URL(request.url).searchParams;
+    const deviceId = z
+      .string()
+      .min(1)
+      .max(128)
+      .nullable()
+      .parse(query.get("deviceId"));
     const day = z
         .string()
         .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -48,6 +54,7 @@ export async function GET(request: Request) {
       .where(
         and(
           eq(recordings.householdId, ctx.householdId),
+          deviceId ? eq(recordings.deviceId, deviceId) : undefined,
           gte(recordings.startedAt, new Date(utc - 86400000)),
           lt(recordings.startedAt, new Date(utc + 2 * 86400000)),
         ),
@@ -58,6 +65,7 @@ export async function GET(request: Request) {
         ctx.householdId,
         new Date(utc - 86400000),
         new Date(utc + 2 * 86400000),
+        deviceId ?? undefined,
       )
     ).filter((r) => calendarDay(r.requestedAt, timeZone) === day);
     const events = rows.filter(
@@ -76,7 +84,12 @@ export async function GET(request: Request) {
         enabled: devices.enabled,
       })
       .from(devices)
-      .where(eq(devices.householdId, ctx.householdId));
+      .where(
+        and(
+          eq(devices.householdId, ctx.householdId),
+          deviceId ? eq(devices.id, deviceId) : undefined,
+        ),
+      );
     return Response.json(
       {
         date: day,

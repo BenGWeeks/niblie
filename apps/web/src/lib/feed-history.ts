@@ -67,13 +67,19 @@ export function receipt(row: Feed): FeedReceipt {
   };
 }
 
-export async function feedHistory(householdId: string, from: Date, to: Date) {
+export async function feedHistory(
+  householdId: string,
+  from: Date,
+  to: Date,
+  deviceId?: string,
+) {
   const rows = await db
     .select()
     .from(manualFeeds)
     .where(
       and(
         eq(manualFeeds.householdId, householdId),
+        deviceId ? eq(manualFeeds.deviceId, deviceId) : undefined,
         gte(manualFeeds.requestedAt, from),
         lt(manualFeeds.requestedAt, to),
       ),
