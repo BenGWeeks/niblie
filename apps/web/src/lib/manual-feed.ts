@@ -80,9 +80,11 @@ export function feedAlertTitle(
   report: FeedCheck | Pick<FeedReport, "name" | "time" | "output">,
   wallTime: (value: string) => string = (time) => time,
 ) {
-  const summary = "requestedAt" in report
-    ? report.summary
-    : report.output?.summary ?? wallTime(report.time) + " feed reported failed";
+  const summary =
+    "requestedAt" in report
+      ? report.summary
+      : (report.output?.summary ??
+        wallTime(report.time) + " feed reported failed");
   return report.name + " · " + summary;
 }
 

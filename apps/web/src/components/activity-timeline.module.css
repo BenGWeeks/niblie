@@ -870,5 +870,7 @@
   pointer-events: none;
 }
 @container (max-width:560px) {
-  .scheduleLine {top: 28px;}
+  .scheduleLine {
+    top: 28px;
+  }
 }

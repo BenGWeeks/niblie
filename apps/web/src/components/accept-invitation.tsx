@@ -41,7 +41,9 @@ export function AcceptInvitation({
         ) : !session ? (
           <div className="actions invite-actions">
             <Button asChild>
-              <Link href={authLink("/register", next)}>Set up family access</Link>
+              <Link href={authLink("/register", next)}>
+                Set up family access
+              </Link>
             </Button>
             <Link href={authLink("/login", next)}>Sign in</Link>
           </div>

@@ -3,13 +3,13 @@
 The pilot supports **one camera-free PLAF103**. Manual dispensing is
 **off by default**.
 
-| Capability | Verification |
-| --- | --- |
-| Local network connection | One physical PLAF103 with saved firmware version 1.1.1 connected to the monitoring link and appeared available in Home Assistant. |
-| Dispensing and receipts | Web and Android flows tested with simulated hardware. A separate integration test used Home Assistant Core 2026.12.2, Petlibro Local 0.3.0 and a simulated feeder. It covered discovery, full and short output, and duplicate events. |
-| Schedule | Niblie displays a saved copy. The current onboard plan and its execution have not been independently verified. |
-| Physical motor | One supervised empty-hopper test sent one signed command. The feeder reported one cycle after about 20 seconds. This does not establish that food came out. The normal monitoring link still blocks all motor commands. |
-| Mobile builds | Android and iOS bundles exported. The diagnostic panel still needs testing on physical phones. |
+| Capability               | Verification                                                                                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local network connection | One physical PLAF103 with saved firmware version 1.1.1 connected to the monitoring link and appeared available in Home Assistant.                                                                                                     |
+| Dispensing and receipts  | Web and Android flows tested with simulated hardware. A separate integration test used Home Assistant Core 2026.12.2, Petlibro Local 0.3.0 and a simulated feeder. It covered discovery, full and short output, and duplicate events. |
+| Schedule                 | Niblie displays a saved copy. The current onboard plan and its execution have not been independently verified.                                                                                                                        |
+| Physical motor           | One supervised empty-hopper test sent one signed command. The feeder reported one cycle after about 20 seconds. This does not establish that food came out. The normal monitoring link still blocks all motor commands.               |
+| Mobile builds            | Android and iOS bundles exported. The diagnostic panel still needs testing on physical phones.                                                                                                                                        |
 
 ## Before loading food
 
@@ -78,12 +78,12 @@ reconnect devices to PETLIBRO.
 
 ### Local control options
 
-| Project | Evidence for the PLAF203 |
-| --- | --- |
-| [Petlibro Home Assistant](https://github.com/tannerln7/Petlibro-Home-Assistant/blob/f698bee707d9e3c4b56b1ab76cce903766c9e599/README.md) | Tested on 3.1.48 with plaintext MQTT and a service installed on the feeder. |
-| [Tower toolkit](https://github.com/rgnv/haos-petlibro-local/blob/994c76bea041c1c4b041d2ff16bfd3fcd409c9bc/docs/01-tower-plaf203.md) | Adds patches tested on 3.1.54 and requires changes on the feeder. Compatibility with 3.1.59 is unverified. |
-| [Petlibro Local](https://github.com/smcneece/petlibro-local/blob/3e1f7c9610ae74eb3fa9000d906eace3699ee551/docs/devices.md) | Basic camera feeder support uses [plaintext MQTT](https://github.com/smcneece/petlibro-local/blob/3e1f7c9610ae74eb3fa9000d906eace3699ee551/docs/mqtt-protocol.md). |
-| [Petlibro integration for Home Assistant](https://github.com/jjjonesjr33/petlibro/pull/331) | The 3.1.59 report covers local motion detection. [Manual feeding](https://github.com/jjjonesjr33/petlibro/blob/132e68d22898467b6b7da9db46e1d8da056a0d31/custom_components/petlibro/devices/feeders/granary_smart_camera_feeder.py#L491-L496) uses the [vendor cloud API](https://github.com/jjjonesjr33/petlibro/blob/132e68d22898467b6b7da9db46e1d8da056a0d31/custom_components/petlibro/api.py#L204-L210). |
+| Project                                                                                                                                 | Evidence for the PLAF203                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Petlibro Home Assistant](https://github.com/tannerln7/Petlibro-Home-Assistant/blob/f698bee707d9e3c4b56b1ab76cce903766c9e599/README.md) | Tested on 3.1.48 with plaintext MQTT and a service installed on the feeder.                                                                                                                                                                                                                                                                                                                                  |
+| [Tower toolkit](https://github.com/rgnv/haos-petlibro-local/blob/994c76bea041c1c4b041d2ff16bfd3fcd409c9bc/docs/01-tower-plaf203.md)     | Adds patches tested on 3.1.54 and requires changes on the feeder. Compatibility with 3.1.59 is unverified.                                                                                                                                                                                                                                                                                                   |
+| [Petlibro Local](https://github.com/smcneece/petlibro-local/blob/3e1f7c9610ae74eb3fa9000d906eace3699ee551/docs/devices.md)              | Basic camera feeder support uses [plaintext MQTT](https://github.com/smcneece/petlibro-local/blob/3e1f7c9610ae74eb3fa9000d906eace3699ee551/docs/mqtt-protocol.md).                                                                                                                                                                                                                                           |
+| [Petlibro integration for Home Assistant](https://github.com/jjjonesjr33/petlibro/pull/331)                                             | The 3.1.59 report covers local motion detection. [Manual feeding](https://github.com/jjjonesjr33/petlibro/blob/132e68d22898467b6b7da9db46e1d8da056a0d31/custom_components/petlibro/devices/feeders/granary_smart_camera_feeder.py#L491-L496) uses the [vendor cloud API](https://github.com/jjjonesjr33/petlibro/blob/132e68d22898467b6b7da9db46e1d8da056a0d31/custom_components/petlibro/api.py#L204-L210). |
 
 **Schedule risk with Tower.** Its [connection procedure](https://github.com/rgnv/haos-petlibro-local/blob/994c76bea041c1c4b041d2ff16bfd3fcd409c9bc/docs/01-tower-plaf203.md#L58-L59)
 sends empty feeding plans. The [State Agent](https://github.com/tannerln7/Petlibro-Home-Assistant/blob/f698bee707d9e3c4b56b1ab76cce903766c9e599/README.md#L70-L73)
@@ -156,12 +156,12 @@ On the feeder page, open **Connection details**. On a phone, find the feeder
 on **Home**. Owners and admins can check the local link while dispensing
 is switched off.
 
-| What you see | How to interpret it |
-| --- | --- |
-| Online | Home Assistant considers the paired output entity available. Before its first report the entity may have no event value. |
-| Offline | The entity is unavailable. Check power, Wi-Fi and the local services. |
-| Unverified | The saved pairing or connection could not be verified. |
-| Last status check | When Home Assistant responded to the query. The physical heartbeat time can differ. |
+| What you see       | How to interpret it                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Online             | Home Assistant considers the paired output entity available. Before its first report the entity may have no event value.                         |
+| Offline            | The entity is unavailable. Check power, Wi-Fi and the local services.                                                                            |
+| Unverified         | The saved pairing or connection could not be verified.                                                                                           |
+| Last status check  | When Home Assistant responded to the query. The physical heartbeat time can differ.                                                              |
 | Last output report | The last output Home Assistant exposes, with its report time, source and portions when known. The feeder cannot prove which animal ate the food. |
 
 On mobile, open **Home → the feeder → View feeding schedule**. On the web,
@@ -188,13 +188,13 @@ previous receipt and calibration again, then records the request before
 sending it. The confirmed request is never replayed after a timeout or restart.
 A two-minute cooldown also applies after a recent feed.
 
-| Receipt | What to do |
-| --- | --- |
-| Waiting for the feeder | Wait for the result. Niblie waits up to 45 seconds for an output report after acknowledgement. An interrupted request becomes unconfirmed after 90 seconds. |
-| Empty hopper test | A device-reported cycle with no food loaded. No weight or intake is assigned. A late observation preserves any inspection hold. |
-| Feeder reported portions | Check actual output during commissioning. A receipt does not measure what any pet ate. |
-| Short feed or feed failed | Inspect the bowl, hopper and feeder. Check for a jam or an empty hopper. |
-| Delivery unconfirmed | Food may have been dispensed. Check in person before making another request. |
+| Receipt                   | What to do                                                                                                                                                  |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Waiting for the feeder    | Wait for the result. Niblie waits up to 45 seconds for an output report after acknowledgement. An interrupted request becomes unconfirmed after 90 seconds. |
+| Empty hopper test         | A device-reported cycle with no food loaded. No weight or intake is assigned. A late observation preserves any inspection hold.                             |
+| Feeder reported portions  | Check actual output during commissioning. A receipt does not measure what any pet ate.                                                                      |
+| Short feed or feed failed | Inspect the bowl, hopper and feeder. Check for a jam or an empty hopper.                                                                                    |
+| Delivery unconfirmed      | Food may have been dispensed. Check in person before making another request.                                                                                |
 
 Only a fresh matching manual [grain output event](https://github.com/j4n-e4t/petlibro_local/blob/29cacbd8d302d7212fd9f6fad78227f81efd7f89/custom_components/petlibro_local/event.py)
 can report portions. A command acknowledgement alone leaves the result

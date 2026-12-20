@@ -232,29 +232,43 @@ export function DeviceConnectionFields({
   );
 }
 
-export function SightingOption({ enabled = false, motion = false }: { enabled?: boolean; motion?: boolean }) {
+export function SightingOption({
+  enabled = false,
+  motion = false,
+}: {
+  enabled?: boolean;
+  motion?: boolean;
+}) {
   const [active, setActive] = useState(enabled);
   return (
     <>
-    <label className="sighting-option">
-      <input type="checkbox" name="recordSightings" checked={active} onChange={(e)=>setActive(e.target.checked)} />
-      <span>
-        Save animal sightings
-        <small>
-          Check camera images in the background. Save short, silent clips when
-          an animal is spotted and match pets to their daily activity.
-        </small>
-      </span>
-    </label>
-    {active && (
       <label className="sighting-option">
-        <input type="checkbox" name="recordMotion" defaultChecked={motion} />
+        <input
+          type="checkbox"
+          name="recordSightings"
+          checked={active}
+          onChange={(e) => setActive(e.target.checked)}
+        />
         <span>
-          Include other motion
-          <small>Also save short, silent clips of movement without animals, including people and vehicles.</small>
+          Save animal sightings
+          <small>
+            Check camera images in the background. Save short, silent clips when
+            an animal is spotted and match pets to their daily activity.
+          </small>
         </span>
       </label>
-    )}
+      {active && (
+        <label className="sighting-option">
+          <input type="checkbox" name="recordMotion" defaultChecked={motion} />
+          <span>
+            Include other motion
+            <small>
+              Also save short, silent clips of movement without animals,
+              including people and vehicles.
+            </small>
+          </span>
+        </label>
+      )}
     </>
   );
 }

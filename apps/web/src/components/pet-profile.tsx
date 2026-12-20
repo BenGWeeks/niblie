@@ -15,10 +15,10 @@ import {
   Tooltip,
   Legend,
 } from "chart.js";
-import {TodayDashboard} from "./today-dashboard";
+import { TodayDashboard } from "./today-dashboard";
 import { DailySummary, summaryKey } from "./daily-summary";
 import { Line } from "react-chartjs-2";
-import {PetMoments} from "./pet-moments";
+import { PetMoments } from "./pet-moments";
 import { targetWeightPlugin } from "./weight-target";
 import { AnimalNotes } from "./animal-notes";
 import { PetPortrait } from "./pet-portrait";
@@ -58,19 +58,29 @@ async function save(url: string, data: unknown, method = "POST") {
 }
 type Weight = { id: string; grams: number; measuredAt: string };
 export function PetProfile({ id }: { id: string }) {
-  const {date,preferences}=useDates();
+  const { date, preferences } = useDates();
   const { mutate: refresh } = useSWRConfig();
-  const refreshSummary = () => { void refresh(summaryKey(id, preferences.timeZone)); };
+  const refreshSummary = () => {
+    void refresh(summaryKey(id, preferences.timeZone));
+  };
   const base = `/api/v1/pets/${id}`;
   const {
     data: profile,
     error,
     mutate,
   } = useSWR<{ pet: Pet; canEdit: boolean }>(base, read);
-  const { data: weights, error: weightsError, mutate: reloadWeights } = useSWR<{
+  const {
+    data: weights,
+    error: weightsError,
+    mutate: reloadWeights,
+  } = useSWR<{
     weights: Weight[];
   }>(base + "/weights", read);
-  const { data: references, error: galleryError, mutate: reloadPhotos } = useSWR<{
+  const {
+    data: references,
+    error: galleryError,
+    mutate: reloadPhotos,
+  } = useSWR<{
     photos: {
       id: string;
       createdAt: string;
@@ -80,15 +90,19 @@ export function PetProfile({ id }: { id: string }) {
       hasOriginal: boolean;
     }[];
   }>(base + "/references", read, { refreshInterval: 5000 });
-  const { data: clips, error: clipsError, mutate: reloadClips } = useSWR<{
+  const {
+    data: clips,
+    error: clipsError,
+    mutate: reloadClips,
+  } = useSWR<{
     recordings: Recording[];
-  }>(`/api/v1/recordings?petId=${id}`, read,{refreshInterval:15000});
+  }>(`/api/v1/recordings?petId=${id}`, read, { refreshInterval: 15000 });
   const { data: animals } = useSWR<{ pets: Pet[] }>("/api/v1/pets", read);
   const [mediaTab, setMediaTab] = useState<"gallery" | "moments">("moments");
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [limit, setLimit] = useState(24);
   const photoDialog = useRef<HTMLDialogElement>(null);
-  const photo = references?.photos.find(item => item.id === photoId);
+  const photo = references?.photos.find((item) => item.id === photoId);
   useEffect(() => {
     if (photo && !photoDialog.current?.open) photoDialog.current?.showModal();
     if (!photo && photoDialog.current?.open) photoDialog.current.close();
@@ -97,14 +111,16 @@ export function PetProfile({ id }: { id: string }) {
     setMediaTab(tab);
     const target = document.getElementById(`animal-${tab}-tab`);
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({block:"start"});
+    target?.scrollIntoView({ block: "start" });
   }
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const moveDialog = useRef<HTMLDialogElement>(null);
   const entryDialog = useRef<HTMLDialogElement>(null);
-  const [editing, setEditing] = useState<"details" | "weight" | "target" | null>(null);
+  const [editing, setEditing] = useState<
+    "details" | "weight" | "target" | null
+  >(null);
   useEffect(() => {
     if (editing && !entryDialog.current?.open) entryDialog.current?.showModal();
   }, [editing]);
@@ -146,7 +162,9 @@ export function PetProfile({ id }: { id: string }) {
     refreshSummary();
     return Promise.all([
       reloadClips(),
-      refresh(key => typeof key === "string" && key.startsWith("/api/v1/day?")),
+      refresh(
+        (key) => typeof key === "string" && key.startsWith("/api/v1/day?"),
+      ),
     ]);
   }
   return (
@@ -154,92 +172,223 @@ export function PetProfile({ id }: { id: string }) {
       <Link href="/app/pets" className="section-link profile-back-link">
         <ArrowLeft size={18} /> Pets
       </Link>
-      <div className="pet-overview"><header className="profile-header">
-        <PetPortrait
-          key={pet.photoFilename ?? id}
-          pet={pet}
-          eager
-          editable={canEdit}
-        />
-        <div className="pet-description">
-          <p className="tiny-label">{pet.species}</p>
-          <div className="pet-title-row"><h1>{pet.name}</h1>{canEdit&&<Button variant="outline" onClick={()=>{setMessage("");setEditing("details");}}><Pencil size={16}/> Edit pet</Button>}</div>
-          <div className="pet-media-links">
-            <Button variant="outline" onClick={() => jumpTo("gallery")}>Gallery</Button>
-            <Button variant="outline" onClick={() => jumpTo("moments")}>Moments</Button>
-          </div>
-          {pet.notes && <p>{pet.notes}</p>}
-          <p className="profile-demographics">{pet.sex === "female" ? "Female" : pet.sex === "male" ? "Male" : "Gender not added"} · {pet.dateOfBirth ? `Born ${date(pet.dateOfBirth)}` : "Date of birth not added"}</p>
-        </div>
-      </header>
-      <section className="profile-panel pet-weight">
-        <div className="profile-section-heading">
-          <h2>Weight history</h2>
-          {canEdit && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                setMessage("");
-                setEditing("weight");
-              }}
-            >
-              <Plus size={16} /> Record weight
-            </Button>
-          )}
-        </div>
-        <div className="profile-birthday"><span>Target weight: {pet.targetWeightGrams != null ? `${pet.targetWeightGrams / 1000} kg` : "Not set"}</span>{canEdit && <Button size="icon" variant="ghost" aria-label="Edit target weight" onClick={() => {setMessage("");setEditing("target");}}><Pencil size={16}/></Button>}</div>
-        {weightsError && (
-          <p role="alert">
-            Couldn’t refresh weight history.{" "}
-            <button className="section-link" onClick={() => void reloadWeights()}>Try again</button>
-          </p>
-        )}
-        {!weights && !weightsError && <p role="status">Loading weight history…</p>}
-        {weights && !history.length && !weightsError && <p>No measured weights yet.</p>}
-        {history.length > 0 && <div className="profile-chart">
-          <Line
-            aria-label={`${pet.name}'s weight history`}
-            plugins={[targetWeightPlugin]}
-
-            data={{
-              labels: history.map((w) =>
-                date(w.measuredAt),
-              ),
-              datasets: [
-
-                {
-                  label: "Weight (kg)",
-                  data: history.map((w) => w.grams / 1000),
-                  borderColor: "#477b61",
-                  backgroundColor: "#477b61",
-                  tension: 0.25,
-                },
-              ],
-            }}
-            options={{
-              maintainAspectRatio: false,
-              plugins: {legend:{display:false},targetWeight:{kilograms:pet.targetWeightGrams!=null?pet.targetWeightGrams/1000:null}},
-              scales: { y: { title: { display: true, text: "kg" }, ...(pet.targetWeightGrams != null ? {suggestedMin: pet.targetWeightGrams / 1000 - 0.2, suggestedMax: pet.targetWeightGrams / 1000 + 0.2} : {}) } },
-            }}
+      <div className="pet-overview">
+        <header className="profile-header">
+          <PetPortrait
+            key={pet.photoFilename ?? id}
+            pet={pet}
+            eager
+            editable={canEdit}
           />
-        </div>}
-      </section>
+          <div className="pet-description">
+            <p className="tiny-label">{pet.species}</p>
+            <div className="pet-title-row">
+              <h1>{pet.name}</h1>
+              {canEdit && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setMessage("");
+                    setEditing("details");
+                  }}
+                >
+                  <Pencil size={16} /> Edit pet
+                </Button>
+              )}
+            </div>
+            <div className="pet-media-links">
+              <Button variant="outline" onClick={() => jumpTo("gallery")}>
+                Gallery
+              </Button>
+              <Button variant="outline" onClick={() => jumpTo("moments")}>
+                Moments
+              </Button>
+            </div>
+            {pet.notes && <p>{pet.notes}</p>}
+            <p className="profile-demographics">
+              {pet.sex === "female"
+                ? "Female"
+                : pet.sex === "male"
+                  ? "Male"
+                  : "Gender not added"}{" "}
+              ·{" "}
+              {pet.dateOfBirth
+                ? `Born ${date(pet.dateOfBirth)}`
+                : "Date of birth not added"}
+            </p>
+          </div>
+        </header>
+        <section className="profile-panel pet-weight">
+          <div className="profile-section-heading">
+            <h2>Weight history</h2>
+            {canEdit && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setMessage("");
+                  setEditing("weight");
+                }}
+              >
+                <Plus size={16} /> Record weight
+              </Button>
+            )}
+          </div>
+          <div className="profile-birthday">
+            <span>
+              Target weight:{" "}
+              {pet.targetWeightGrams != null
+                ? `${pet.targetWeightGrams / 1000} kg`
+                : "Not set"}
+            </span>
+            {canEdit && (
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Edit target weight"
+                onClick={() => {
+                  setMessage("");
+                  setEditing("target");
+                }}
+              >
+                <Pencil size={16} />
+              </Button>
+            )}
+          </div>
+          {weightsError && (
+            <p role="alert">
+              Couldn’t refresh weight history.{" "}
+              <button
+                className="section-link"
+                onClick={() => void reloadWeights()}
+              >
+                Try again
+              </button>
+            </p>
+          )}
+          {!weights && !weightsError && (
+            <p role="status">Loading weight history…</p>
+          )}
+          {weights && !history.length && !weightsError && (
+            <p>No measured weights yet.</p>
+          )}
+          {history.length > 0 && (
+            <div className="profile-chart">
+              <Line
+                aria-label={`${pet.name}'s weight history`}
+                plugins={[targetWeightPlugin]}
+
+                data={{
+                  labels: history.map((w) => date(w.measuredAt)),
+                  datasets: [
+                    {
+                      label: "Weight (kg)",
+                      data: history.map((w) => w.grams / 1000),
+                      borderColor: "#477b61",
+                      backgroundColor: "#477b61",
+                      tension: 0.25,
+                    },
+                  ],
+                }}
+                options={{
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: { display: false },
+                    targetWeight: {
+                      kilograms:
+                        pet.targetWeightGrams != null
+                          ? pet.targetWeightGrams / 1000
+                          : null,
+                    },
+                  },
+                  scales: {
+                    y: {
+                      title: { display: true, text: "kg" },
+                      ...(pet.targetWeightGrams != null
+                        ? {
+                            suggestedMin: pet.targetWeightGrams / 1000 - 0.2,
+                            suggestedMax: pet.targetWeightGrams / 1000 + 0.2,
+                          }
+                        : {}),
+                    },
+                  },
+                }}
+              />
+            </div>
+          )}
+        </section>
       </div>
       {message && !editing && !photo && !moving && (
         <p role="status" aria-live="polite">
           {message}
         </p>
       )}
-      <DailySummary id={id}/>
-      <TodayDashboard pet={pet} onSaved={() => { refreshSummary(); return reloadClips(); }}/>
-      <AnimalNotes id={id} editable={canEdit} onSaved={refreshSummary}/>
-      <div className="animal-media-tabs" role="tablist" aria-label="Animal media">{(["gallery", "moments"] as const).map((tab,index,tabs) => <button key={tab} role="tab" id={`animal-${tab}-tab`} aria-controls={`animal-${tab}-panel`} aria-selected={mediaTab === tab} tabIndex={mediaTab === tab ? 0 : -1} onKeyDown={e => {if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {e.preventDefault(); const next=e.key==="Home"?tabs[0]:e.key==="End"?tabs[tabs.length-1]:tabs[(index+(e.key==="ArrowRight"?1:tabs.length-1))%tabs.length];setMediaTab(next);document.getElementById(`animal-${next}-tab`)?.focus();}}} onClick={() => setMediaTab(tab)}>{tab === "gallery" ? "Gallery" : "Moments"}</button>)}</div>
+      <DailySummary id={id} />
+      <TodayDashboard
+        pet={pet}
+        onSaved={() => {
+          refreshSummary();
+          return reloadClips();
+        }}
+      />
+      <AnimalNotes id={id} editable={canEdit} onSaved={refreshSummary} />
+      <div
+        className="animal-media-tabs"
+        role="tablist"
+        aria-label="Animal media"
+      >
+        {(["gallery", "moments"] as const).map((tab, index, tabs) => (
+          <button
+            key={tab}
+            role="tab"
+            id={`animal-${tab}-tab`}
+            aria-controls={`animal-${tab}-panel`}
+            aria-selected={mediaTab === tab}
+            tabIndex={mediaTab === tab ? 0 : -1}
+            onKeyDown={(e) => {
+              if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+                e.preventDefault();
+                const next =
+                  e.key === "Home"
+                    ? tabs[0]
+                    : e.key === "End"
+                      ? tabs[tabs.length - 1]
+                      : tabs[
+                          (index +
+                            (e.key === "ArrowRight" ? 1 : tabs.length - 1)) %
+                            tabs.length
+                        ];
+                setMediaTab(next);
+                document.getElementById(`animal-${next}-tab`)?.focus();
+              }
+            }}
+            onClick={() => setMediaTab(tab)}
+          >
+            {tab === "gallery" ? "Gallery" : "Moments"}
+          </button>
+        ))}
+      </div>
 
-      <section className="profile-panel" role="tabpanel" id="animal-gallery-panel" aria-labelledby="animal-gallery-tab" hidden={mediaTab !== "gallery"}>
+      <section
+        className="profile-panel"
+        role="tabpanel"
+        id="animal-gallery-panel"
+        aria-labelledby="animal-gallery-tab"
+        hidden={mediaTab !== "gallery"}
+      >
         <div className="profile-section-heading">
           <div>
             <h2>Gallery</h2>
-            <p>Approved photos and confirmed moments help local recognition.</p><p>{references?.photos.filter(p=>p.approved).length??0} approved gallery photos · {moments.filter(r=>r.identityReviewedAt&&r.animalReview==="animals").length} confirmed moments</p>
+            <p>Approved photos and confirmed moments help local recognition.</p>
+            <p>
+              {references?.photos.filter((p) => p.approved).length ?? 0}{" "}
+              approved gallery photos ·{" "}
+              {
+                moments.filter(
+                  (r) => r.identityReviewedAt && r.animalReview === "animals",
+                ).length
+              }{" "}
+              confirmed moments
+            </p>
           </div>
           {canEdit && (
             <Button
@@ -288,154 +437,217 @@ export function PetProfile({ id }: { id: string }) {
             />
           </>
         )}
-        {galleryError ? <p role="alert">Could not load the gallery. Refresh to try again.</p>
-          : !references ? <p role="status">Loading photos…</p>
-          : !references.photos.length ? <p>No photos in this gallery yet.</p> : null}
+        {galleryError ? (
+          <p role="alert">Could not load the gallery. Refresh to try again.</p>
+        ) : !references ? (
+          <p role="status">Loading photos…</p>
+        ) : !references.photos.length ? (
+          <p>No photos in this gallery yet.</p>
+        ) : null}
         <div className="gallery-thumbnails">
-          {mediaTab === "gallery" && references?.photos.slice(0,limit).map((item,index) => (
-            <button
-              key={item.id}
-              aria-haspopup="dialog"
-              aria-label={`Open photo ${index + 1} of ${references.photos.length}, ${item.approved ? "approved for recognition" : "needs confirmation"}`}
-              onClick={()=>{setMessage("");setPhotoId(item.id);}}
-            >
-              <Image src={base + "/references/" + item.id} alt="" width={240} height={180} unoptimized/>
-              {item.approved && <CheckCircle2 aria-hidden size={22}/>}
-            </button>
-          ))}
+          {mediaTab === "gallery" &&
+            references?.photos.slice(0, limit).map((item, index) => (
+              <button
+                key={item.id}
+                aria-haspopup="dialog"
+                aria-label={`Open photo ${index + 1} of ${references.photos.length}, ${item.approved ? "approved for recognition" : "needs confirmation"}`}
+                onClick={() => {
+                  setMessage("");
+                  setPhotoId(item.id);
+                }}
+              >
+                <Image
+                  src={base + "/references/" + item.id}
+                  alt=""
+                  width={240}
+                  height={180}
+                  unoptimized
+                />
+                {item.approved && <CheckCircle2 aria-hidden size={22} />}
+              </button>
+            ))}
         </div>
         {references && references.photos.length > limit && (
-          <Button className="gallery-more" variant="outline" onClick={()=>setLimit(n=>n+24)}>
-            Show more photos ({references.photos.length-limit} left)
+          <Button
+            className="gallery-more"
+            variant="outline"
+            onClick={() => setLimit((n) => n + 24)}
+          >
+            Show more photos ({references.photos.length - limit} left)
           </Button>
         )}
-        <dialog className="gallery-detail" aria-label="Gallery photo" ref={photoDialog} onClose={()=>setPhotoId(null)}>
+        <dialog
+          className="gallery-detail"
+          aria-label="Gallery photo"
+          ref={photoDialog}
+          onClose={() => setPhotoId(null)}
+        >
           <div className="gallery-detail-header">
             <h2>Gallery photo</h2>
-            <Button variant="outline" onClick={()=>photoDialog.current?.close()}>Close</Button>
+            <Button
+              variant="outline"
+              onClick={() => photoDialog.current?.close()}
+            >
+              Close
+            </Button>
           </div>
           {message && <p role="alert">{message}</p>}
-          {photo && <div className="reference-grid">
-            <figure>
-              <Image
-                src={base + "/references/" + photo.id}
-                alt={`${pet.name} gallery photo`}
-                width={240}
-                height={180}
-                unoptimized
-              />
-              <figcaption>
-                {photo.width && photo.height
-                  ? `${photo.width} × ${photo.height}`
-                  : "Earlier preview upload"}{" "}
-                · {photo.approved ? "Approved reference" : "Needs confirmation"}
-              </figcaption>
-              {photo.hasOriginal && (
-                <a
-                  href={base + "/references/" + photo.id + "?original=1"}
-                  download
-                  className="section-link"
-                >
-                  Download original
-                </a>
-              )}
-              {canEdit && (
-                <div className="gallery-actions">
-                  <Button
-                    aria-pressed={photo.approved}
-                    title={photo.approved ? "Remove recognition approval" : "Approve for recognition"}
-                    className={`training-approval ${photo.approved ? "is-approved" : ""}`}
-                    variant={photo.approved ? "outline" : "default"}
-                    disabled={busy}
-                    onClick={() =>
-                      void action(async () => {
-                        await save(
-                          base + "/references/" + photo.id,
-                          { approved: !photo.approved },
-                          "PATCH",
-                        );
-                        await reloadPhotos();
-                      })
-                    }
+          {photo && (
+            <div className="reference-grid">
+              <figure>
+                <Image
+                  src={base + "/references/" + photo.id}
+                  alt={`${pet.name} gallery photo`}
+                  width={240}
+                  height={180}
+                  unoptimized
+                />
+                <figcaption>
+                  {photo.width && photo.height
+                    ? `${photo.width} × ${photo.height}`
+                    : "Earlier preview upload"}{" "}
+                  ·{" "}
+                  {photo.approved ? "Approved reference" : "Needs confirmation"}
+                </figcaption>
+                {photo.hasOriginal && (
+                  <a
+                    href={base + "/references/" + photo.id + "?original=1"}
+                    download
+                    className="section-link"
                   >
-                    {photo.approved ? (
-                      <CheckCircle2 size={16} />
-                    ) : (
-                      <Check size={16} />
-                    )}{" "}
-                    {photo.approved
-                      ? "Approved for recognition"
-                      : "Approve for recognition"}
-                  </Button>
-                  <Button
-                    className="gallery-profile"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      void action(async () => {
-                        const response = await fetch(
-                          base + "/references/" + photo.id,
-                        );
-                        if (!response.ok)
-                          throw new Error("Could not load photo.");
-                        const form = new FormData();
-                        form.set(
-                          "photo",
-                          await response.blob(),
-                          "profile.webp",
-                        );
-                        const saved = await fetch(base + "/photo", {
-                          method: "POST",
-                          body: form,
-                        });
-                        if (!saved.ok)
-                          throw new Error("Could not change profile photo.");
-                        await mutate();
-                      })
-                    }
-                  >
-                    <ImagePlus size={15} /> Use as profile photo
-                  </Button>
-                  <div className="gallery-secondary">
+                    Download original
+                  </a>
+                )}
+                {canEdit && (
+                  <div className="gallery-actions">
                     <Button
-                      className="gallery-move"
-                      variant="ghost"
+                      aria-pressed={photo.approved}
+                      title={
+                        photo.approved
+                          ? "Remove recognition approval"
+                          : "Approve for recognition"
+                      }
+                      className={`training-approval ${photo.approved ? "is-approved" : ""}`}
+                      variant={photo.approved ? "outline" : "default"}
                       disabled={busy}
-                      onClick={() => {
-                        setMessage("");
-                        setMoving(photo.id);
-                      }}
-                    >
-                      <ArrowRightLeft size={15} /> Move
-                    </Button>
-                    <button
-                      className="gallery-remove"
-                      disabled={busy}
-                      aria-label="Remove photo"
-                      title="Remove photo"
                       onClick={() =>
                         void action(async () => {
-                          if (!window.confirm("Remove this photo from the gallery?")) return;
-                          const r = await fetch(base + "/references/" + photo.id, {
-                            method: "DELETE",
-                          });
-                          if (!r.ok) throw new Error("Could not remove photo.");
+                          await save(
+                            base + "/references/" + photo.id,
+                            { approved: !photo.approved },
+                            "PATCH",
+                          );
                           await reloadPhotos();
                         })
                       }
                     >
-                      <Trash2 size={17} />
-                    </button>
+                      {photo.approved ? (
+                        <CheckCircle2 size={16} />
+                      ) : (
+                        <Check size={16} />
+                      )}{" "}
+                      {photo.approved
+                        ? "Approved for recognition"
+                        : "Approve for recognition"}
+                    </Button>
+                    <Button
+                      className="gallery-profile"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          const response = await fetch(
+                            base + "/references/" + photo.id,
+                          );
+                          if (!response.ok)
+                            throw new Error("Could not load photo.");
+                          const form = new FormData();
+                          form.set(
+                            "photo",
+                            await response.blob(),
+                            "profile.webp",
+                          );
+                          const saved = await fetch(base + "/photo", {
+                            method: "POST",
+                            body: form,
+                          });
+                          if (!saved.ok)
+                            throw new Error("Could not change profile photo.");
+                          await mutate();
+                        })
+                      }
+                    >
+                      <ImagePlus size={15} /> Use as profile photo
+                    </Button>
+                    <div className="gallery-secondary">
+                      <Button
+                        className="gallery-move"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => {
+                          setMessage("");
+                          setMoving(photo.id);
+                        }}
+                      >
+                        <ArrowRightLeft size={15} /> Move
+                      </Button>
+                      <button
+                        className="gallery-remove"
+                        disabled={busy}
+                        aria-label="Remove photo"
+                        title="Remove photo"
+                        onClick={() =>
+                          void action(async () => {
+                            if (
+                              !window.confirm(
+                                "Remove this photo from the gallery?",
+                              )
+                            )
+                              return;
+                            const r = await fetch(
+                              base + "/references/" + photo.id,
+                              {
+                                method: "DELETE",
+                              },
+                            );
+                            if (!r.ok)
+                              throw new Error("Could not remove photo.");
+                            await reloadPhotos();
+                          })
+                        }
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </figure>
-          </div>}
+                )}
+              </figure>
+            </div>
+          )}
         </dialog>
       </section>
-      <section className="profile-panel" role="tabpanel" id="animal-moments-panel" aria-labelledby="animal-moments-tab" hidden={mediaTab !== "moments"}>
-        {clipsError ? <p role="alert">Could not load saved moments. Refresh to try again.</p> :
-          !clips ? <p role="status">Loading moments…</p> : <PetMoments name={pet.name} recordings={moments} pets={animals?.pets??[]} editable={canEdit} onSaved={savedMoment}/>}
+      <section
+        className="profile-panel"
+        role="tabpanel"
+        id="animal-moments-panel"
+        aria-labelledby="animal-moments-tab"
+        hidden={mediaTab !== "moments"}
+      >
+        {clipsError ? (
+          <p role="alert">
+            Could not load saved moments. Refresh to try again.
+          </p>
+        ) : !clips ? (
+          <p role="status">Loading moments…</p>
+        ) : (
+          <PetMoments
+            name={pet.name}
+            recordings={moments}
+            pets={animals?.pets ?? []}
+            editable={canEdit}
+            onSaved={savedMoment}
+          />
+        )}
       </section>
       <dialog
         ref={entryDialog}
@@ -444,7 +656,11 @@ export function PetProfile({ id }: { id: string }) {
         onClose={() => setEditing(null)}
       >
         <h2 id="profile-entry-heading">
-          {editing === "target" ? "Target weight" : editing === "details" ? "Edit pet" : "Record weight"}
+          {editing === "target"
+            ? "Target weight"
+            : editing === "details"
+              ? "Edit pet"
+              : "Record weight"}
         </h2>
         <form
           key={editing ?? "closed"}
@@ -453,15 +669,35 @@ export function PetProfile({ id }: { id: string }) {
             const f = new FormData(e.currentTarget);
             void action(async () => {
               if (editing === "target") {
-                await save(base, {targetWeightKg: f.get("targetKg") ? Number(f.get("targetKg")) : null}, "PATCH");
+                await save(
+                  base,
+                  {
+                    targetWeightKg: f.get("targetKg")
+                      ? Number(f.get("targetKg"))
+                      : null,
+                  },
+                  "PATCH",
+                );
                 await mutate();
               } else if (editing === "details") {
-                await save(base, {name:f.get("name"),sex:f.get("sex"),notes:f.get("notes"),dateOfBirth:f.get("dob")||null}, "PATCH");
+                await save(
+                  base,
+                  {
+                    name: f.get("name"),
+                    sex: f.get("sex"),
+                    notes: f.get("notes"),
+                    dateOfBirth: f.get("dob") || null,
+                  },
+                  "PATCH",
+                );
                 await mutate();
               } else {
                 await save(base + "/weights", {
                   kg: Number(f.get("kg")),
-                  measuredAt: weightTimestamp(String(f.get("date")), preferences.timeZone),
+                  measuredAt: weightTimestamp(
+                    String(f.get("date")),
+                    preferences.timeZone,
+                  ),
                 });
                 await reloadWeights();
               }
@@ -470,12 +706,66 @@ export function PetProfile({ id }: { id: string }) {
             });
           }}
         >
-          {editing === "target" ? <label>Target weight (kg)<input name="targetKg" aria-label="Target weight in kilograms" type="number" min="0.001" max="2000" step="0.001" defaultValue={pet.targetWeightGrams != null ? pet.targetWeightGrams / 1000 : ""}/><small>Leave blank to remove the target. This goal does not change feeding automatically.</small></label> : editing === "details" ? <>
-            <label>Name<input name="name" required maxLength={80} defaultValue={pet.name}/></label>
-            <label>Gender<select name="sex" defaultValue={pet.sex??"unknown"}><option value="unknown">Not specified</option><option value="female">Female</option><option value="male">Male</option></select></label>
-            <label>Date of birth<input type="date" name="dob" max={today} defaultValue={pet.dateOfBirth??""}/></label>
-            <label>Description<textarea name="notes" rows={3} maxLength={2000} defaultValue={pet.notes??""}/></label>
-          </> : (
+          {editing === "target" ? (
+            <label>
+              Target weight (kg)
+              <input
+                name="targetKg"
+                aria-label="Target weight in kilograms"
+                type="number"
+                min="0.001"
+                max="2000"
+                step="0.001"
+                defaultValue={
+                  pet.targetWeightGrams != null
+                    ? pet.targetWeightGrams / 1000
+                    : ""
+                }
+              />
+              <small>
+                Leave blank to remove the target. This goal does not change
+                feeding automatically.
+              </small>
+            </label>
+          ) : editing === "details" ? (
+            <>
+              <label>
+                Name
+                <input
+                  name="name"
+                  required
+                  maxLength={80}
+                  defaultValue={pet.name}
+                />
+              </label>
+              <label>
+                Gender
+                <select name="sex" defaultValue={pet.sex ?? "unknown"}>
+                  <option value="unknown">Not specified</option>
+                  <option value="female">Female</option>
+                  <option value="male">Male</option>
+                </select>
+              </label>
+              <label>
+                Date of birth
+                <input
+                  type="date"
+                  name="dob"
+                  max={today}
+                  defaultValue={pet.dateOfBirth ?? ""}
+                />
+              </label>
+              <label>
+                Description
+                <textarea
+                  name="notes"
+                  rows={3}
+                  maxLength={2000}
+                  defaultValue={pet.notes ?? ""}
+                />
+              </label>
+            </>
+          ) : (
             <>
               <label>
                 Weight (kg)

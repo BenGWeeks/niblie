@@ -120,15 +120,13 @@ test("an interrupted capture expires only after a day without writes and never r
     await db
       .insert(schema.organization)
       .values({ id: "a", name: "Home", slug: "home", createdAt: now });
-    await db
-      .insert(schema.devices)
-      .values({
-        id: "d",
-        householdId: "a",
-        name: "Door",
-        kind: "camera",
-        createdAt: now,
-      });
+    await db.insert(schema.devices).values({
+      id: "d",
+      householdId: "a",
+      name: "Door",
+      kind: "camera",
+      createdAt: now,
+    });
     await db.insert(schema.recordings).values({
       id: "clip",
       householdId: "a",

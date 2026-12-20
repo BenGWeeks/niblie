@@ -106,10 +106,13 @@ export function TodayDashboard({
   const filtered = view.moments.map((m) => m.clip).reverse();
   const { start, zoom } = range;
   const minuteOfDay = activityMinute(preferences.timeZone);
-  const feeds = pet || (filter && filter !== "feed") ? [] : data?.feeds?.filter(feed => {
-    const minute = minuteOfDay(Date.parse(feed.requestedAt));
-    return minute >= start && minute < start + ranges[zoom];
-  });
+  const feeds =
+    pet || (filter && filter !== "feed")
+      ? []
+      : data?.feeds?.filter((feed) => {
+          const minute = minuteOfDay(Date.parse(feed.requestedAt));
+          return minute >= start && minute < start + ranges[zoom];
+        });
   const twelve = preferences.clock === "12";
   const heading =
     zoom === 0

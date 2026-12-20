@@ -1,6 +1,9 @@
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { findPendingInvitation, invitedRegistrationEnabled } from "./pending-invitation";
+import {
+  findPendingInvitation,
+  invitedRegistrationEnabled,
+} from "./pending-invitation";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, organization, twoFactor } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
@@ -16,10 +19,16 @@ import {
 
 async function requireInvitation(headers: Headers | undefined, email: unknown) {
   const id = headers?.get("x-niblie-invitation");
-  const pending = id && invitedRegistrationEnabled() ? await findPendingInvitation(id) : null;
-  if (!pending || typeof email !== "string" || pending.email.toLowerCase() !== email.trim().toLowerCase()) {
+  const pending =
+    id && invitedRegistrationEnabled() ? await findPendingInvitation(id) : null;
+  if (
+    !pending ||
+    typeof email !== "string" ||
+    pending.email.toLowerCase() !== email.trim().toLowerCase()
+  ) {
     throw new APIError("FORBIDDEN", {
-      message: "Open your current family invitation and use the email address it was sent to.",
+      message:
+        "Open your current family invitation and use the email address it was sent to.",
     });
   }
 }
@@ -38,7 +47,9 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       // Only Niblie's household routes apply membership, role and 2FA checks.
       if (ctx.request && ctx.path.startsWith("/organization/"))
-        throw new APIError("FORBIDDEN", { message: "Use the household settings in Niblie." });
+        throw new APIError("FORBIDDEN", {
+          message: "Use the household settings in Niblie.",
+        });
       // Reject unsolicited signup before checking whether the email exists.
       if (ctx.path === "/sign-up/email")
         await requireInvitation(ctx.headers, ctx.body?.email);

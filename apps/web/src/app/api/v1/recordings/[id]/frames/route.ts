@@ -203,8 +203,15 @@ export async function GET(
               );
               await rename(temporary, filename);
               // A retention sweep may have finished during frame extraction.
-              const [stillSaved] = await db.select({ id: recordings.id }).from(recordings)
-                .where(and(eq(recordings.id, clip.id), eq(recordings.householdId, ctx.householdId)));
+              const [stillSaved] = await db
+                .select({ id: recordings.id })
+                .from(recordings)
+                .where(
+                  and(
+                    eq(recordings.id, clip.id),
+                    eq(recordings.householdId, ctx.householdId),
+                  ),
+                );
               if (!stillSaved) {
                 await rm(filename, { force: true });
                 throw new HttpError(404, "Recording expired.");

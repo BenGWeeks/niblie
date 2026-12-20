@@ -4,5 +4,7 @@ import { safeNext } from "@/lib/safe-next";
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
   const next = safeNext((await searchParams).next);
-  return <AuthForm next={next} invitationId={await registrationInvitation(next)} />;
+  return (
+    <AuthForm next={next} invitationId={await registrationInvitation(next)} />
+  );
 }

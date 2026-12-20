@@ -16,10 +16,18 @@ export async function PATCH(request: Request) {
     sameOrigin(request);
     const ctx = await household(request.headers);
     requireAdmin(ctx.role);
-    const {name}=z.object({name:z.string().trim().min(1).max(100)}).strict().parse(await request.json());
-    await db.update(organization).set({name}).where(eq(organization.id,ctx.householdId));
-    return Response.json({saved:true});
-  }catch(error){return apiError(error);}
+    const { name } = z
+      .object({ name: z.string().trim().min(1).max(100) })
+      .strict()
+      .parse(await request.json());
+    await db
+      .update(organization)
+      .set({ name })
+      .where(eq(organization.id, ctx.householdId));
+    return Response.json({ saved: true });
+  } catch (error) {
+    return apiError(error);
+  }
 }
 export async function GET(request: Request) {
   try {

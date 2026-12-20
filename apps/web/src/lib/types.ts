@@ -1,4 +1,21 @@
-export type IdentityRecognition = {model:string;referenceVersion?:string;status:"matched"|"uncertain";matches:{petId:string;similarity:number;margin:number;support:number;frames:number}[];referenceCount:number;maxVisibleAnimals:number;appearanceChecked?:boolean;presenceVerified?:boolean;appearanceModel?:string;reason:string};
+export type IdentityRecognition = {
+  model: string;
+  referenceVersion?: string;
+  status: "matched" | "uncertain";
+  matches: {
+    petId: string;
+    similarity: number;
+    margin: number;
+    support: number;
+    frames: number;
+  }[];
+  referenceCount: number;
+  maxVisibleAnimals: number;
+  appearanceChecked?: boolean;
+  presenceVerified?: boolean;
+  appearanceModel?: string;
+  reason: string;
+};
 export type Pet = {
   id: string;
   name: string;
@@ -24,9 +41,9 @@ export type Device = {
   model?: string | null;
   location?: string | null;
   streamKey?: string | null;
-  recordSightings?:boolean;
-  recordMotion?:boolean;
-  lastDetectionCheck?:string|null;
+  recordSightings?: boolean;
+  recordMotion?: boolean;
+  lastDetectionCheck?: string | null;
   homeAssistantEntityId?: string | null;
   enabled: boolean;
 };
@@ -40,7 +57,12 @@ export type Recording = {
   durationSeconds: number;
   source: string;
   recognition?: IdentityRecognition | null;
-  frameLabels?: {index:number;seconds:number;label:string;source:"ai"|"human"}[];
+  frameLabels?: {
+    index: number;
+    seconds: number;
+    label: string;
+    source: "ai" | "human";
+  }[];
   estimatedGrams?: number | null;
   confidence?: number | null;
   reviewed: boolean;
@@ -48,13 +70,24 @@ export type Recording = {
 };
 export type Household = { id: string; name: string; role: string };
 
-export function confirmedAnimalIds(recording: Pick<Recording, "petIds" | "petId">): string[] {
-  return recording.petIds?.length ? recording.petIds : recording.petId ? [recording.petId] : [];
+export function confirmedAnimalIds(
+  recording: Pick<Recording, "petIds" | "petId">,
+): string[] {
+  return recording.petIds?.length
+    ? recording.petIds
+    : recording.petId
+      ? [recording.petId]
+      : [];
 }
 
 /** Human review always takes precedence over machine suggestions. */
 export function momentAnimalIds(recording: Recording): string[] {
- const confirmed=confirmedAnimalIds(recording);
- if(recording.identityReviewedAt||confirmed.length||recording.animalReview==="none")return confirmed;
- return recording.recognition?.matches.map(m=>m.petId)??[];
+  const confirmed = confirmedAnimalIds(recording);
+  if (
+    recording.identityReviewedAt ||
+    confirmed.length ||
+    recording.animalReview === "none"
+  )
+    return confirmed;
+  return recording.recognition?.matches.map((m) => m.petId) ?? [];
 }

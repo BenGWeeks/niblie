@@ -95,7 +95,9 @@ function BridgeLiveCamera({
         clearTimeout(timer);
         setPlaying(false);
         setConnected(false);
-        setError("Live video is unavailable. Reconnect the camera to try again.");
+        setError(
+          "Live video is unavailable. Reconnect the camera to try again.",
+        );
       };
       const waiting = () => {
         clearTimeout(timer);
@@ -110,7 +112,9 @@ function BridgeLiveCamera({
       player.addEventListener("playing", started);
       player.addEventListener("waiting", waiting);
       waiting();
-      const close = playHttpsCamera(player, device.id, fail, () => setHasAudio(true));
+      const close = playHttpsCamera(player, device.id, fail, () =>
+        setHasAudio(true),
+      );
       return () => {
         clearTimeout(timer);
         player.removeEventListener("playing", started);
@@ -186,7 +190,9 @@ function BridgeLiveCamera({
     void connect();
     const watchdog = setInterval(() => {
       if (disposed) return;
-      const count = player.getVideoPlaybackQuality?.().totalVideoFrames || player.currentTime;
+      const count =
+        player.getVideoPlaybackQuality?.().totalVideoFrames ||
+        player.currentTime;
       if (count > frames) {
         frames = count;
         lastProgress = Date.now();

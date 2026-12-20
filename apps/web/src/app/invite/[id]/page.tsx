@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { AcceptInvitation } from "@/components/accept-invitation";
 import { BrandLogo } from "@/components/brand";
-import { findPendingInvitation, invitedRegistrationEnabled } from "@/lib/pending-invitation";
+import {
+  findPendingInvitation,
+  invitedRegistrationEnabled,
+} from "@/lib/pending-invitation";
 
 export default async function InvitationPage({
   params,
@@ -10,10 +13,7 @@ export default async function InvitationPage({
   const pending = await findPendingInvitation(id);
   if (pending)
     return (
-      <AcceptInvitation
-        id={id}
-        allowSignup={invitedRegistrationEnabled()}
-      />
+      <AcceptInvitation id={id} allowSignup={invitedRegistrationEnabled()} />
     );
   return (
     <main className="auth-page">

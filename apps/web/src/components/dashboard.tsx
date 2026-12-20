@@ -217,7 +217,11 @@ export function Dashboard({
           method: "POST",
           body: JSON.stringify(
             fields.has("recordSightings")
-              ? { ...data, recordSightings: true, recordMotion: fields.has("recordMotion") }
+              ? {
+                  ...data,
+                  recordSightings: true,
+                  recordMotion: fields.has("recordMotion"),
+                }
               : data,
           ),
         },

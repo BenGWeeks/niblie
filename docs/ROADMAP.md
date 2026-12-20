@@ -67,7 +67,7 @@ Only synthetic examples belong in this public document.
 - [ ] Validate push delivery on devices, extend alert categories and test widgets.
 
 - [ ] Product web research with exact-formula matching, cited sources and editable
-  nutrition drafts; keep package observations separate from web-derived values.
+      nutrition drafts; keep package observations separate from web-derived values.
 
 - [x] Home Assistant settings connection and camera picker with encrypted token storage.
 - [x] Responsive web AI Training review cards with keyboard/touch confirmation and correction.

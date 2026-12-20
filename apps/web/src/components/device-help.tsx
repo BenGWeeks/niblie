@@ -23,12 +23,26 @@ const steps = [
 ];
 
 const sections = [
-  ["Check compatibility", "Help me connect a PETLIBRO camera feeder to my self-hosted Niblie server using the tannerln7/go2rtc bridge. Ask for the model and server operating system. Help me identify the model from a label photo with private details covered. Check whether the model has a supported camera."],
-  ["Find the camera UID privately", "Guide me through opening live view in PETLIBRO on Android. With an authorised USB connection, check whether the app’s diagnostic files are readable under /sdcard/Android/data/com.designlibro.petlibro/files/. Help me locate UID[…] in Temp/IOTC.txt or Temp/IOTC.txt.1 and compare it locally with cameraId for this feeder in the latest logger/ file. I need the 20-character camera UID. If the files are inaccessible, explain the alternatives. Keep logs, identifiers, network addresses and credentials out of the chat."],
-  ["Configure and test", "Walk me through storing the UID privately on my server, choosing a stream key and using the same key in the bridge and Niblie. Bind the stream to my household and verify an authenticated snapshot before live playback."],
-  ["Keep the feeder running", "Use read-only checks. Leave the firmware, MQTT and feeding schedule unchanged. Avoid resetting the device, dispensing food or starting another PETLIBRO cloud session that could sign my phone out."],
+  [
+    "Check compatibility",
+    "Help me connect a PETLIBRO camera feeder to my self-hosted Niblie server using the tannerln7/go2rtc bridge. Ask for the model and server operating system. Help me identify the model from a label photo with private details covered. Check whether the model has a supported camera.",
+  ],
+  [
+    "Find the camera UID privately",
+    "Guide me through opening live view in PETLIBRO on Android. With an authorised USB connection, check whether the app’s diagnostic files are readable under /sdcard/Android/data/com.designlibro.petlibro/files/. Help me locate UID[…] in Temp/IOTC.txt or Temp/IOTC.txt.1 and compare it locally with cameraId for this feeder in the latest logger/ file. I need the 20-character camera UID. If the files are inaccessible, explain the alternatives. Keep logs, identifiers, network addresses and credentials out of the chat.",
+  ],
+  [
+    "Configure and test",
+    "Walk me through storing the UID privately on my server, choosing a stream key and using the same key in the bridge and Niblie. Bind the stream to my household and verify an authenticated snapshot before live playback.",
+  ],
+  [
+    "Keep the feeder running",
+    "Use read-only checks. Leave the firmware, MQTT and feeding schedule unchanged. Avoid resetting the device, dispensing food or starting another PETLIBRO cloud session that could sign my phone out.",
+  ],
 ];
-const prompt = sections.map(([title,text])=>title+"\n"+text).join("\n\n");
+const prompt = sections
+  .map(([title, text]) => title + "\n" + text)
+  .join("\n\n");
 
 export function DeviceHelp() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -39,28 +53,88 @@ export function DeviceHelp() {
       <Button variant="outline" onClick={() => dialog.current?.showModal()}>
         <CircleHelp size={16} /> Connection help
       </Button>
-      <dialog ref={dialog} className="device-help-dialog" aria-labelledby="device-help-heading">
+      <dialog
+        ref={dialog}
+        className="device-help-dialog"
+        aria-labelledby="device-help-heading"
+      >
         <header>
           <h2 id="device-help-heading">Connect your camera</h2>
-          <Button size="icon" variant="ghost" aria-label="Close connection help" onClick={() => dialog.current?.close()}><X size={18} /></Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Close connection help"
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={18} />
+          </Button>
         </header>
-        <p>For Home Assistant, use <strong>Choose cameras</strong> in Settings. For a PETLIBRO camera feeder with a local bridge, follow these steps.</p>
-        <ol>{steps.map(({title,text})=><li key={title}><strong>{title}</strong><p>{text}</p></li>)}</ol>
-        <Button onClick={()=>{setMessage("");promptDialog.current?.showModal();}}>
-          <Sparkles size={16}/> View AI prompt
+        <p>
+          For Home Assistant, use <strong>Choose cameras</strong> in Settings.
+          For a PETLIBRO camera feeder with a local bridge, follow these steps.
+        </p>
+        <ol>
+          {steps.map(({ title, text }) => (
+            <li key={title}>
+              <strong>{title}</strong>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ol>
+        <Button
+          onClick={() => {
+            setMessage("");
+            promptDialog.current?.showModal();
+          }}
+        >
+          <Sparkles size={16} /> View AI prompt
         </Button>
       </dialog>
-      <dialog ref={promptDialog} className="device-help-dialog setup-prompt" aria-labelledby="setup-prompt-title">
+      <dialog
+        ref={promptDialog}
+        className="device-help-dialog setup-prompt"
+        aria-labelledby="setup-prompt-title"
+      >
         <header>
           <h2 id="setup-prompt-title">AI prompt for camera setup</h2>
-          <Button size="icon" variant="outline" aria-label="Copy AI prompt" title="Copy AI prompt" onClick={async()=>{
-            try{await navigator.clipboard.writeText(prompt);setMessage("Prompt copied.");}
-            catch{setMessage("Select the prompt text to copy it manually.");}
-          }}>{message==="Prompt copied."?<Check size={18}/>:<Copy size={18}/>}</Button>
-          <Button size="icon" variant="ghost" aria-label="Close AI prompt" onClick={()=>promptDialog.current?.close()}><X size={18}/></Button>
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label="Copy AI prompt"
+            title="Copy AI prompt"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(prompt);
+                setMessage("Prompt copied.");
+              } catch {
+                setMessage("Select the prompt text to copy it manually.");
+              }
+            }}
+          >
+            {message === "Prompt copied." ? (
+              <Check size={18} />
+            ) : (
+              <Copy size={18} />
+            )}
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Close AI prompt"
+            onClick={() => promptDialog.current?.close()}
+          >
+            <X size={18} />
+          </Button>
         </header>
         <p role="status">{message}</p>
-        <div className="setup-prompt-text">{sections.map(([title,text])=><section key={title}><h3>{title}</h3><p>{text}</p></section>)}</div>
+        <div className="setup-prompt-text">
+          {sections.map(([title, text]) => (
+            <section key={title}>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </section>
+          ))}
+        </div>
       </dialog>
     </>
   );

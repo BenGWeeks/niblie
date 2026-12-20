@@ -6,8 +6,8 @@ export default async function Page({
   params: Promise<{ view: string }>;
 }) {
   const { view } = await params;
-  if(view === "recordings")redirect("/app");
-  if(view === "cameras")redirect("/app/devices");
+  if (view === "recordings") redirect("/app");
+  if (view === "cameras") redirect("/app/devices");
   if (
     view !== "cameras" &&
     view !== "devices" &&

@@ -158,9 +158,9 @@ export async function openLiveBuffer(
         );
         if (!details || details.size > 8 * 1024 * 1024)
           throw new HttpError(404, "Video segment unavailable.");
-        const bytes = await readFile(/* turbopackIgnore: true */ filepath).catch(
-          () => null,
-        );
+        const bytes = await readFile(
+          /* turbopackIgnore: true */ filepath,
+        ).catch(() => null);
         if (!bytes) throw new HttpError(404, "Video segment expired.");
         return new Uint8Array(bytes);
       },

@@ -14,5 +14,11 @@ export default async function PrivateLayout({
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) redirect(authLink("/login", next));
   if (!session.user.twoFactorEnabled) redirect(authLink("/security", next));
-  return <PrivateCache cacheKey={`${session.user.id}:${session.session.id}:${session.session.activeOrganizationId??""}`}><DatePreferences>{children}</DatePreferences></PrivateCache>;
+  return (
+    <PrivateCache
+      cacheKey={`${session.user.id}:${session.session.id}:${session.session.activeOrganizationId ?? ""}`}
+    >
+      <DatePreferences>{children}</DatePreferences>
+    </PrivateCache>
+  );
 }

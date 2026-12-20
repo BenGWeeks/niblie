@@ -13,23 +13,42 @@ const details = z.object({
   password: z.string().min(12).max(128),
 });
 
-export async function insertOwner(tx: Transaction, input: z.input<typeof details>) {
+export async function insertOwner(
+  tx: Transaction,
+  input: z.input<typeof details>,
+) {
   const { name, email, household, password } = details.parse(input);
   const userId = crypto.randomUUID();
   const organizationId = crypto.randomUUID();
   const now = new Date();
   const credential = await hashPassword(password);
   await tx.insert(user).values({
-    id: userId, name, email, createdAt: now, updatedAt: now,
+    id: userId,
+    name,
+    email,
+    createdAt: now,
+    updatedAt: now,
   });
   await tx.insert(account).values({
-    id: crypto.randomUUID(), accountId: userId, userId,
-    providerId: "credential", password: credential, createdAt: now, updatedAt: now,
+    id: crypto.randomUUID(),
+    accountId: userId,
+    userId,
+    providerId: "credential",
+    password: credential,
+    createdAt: now,
+    updatedAt: now,
   });
   await tx.insert(organization).values({
-    id: organizationId, name: household, slug: "home-" + organizationId, createdAt: now,
+    id: organizationId,
+    name: household,
+    slug: "home-" + organizationId,
+    createdAt: now,
   });
   await tx.insert(member).values({
-    id: crypto.randomUUID(), userId, organizationId, role: "owner", createdAt: now,
+    id: crypto.randomUUID(),
+    userId,
+    organizationId,
+    role: "owner",
+    createdAt: now,
   });
 }

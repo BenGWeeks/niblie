@@ -24,7 +24,10 @@ export async function household(headers: Headers) {
     ? memberships.find((m) => m.organizationId === selected)
     : memberships[0];
   if (!membership)
-    throw new HttpError(409, "Open the invitation from your family to join their household.");
+    throw new HttpError(
+      409,
+      "Open the invitation from your family to join their household.",
+    );
   return {
     ...current,
     householdId: membership.organizationId,
@@ -85,7 +88,8 @@ export function apiError(error: unknown) {
     );
   console.error(
     "API request failed",
-    sqliteCode(error) ?? (error instanceof Error ? error.name : "Unknown error"),
+    sqliteCode(error) ??
+      (error instanceof Error ? error.name : "Unknown error"),
   );
   return Response.json(
     { error: "The request could not be completed." },

@@ -1,2 +1,4 @@
 import App from "../../App";
-export default function Moments() { return <App view="moments" />; }
+export default function Moments() {
+  return <App view="moments" />;
+}

@@ -30,10 +30,10 @@ moment and time range stay in place. A shared sighting appears on each pet’s
 row and counts once in the day’s total. Sparkles mark AI suggestions. Clips
 without a named pet appear under **Other moments**.
 
-| View | Timeline |
-| --- | --- |
-| Home | Starts with **Pets** across all cameras on the selected date. The event filter below the timeline applies to both the lanes and the grid. |
-| Pets → pet profile | Shows only that pet’s sightings, grouped by device. Open a moment to correct the identification. |
+| View                  | Timeline                                                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home                  | Starts with **Pets** across all cameras on the selected date. The event filter below the timeline applies to both the lanes and the grid.            |
+| Pets → pet profile    | Shows only that pet’s sightings, grouped by device. Open a moment to correct the identification.                                                     |
 | Devices → device name | Shows activity on that device, grouped by pet, with a row for other movement. Dashed lines mark scheduled feed times when a saved plan is available. |
 
 Select a marker to preview a moment, then select the preview image to play it.
@@ -247,8 +247,8 @@ Turn it upright to bring back the camera name and controls.
 Tap **×** in landscape or **Close** in portrait to return to Devices. If the
 screen stays upright, check that your phone allows screen rotation.
 
-| Pets | Devices | Five moments in one group |
-| --- | --- | --- |
+| Pets                                                                | Devices                                                                | Five moments in one group                                                       |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | ![Home with a lane for each pet](docs/screenshots/android-pets.png) | ![Device lanes for the same day](docs/screenshots/android-devices.png) | ![Five playable clips for the selected pet](docs/screenshots/android-group.png) |
 
 These screenshots use a sample household and generated test video.

@@ -65,8 +65,8 @@ export async function checkInvitation(
   await page.goto(first.url);
   const register = (invitationId: string, address: string) =>
     page.request.post(origin + "/api/auth/sign-up/email", {
-      headers: {...headers, "x-niblie-invitation":invitationId},
-      data: { email:address, name:"Test relative", password },
+      headers: { ...headers, "x-niblie-invitation": invitationId },
+      data: { email: address, name: "Test relative", password },
     });
   expect((await register(first.id, email)).status()).toBe(403);
   await expect(
@@ -100,7 +100,9 @@ export async function checkInvitation(
         () => document.documentElement.scrollWidth - window.innerWidth,
       ),
     ).toBeLessThanOrEqual(1);
-  expect((await register(id, `wrong-${randomUUID()}@example.test`)).status()).toBe(403);
+  expect(
+    (await register(id, `wrong-${randomUUID()}@example.test`)).status(),
+  ).toBe(403);
   await page.goto(url);
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Set up family access" }).click();
@@ -125,9 +127,17 @@ export async function checkInvitation(
       })
     ).status(),
   ).toBe(403);
-  expect((await page.request.post(publicOrigin + "/api/auth/organization/accept-invitation", {
-    headers: {Origin:publicOrigin}, data:{invitationId:id},
-  })).status()).toBe(403);
+  expect(
+    (
+      await page.request.post(
+        publicOrigin + "/api/auth/organization/accept-invitation",
+        {
+          headers: { Origin: publicOrigin },
+          data: { invitationId: id },
+        },
+      )
+    ).status(),
+  ).toBe(403);
   await page.getByLabel("Confirm your password").fill(password);
   await button("Set up authenticator").click();
   await expect(page.locator(".qr svg")).toBeVisible();
@@ -161,9 +171,14 @@ export async function checkInvitation(
       })
     ).status(),
   ).toBe(400);
-  expect((await page.request.post(publicOrigin + "/api/v1/household", {
-    headers:publicHeaders, data:{name:"Unapproved household"},
-  })).status()).toBe(409);
+  expect(
+    (
+      await page.request.post(publicOrigin + "/api/v1/household", {
+        headers: publicHeaders,
+        data: { name: "Unapproved household" },
+      })
+    ).status(),
+  ).toBe(409);
   await button("Join household").click();
   await expect(page).toHaveURL(publicOrigin + "/app");
   const household = await page.request.get(publicOrigin + "/api/v1/household");
@@ -175,12 +190,22 @@ export async function checkInvitation(
   expect(
     (await owner.delete(`/api/v1/family/${id}`, { headers })).status(),
   ).toBe(404);
-  expect((await page.request.post(publicOrigin + "/api/v1/household", {
-    headers:publicHeaders, data:{name:"Unapproved household"},
-  })).status()).toBe(403);
-  expect((await page.request.post(publicOrigin + "/api/auth/organization/create", {
-    headers:publicHeaders, data:{name:"Unapproved household",slug:"unapproved"},
-  })).status()).toBe(403);
+  expect(
+    (
+      await page.request.post(publicOrigin + "/api/v1/household", {
+        headers: publicHeaders,
+        data: { name: "Unapproved household" },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await page.request.post(publicOrigin + "/api/auth/organization/create", {
+        headers: publicHeaders,
+        data: { name: "Unapproved household", slug: "unapproved" },
+      })
+    ).status(),
+  ).toBe(403);
   const second = await owner.post("/api/v1/family", {
     headers,
     data: { email: `second-${randomUUID()}@example.test`, role: "editor" },

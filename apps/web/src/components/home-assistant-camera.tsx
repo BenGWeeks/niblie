@@ -160,9 +160,11 @@ export function HomeAssistantCamera({
       </footer>
       <p className="camera-source-note">
         Home Assistant images refresh every 2 seconds without audio.{" "}
-        {device.recordMotion ? "Pausing this preview keeps animal and motion recording on." : device.recordSightings
-          ? "Pausing this preview keeps animal detection on."
-          : "Live view only."}
+        {device.recordMotion
+          ? "Pausing this preview keeps animal and motion recording on."
+          : device.recordSightings
+            ? "Pausing this preview keeps animal detection on."
+            : "Live view only."}
       </p>
     </CameraPanel>
   );

@@ -42,12 +42,16 @@ export function AuthForm({
       const email = String(form.get("email")).trim();
       const password = String(form.get("password"));
       if (register) {
-        if (!invitationId) throw new Error("Open your family invitation to continue.");
-        const result = await authClient.signUp.email({
-          email,
-          password,
-          name: String(form.get("name")),
-        }, { headers: { "x-niblie-invitation": invitationId } });
+        if (!invitationId)
+          throw new Error("Open your family invitation to continue.");
+        const result = await authClient.signUp.email(
+          {
+            email,
+            password,
+            name: String(form.get("name")),
+          },
+          { headers: { "x-niblie-invitation": invitationId } },
+        );
         if (result.error)
           throw new Error(result.error.message ?? "Could not create account.");
         router.push(authLink("/security", next));
@@ -179,7 +183,9 @@ export function AuthForm({
             </Link>
           </p>
         ) : (
-          <p className="auth-switch">New to Niblie? Open the invitation link from your family.</p>
+          <p className="auth-switch">
+            New to Niblie? Open the invitation link from your family.
+          </p>
         )}
       </div>
       <p className="auth-footnote">

@@ -65,7 +65,11 @@ export async function POST(
     ];
     if (!selected.length)
       throw new HttpError(400, "Upload packaging photos first.");
-    if (busy) throw new HttpError(429, "The local label reader is busy. Please try again shortly.");
+    if (busy)
+      throw new HttpError(
+        429,
+        "The local label reader is busy. Please try again shortly.",
+      );
     busy = true;
     acquired = true;
     const images = await Promise.all(

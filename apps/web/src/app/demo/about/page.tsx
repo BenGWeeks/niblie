@@ -40,9 +40,9 @@ export default function AboutNiblie() {
           <em>Their little world.</em>
         </h1>
         <p className="landing-copy">
-          Niblie is a private home for your PETLIBRO Granary camera,
-          recordings and animal profiles. From a cat’s midnight snack to the
-          goats’ breakfast club, keep their little moments together.
+          Niblie is a private home for your PETLIBRO Granary camera, recordings
+          and animal profiles. From a cat’s midnight snack to the goats’
+          breakfast club, keep their little moments together.
         </p>
         <div className="actions">
           <Button asChild>
@@ -215,7 +215,9 @@ export default function AboutNiblie() {
         Self-hosted local video storage. No PETLIBRO subscription is needed for
         the verified local camera connection. Manufacturer cloud services remain
         separate.
-        <Link href="/demo">See an example household <ArrowRight size={15} /></Link>
+        <Link href="/demo">
+          See an example household <ArrowRight size={15} />
+        </Link>
       </footer>
     </div>
   );

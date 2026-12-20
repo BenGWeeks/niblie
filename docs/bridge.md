@@ -66,6 +66,7 @@ in the private recordings directory. The camera protocol's SD implementation
 is still experimental and is not bundled into this first bridge.
 
 Community sources:
+
 - https://github.com/tannerln7/go2rtc
 - https://github.com/threethan/petlibro-local-camera
 - https://github.com/aerodomigue/petlibro_granary_local_relay

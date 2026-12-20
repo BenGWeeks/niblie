@@ -47,15 +47,13 @@ async function fixture() {
     await db
       .insert(schema.organization)
       .values({ id, name: id, slug: id, createdAt: now });
-    await db
-      .insert(schema.devices)
-      .values({
-        id,
-        householdId: id,
-        kind: "camera",
-        name: id,
-        createdAt: now,
-      });
+    await db.insert(schema.devices).values({
+      id,
+      householdId: id,
+      kind: "camera",
+      name: id,
+      createdAt: now,
+    });
   }
   return { client, db };
 }
@@ -63,21 +61,17 @@ async function fixture() {
 test("the waiting total outlives a full page, while skipped records stay available", async () => {
   const { db, client } = await fixture();
   try {
-    await db
-      .insert(recordings)
-      .values([
-        ...Array.from({ length: 105 }, (_, n) =>
-          row(String(n).padStart(3, "0")),
-        ),
-        row("other", "two"),
-        { ...row("none"), animalReview: "none" },
-        { ...row("reviewed"), identityReviewedAt: now },
-        { ...row("positive"), petIds: ["cat"] },
-        {
-          ...row("empty"),
-          recognition: { ...recognition, status: "uncertain", matches: [] },
-        },
-      ]);
+    await db.insert(recordings).values([
+      ...Array.from({ length: 105 }, (_, n) => row(String(n).padStart(3, "0"))),
+      row("other", "two"),
+      { ...row("none"), animalReview: "none" },
+      { ...row("reviewed"), identityReviewedAt: now },
+      { ...row("positive"), petIds: ["cat"] },
+      {
+        ...row("empty"),
+        recognition: { ...recognition, status: "uncertain", matches: [] },
+      },
+    ]);
     const page = (cursor?: { time: number; id: string }) =>
       db
         .select({ id: recordings.id, waiting: sql<number>`count(*) over ()` })

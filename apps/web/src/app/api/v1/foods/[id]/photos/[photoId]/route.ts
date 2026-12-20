@@ -63,7 +63,7 @@ export async function DELETE(request: Request, { params }: Context) {
     requireEditor(ctx.role);
     await db.delete(foodPhotos).where(eq(foodPhotos.id, photo.id));
     // File work is durable even if removal fails or the process stops here.
-    await drainPhotoCleanup().catch(()=>{});
+    await drainPhotoCleanup().catch(() => {});
     return Response.json({ deleted: true });
   } catch (e) {
     return apiError(e);
