@@ -1,9 +1,9 @@
+import { MediaScrollView } from "./ZoomSurface";
 import { useTranslate } from "./language";
 import { useState } from "react";
 import {
   Modal,
   Pressable,
-  ScrollView,
   Text,
   View,
   StyleSheet,
@@ -168,7 +168,7 @@ export function MomentList({
           onRequestClose={() => change()}
         >
           <SafeAreaView style={ui.page}>
-            <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+            <MediaScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
               <View style={[styles.line, { justifyContent: "space-between" }]}>
                 <Text style={[ui.title, { flexShrink: 1 }]}>
                   {sources.get(open.deviceId) ?? tr("Moment")}
@@ -201,7 +201,7 @@ export function MomentList({
                   }}
                 />
               )}
-            </ScrollView>
+            </MediaScrollView>
           </SafeAreaView>
         </Modal>
       )}

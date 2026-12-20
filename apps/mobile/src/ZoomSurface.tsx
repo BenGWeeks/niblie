@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -89,6 +90,31 @@ export function ZoomReset({ zoom, reset }: { zoom: Zoom; reset: () => void }) {
   );
 }
 
+// A native ScrollView can intercept vertical movement as soon as a second
+// finger lands, before React grants the child the responder. Let a pinch
+// finish, including separate lifts, then immediately restore normal scrolling.
+export function MediaScrollView(props: ComponentProps<typeof ScrollView>) {
+  const [pinching, setPinching] = useState(false);
+  return (
+    <ScrollView
+      {...props}
+      scrollEnabled={!pinching && props.scrollEnabled !== false}
+      onTouchStart={(e) => {
+        setPinching(e.nativeEvent.touches.length > 1);
+        props.onTouchStart?.(e);
+      }}
+      onTouchEnd={(e) => {
+        if (!e.nativeEvent.touches.length) setPinching(false);
+        props.onTouchEnd?.(e);
+      }}
+      onTouchCancel={(e) => {
+        setPinching(false);
+        props.onTouchCancel?.(e);
+      }}
+    />
+  );
+}
+
 export function ZoomSurface({
   children,
   toggle,
@@ -120,41 +146,46 @@ export function ZoomSurface({
         accessibilityRole="button"
         accessibilityLabel={label}
         onAccessibilityTap={toggle}
-        onStartShouldSetResponder={(e) =>
-          !!toggle || pinch.zoomed || e.nativeEvent.touches.length >= 2
-        }
-        onMoveShouldSetResponder={(e) => e.nativeEvent.touches.length >= 2}
-        onResponderGrant={(e) => {
-          const { pageX: x, pageY: y } = e.nativeEvent;
-          start.current = { x, y };
-          pinch.touch(e, true);
+        // Observe taps without taking one-finger drags from a scrolling page.
+        onTouchStart={(event) => {
+          pinch.touch(event, true);
+          const e = event.nativeEvent;
+          start.current =
+            e.touches.length === 1 ? { x: e.pageX, y: e.pageY } : null;
         }}
-        onResponderStart={(e) => {
-          if (e.nativeEvent.touches.length > 1) start.current = null;
-          pinch.touch(e);
-        }}
-        // A modal parent can claim the responder as the second finger lands.
-        onResponderTerminationRequest={(e) =>
-          e.nativeEvent.touches.length < 2 && !pinch.owned()
-        }
-        onResponderMove={(e) => {
+        onTouchMove={(event) => {
+          pinch.touch(event);
+          const e = event.nativeEvent;
           const p = start.current;
-          pinch.touch(e);
           if (
-            e.nativeEvent.touches.length > 1 ||
-            (p &&
-              Math.hypot(e.nativeEvent.pageX - p.x, e.nativeEvent.pageY - p.y) >
-                8)
+            e.touches.length > 1 ||
+            (p && Math.hypot(e.pageX - p.x, e.pageY - p.y) > 8)
           )
             start.current = null;
         }}
-        onResponderEnd={(e) => {
-          pinch.touch(e);
+        onTouchEnd={(event) => {
+          pinch.touch(event);
+          const e = event.nativeEvent;
+          const p = start.current;
+          start.current = null;
+          if (
+            p &&
+            !e.touches.length &&
+            Math.hypot(e.pageX - p.x, e.pageY - p.y) <= 8
+          )
+            toggle?.();
         }}
-        onResponderRelease={() => {
-          if (start.current) toggle?.();
+        onTouchCancel={() => {
           start.current = null;
         }}
+        onStartShouldSetResponder={(e) =>
+          pinch.zoomed || e.nativeEvent.touches.length >= 2
+        }
+        onMoveShouldSetResponder={(e) => e.nativeEvent.touches.length >= 2}
+        onResponderGrant={() => true}
+        onResponderTerminationRequest={(e) =>
+          e.nativeEvent.touches.length < 2 && !pinch.owned()
+        }
         onResponderTerminate={() => {
           start.current = null;
         }}
