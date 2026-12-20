@@ -1,5 +1,5 @@
 import { inferenceRequest } from "./retry";
-import { isGoat } from "./matching";
+import { isGoat } from "../../apps/web/src/lib/animal-species";
 export class TruncatedAppearanceResult extends Error {}
 
 const cropSpecies = [

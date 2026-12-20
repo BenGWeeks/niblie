@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import {
   modelVersion,
-  isGoat,
   goatCheckVersion,
   type Reference,
   type Preview,
 } from "./matching";
+import { isGoat, goatIds } from "../../apps/web/src/lib/animal-species";
 export type Animal = { id: string; species: string; breed: string | null };
 export type Clip = {
   id: string;
@@ -22,7 +22,7 @@ export type Clip = {
     excludedPetIds?: string[];
     retryRequested?: boolean;
     retryPreview?: Preview;
-    matches?: { preview?: Preview }[];
+    matches?: { petId: string; preview?: Preview }[];
   } | null;
 };
 export type Manifest = {
@@ -82,9 +82,13 @@ export class RetryQueue {
     pending: Clip[],
     referenceVersion: string,
     pipelineVersion: string,
-    onlyRecording?: string,
-    now = Date.now(),
+    {
+      onlyRecording,
+      now = Date.now(),
+      animals = [],
+    }: { onlyRecording?: string; now?: number; animals?: Animal[] } = {},
   ) {
+    const goats = new Set(goatIds(animals));
     for (const [id, { retryAt }] of this.failures)
       if (now > retryAt + 3600000) this.failures.delete(id);
     const eligible = pending.filter((clip) => {
@@ -102,7 +106,7 @@ export class RetryQueue {
         !!onlyRecording ||
         (previous.status === "matched" &&
           previous.pipelineVersion !== pipelineVersion &&
-          !!previous.matches?.some((m) => !m.preview)) ||
+          !!previous.matches?.some((m) => !m.preview || goats.has(m.petId))) ||
         (previous.status === "uncertain" &&
           previous.pipelineVersion !== pipelineVersion &&
           (previous.maxVisibleAnimals ?? 0) > 0 &&

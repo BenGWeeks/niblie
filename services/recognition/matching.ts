@@ -1,3 +1,5 @@
+import { isGoat } from "../../apps/web/src/lib/animal-species";
+
 export type Detection = {
   species: string;
   box: number[];
@@ -47,10 +49,6 @@ export function cosine(a: number[], b: number[]) {
   return a.reduce((sum, x, i) => sum + x * b[i], 0);
 }
 export const goatCheckVersion = "goat-crops-v1";
-
-export function isGoat(species: string) {
-  return /\bgoats?\b/i.test(species);
-}
 
 // The detector lacks a goat class. Its box can still locate a goat, but a
 // coarse quadruped label is never sufficient to assign that species.

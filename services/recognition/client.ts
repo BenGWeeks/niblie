@@ -9,11 +9,11 @@ import {
   type Reference,
   compatible,
   goatCheckVersion,
-  isGoat,
   possibleGoat,
   modelVersion,
   coherentReferences,
 } from "./matching";
+import { isGoat } from "../../apps/web/src/lib/animal-species";
 function endpoint() {
   const url = new URL(process.env.RECOGNITION_URL ?? "http://127.0.0.1:11436");
   if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))

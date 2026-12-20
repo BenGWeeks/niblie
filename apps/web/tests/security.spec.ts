@@ -1209,6 +1209,53 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
     ).toHaveLength(0);
     const revision = "a".repeat(64),
       olderRevision = "b".repeat(64);
+    const pipeline = "c".repeat(64);
+    const samePipelineQueue = async () =>
+      (
+        await (
+          await owner.get(
+            recognitionPath + `&revision=${revision}&pipeline=${pipeline}`,
+            { headers: recognitionHeaders },
+          )
+        ).json()
+      ).pending as { id: string }[];
+    await test.step("the bridge rechecks old goat suggestions even when a review photo exists", async () => {
+      const preview = {
+        frame: 1,
+        phase: "middle",
+        box: [10, 20, 80, 90],
+        detectionScore: 0.9,
+      };
+      const still = {
+        ...suggestion.recognition,
+        matches: [{ ...suggestion.recognition.matches[0], preview }],
+      };
+      const setGuess = (guess: object) =>
+        sqlite.execute({
+          sql: "UPDATE recording SET recognition=? WHERE id=?",
+          args: [JSON.stringify(guess), id],
+        });
+      const setSpecies = (species: string) =>
+        sqlite.execute({
+          sql: "UPDATE pet SET species=? WHERE id=?",
+          args: [species, petId],
+        });
+      const isPending = async () =>
+        (await samePipelineQueue()).some((r) => r.id === id);
+      try {
+        await setGuess(still);
+        expect(await isPending()).toBe(false);
+        await setSpecies("Pygmy goat");
+        expect(await isPending()).toBe(true);
+        await setGuess({ ...still, pipelineVersion: pipeline });
+        expect(await isPending()).toBe(false);
+        await setGuess({ ...still, reason: "Remaining guesses await review." });
+        expect(await isPending()).toBe(false);
+      } finally {
+        await setSpecies("Cat");
+        await setGuess(suggestion.recognition);
+      }
+    });
     const reject = {
       headers: { Origin: origin },
       data: {
@@ -1276,16 +1323,6 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
         rev !== revision,
       );
     }
-    const pipeline = "c".repeat(64);
-    const samePipelineQueue = async () =>
-      (
-        await (
-          await owner.get(
-            recognitionPath + `&revision=${revision}&pipeline=${pipeline}`,
-            { headers: recognitionHeaders },
-          )
-        ).json()
-      ).pending as { id: string }[];
     expect((await samePipelineQueue()).some((r) => r.id === id)).toBe(false);
     expect(
       (

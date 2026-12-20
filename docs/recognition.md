@@ -35,7 +35,14 @@ other pets are still required. The local model checks the species in the exact
 review crop and compares the markings with the approved photos before suggesting
 an identity. A species match alone cannot name an animal. A missed detection,
 a dark or distant subject, or several animals overlapping can leave a visit
-unidentified. Human confirmations and dismissals stay in place.
+unidentified. After an upgrade, pending goat suggestions are checked again
+even if they already have a review image. Human confirmations and dismissals
+stay in place.
+
+If the local model cannot screen the references, processing pauses for that
+device and retries. This can also delay other species on that device. Niblie
+keeps completed reference checks and waits for a complete library before
+suggesting identities.
 
 ## Photo review
 

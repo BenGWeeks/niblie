@@ -82,7 +82,7 @@ async function cycle(deviceId: string) {
     snapshot.pending,
     referenceVersion,
     pipelineVersion,
-    onlyRecording,
+    { onlyRecording, animals: snapshot.animals },
   );
   if (!pending.length) return;
 
