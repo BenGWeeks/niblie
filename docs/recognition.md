@@ -21,6 +21,22 @@ therefore a shared candidate family; individual identity still requires visual
 similarity and an appearance check. This is an experimental matcher, not a
 validated feeding controller. Similarity values are not probabilities.
 
+## Goat recognition
+
+The detector can find an animal while getting its species wrong. Its model has
+no goat category. When the profile species is Goat, Niblie asks the local vision
+model to classify the animal inside the proposed box. Only a single clear goat
+can become a reference. Changing the vision model causes these references to be
+checked again. Existing cat and dog references keep their cache.
+
+For camera footage, the matcher compares plausible four-legged animals against
+these examples. Repeated observations, a clear visual match and separation from
+other pets are still required. The local model checks the species in the exact
+review crop and compares the markings with the approved photos before suggesting
+an identity. A species match alone cannot name an animal. A missed detection,
+a dark or distant subject, or several animals overlapping can leave a visit
+unidentified. Human confirmations and dismissals stay in place.
+
 ## Photo review
 
 A suggestion can refer to a particular frame and bounding box. Niblie shows

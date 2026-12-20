@@ -1,4 +1,6 @@
 import { inferenceRequest } from "./retry";
+import { cropAnimal } from "./frames";
+import { classifyAnimalCrop } from "./verify";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -6,6 +8,9 @@ import {
   type Example,
   type Reference,
   compatible,
+  goatCheckVersion,
+  isGoat,
+  possibleGoat,
   modelVersion,
   coherentReferences,
 } from "./matching";
@@ -87,6 +92,7 @@ export async function gallery(
   let cached: {
     model: string;
     format?: number;
+    goatCheck?: string;
     examples: Example[];
     skipped: string[];
   } = { model: modelVersion, examples: [], skipped: [] };
@@ -94,6 +100,8 @@ export async function gallery(
     const old = JSON.parse(await readFile(path, "utf8"));
     if (old.model === modelVersion && old.format === 2) cached = old;
   } catch {}
+  const goatCheck =
+    goatCheckVersion + ":" + (process.env.LOCAL_VISION_MODEL ?? "qwen3.5:4b");
   const examples: Example[] = [],
     skipped: string[] = [];
   // Only successful independent entries can be reused. Checkpoint partial
@@ -102,6 +110,8 @@ export async function gallery(
     failure: unknown;
 
   for (const entry of entries) {
+    const goat = isGoat(entry.species);
+    const reusable = !goat || cached.goatCheck === goatCheck;
     const key =
         entry.id +
         ":" +
@@ -120,11 +130,11 @@ export async function gallery(
           e.source === entry.source &&
           e.version === entry.version,
       );
-    if (existing.length) {
+    if (reusable && existing.length) {
       examples.push(...existing);
       continue;
     }
-    if (cached.skipped.includes(key)) {
+    if (reusable && cached.skipped.includes(key)) {
       skipped.push(key);
       continue;
     }
@@ -133,27 +143,32 @@ export async function gallery(
       const bytes = await fetchImage(entry);
       if (!bytes?.length)
         throw Error("Recognition reference retrieval incomplete.");
-      const frames = await encode(
-        bytes.map((b) => Buffer.from(b).toString("base64")),
-      );
-      let added = 0;
+      const images = bytes.map((b) => Buffer.from(b).toString("base64"));
+      const frames = await encode(images);
+      const additions: Example[] = [];
       // A reviewed clip may contain multiple animals. Only unambiguous frames become examples.
-      frames.forEach((detections, frameIndex) => {
-        if (
-          detections.length !== 1 ||
-          !compatible(entry.species, detections[0].species)
-        )
-          return;
-        examples.push({
+      for (const [frameIndex, detections] of frames.entries()) {
+        if (detections.length !== 1) continue;
+        const detection = detections[0];
+        let detectedSpecies = detection.species;
+        if (goat) {
+          if (!possibleGoat(detection.species)) continue;
+          detectedSpecies = await classifyAnimalCrop(
+            await cropAnimal(images[frameIndex], detection.box),
+          );
+          if (detectedSpecies !== "goat") continue;
+        } else if (!compatible(entry.species, detection.species)) continue;
+        additions.push({
           ...entry,
           frameIndex,
-          box: detections[0].box,
-          embedding: detections[0].embedding,
-          detectedSpecies: detections[0].species,
+          box: detection.box,
+          embedding: detection.embedding,
+          detectedSpecies,
         });
-        added++;
-      });
-      if (!added) skipped.push(key);
+      }
+      // Publish a clip's examples only once every frame has been checked.
+      if (additions.length) examples.push(...additions);
+      else skipped.push(key);
     } catch (error) {
       failed = true;
       failure = error;
@@ -162,7 +177,13 @@ export async function gallery(
   const temporary = path + ".tmp";
   await writeFile(
     temporary,
-    JSON.stringify({ model: modelVersion, format: 2, examples, skipped }),
+    JSON.stringify({
+      model: modelVersion,
+      format: 2,
+      goatCheck,
+      examples,
+      skipped,
+    }),
     { mode: 0o600 },
   );
   await rename(temporary, path);

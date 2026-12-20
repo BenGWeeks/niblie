@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  compatible,
   matchFrames,
   matchWithEvidence,
   matchMoment,
@@ -231,4 +232,41 @@ test("a strong single reference still needs three distinct qualifying frames", (
   expect(evidence.get("cat")?.observations.map((o) => o.frameIndex)).toEqual([
     0, 2, 3,
   ]);
+});
+
+test("a verified goat can match repeated quadruped proposals without conflating sheep and goats", () => {
+  const goats = ["a", "b"].map((id) => ({
+    ...example(id, "goat-a", 0),
+    species: "Pygmy goat",
+    detectedSpecies: "goat",
+  }));
+  const cameras = (species: string) => [
+    [{ ...detection(0), species }],
+    [{ ...detection(0), species }],
+  ];
+  expect(compatible("Goat", "sheep")).toBe(false);
+  for (const label of ["dog", "cat", "sheep", "cow", "horse", "goat"]) {
+    expect(
+      matchFrames(cameras(label), goats).matches.map((m) => m.petId),
+    ).toEqual(["goat-a"]);
+  }
+  for (const label of ["bird", "person", "unknown"]) {
+    expect(matchFrames(cameras(label), goats).matches).toEqual([]);
+  }
+  expect(
+    matchFrames(
+      cameras("sheep"),
+      goats.map((g) => ({ ...g, detectedSpecies: "sheep" })),
+    ).matches,
+  ).toEqual([]);
+  expect(
+    matchFrames(cameras("cat"), [...goats, example("c", "cat-a", 0)]).matches,
+  ).toEqual([]);
+  expect(matchFrames(cameras("dog"), goats.slice(0, 1)).matches).toEqual([]);
+  expect(
+    matchFrames(
+      cameras("cat"),
+      goats.map((g) => ({ ...g, embedding: vector(2) })),
+    ).matches,
+  ).toEqual([]);
 });

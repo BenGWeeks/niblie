@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gallery } from "./client";
@@ -68,7 +68,7 @@ test("gallery correction relabels the reference cache and revoked approvals remo
     expect(next[0].petId).toBe(corrected.petId);
     expect(callCount()).toBe(2);
     expect(
-      await gallery(device, [{ ...corrected, species: "Goat" }], fetchImage),
+      await gallery(device, [{ ...corrected, species: "Horse" }], fetchImage),
     ).toEqual([]);
     expect((await gallery(device, [corrected], fetchImage))[0].petId).toBe(
       corrected.petId,
@@ -132,3 +132,77 @@ test("unavailable reference retrieval is retried rather than cached as complete"
     else process.env.RECOGNITION_CACHE_DIR = previous;
   }
 });
+
+test("goat checks revisit legacy skipped photos, isolate cache updates and retry failed verification", () =>
+  withGallery(async (callCount) => {
+    const device = crypto.randomUUID();
+    const file = join(process.env.RECOGNITION_CACHE_DIR!, device + ".json");
+    const cat: Reference = {
+      id: "cat",
+      petId: "first",
+      species: "Cat",
+      source: "gallery",
+      version: "image",
+    };
+    const goat: Reference = {
+      ...cat,
+      id: "goat",
+      petId: "second",
+      species: "Goat",
+    };
+    const image = Buffer.concat([
+      Buffer.from("P6\n120 120\n255\n"),
+      Buffer.alloc(120 * 120 * 3, 100),
+    ]);
+    const photo = async () => [image];
+    const prior = process.env.LOCAL_VISION_URL;
+    const priorModel = process.env.LOCAL_VISION_MODEL;
+    let requests = 0;
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch() {
+        requests++;
+        if (requests === 1) return new Response("", { status: 500 });
+        return Response.json({
+          message: {
+            content: JSON.stringify({
+              species: requests === 2 ? "goat" : "cat",
+            }),
+          },
+        });
+      },
+    });
+    try {
+      process.env.LOCAL_VISION_URL = "http://127.0.0.1:" + server.port;
+      process.env.LOCAL_VISION_MODEL = "test-a";
+      await gallery(device, [cat], photo);
+      const legacy = JSON.parse(await readFile(file, "utf8"));
+      delete legacy.goatCheck;
+      legacy.skipped.push("goat:second:Goat:gallery:image");
+      await writeFile(file, JSON.stringify(legacy));
+      await expect(gallery(device, [cat, goat], photo)).rejects.toThrow(
+        "species verifier unavailable",
+      );
+      expect(callCount()).toBe(2);
+      const next = await gallery(device, [cat, goat], photo);
+      expect(next.map((e) => e.detectedSpecies)).toEqual(["cat", "goat"]);
+      expect(callCount()).toBe(3);
+      expect(await gallery(device, [cat, goat], photo)).toEqual(next);
+      expect(requests).toBe(2);
+      process.env.LOCAL_VISION_MODEL = "test-b";
+      expect(
+        (await gallery(device, [cat, goat], photo)).map((e) => e.petId),
+      ).toEqual(["first"]);
+      expect(callCount()).toBe(4);
+      expect(requests).toBe(3);
+      expect(await gallery(device, [], photo)).toEqual([]);
+      expect((await readFile(file, "utf8")).includes("second")).toBe(false);
+    } finally {
+      server.stop(true);
+      if (prior === undefined) delete process.env.LOCAL_VISION_URL;
+      else process.env.LOCAL_VISION_URL = prior;
+      if (priorModel === undefined) delete process.env.LOCAL_VISION_MODEL;
+      else process.env.LOCAL_VISION_MODEL = priorModel;
+    }
+  }));

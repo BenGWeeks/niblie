@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { modelVersion, type Reference, type Preview } from "./matching";
+import {
+  modelVersion,
+  isGoat,
+  goatCheckVersion,
+  type Reference,
+  type Preview,
+} from "./matching";
 export type Animal = { id: string; species: string; breed: string | null };
 export type Clip = {
   id: string;
@@ -45,6 +51,9 @@ export function versions(
     .update(
       JSON.stringify([
         "supporting-crops-v3-still",
+        ...(references.some((r) => isGoat(r.species))
+          ? [goatCheckVersion]
+          : []),
         modelVersion,
         appearanceModel,
         descriptions,
