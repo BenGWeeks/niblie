@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import useSWR from "swr";
 import Image from "next/image";
@@ -21,6 +23,8 @@ export function MomentKeyframes({
   id: string;
   onSeek: (seconds: number) => void;
 }) {
+  const tr = useTranslate();
+
   const url = `/api/v1/recordings/${id}/frames`;
   const { data, error } = useSWR(url, load, { revalidateOnFocus: false });
   const [loaded, setLoaded] = useState<number[]>([]);
@@ -35,18 +39,22 @@ export function MomentKeyframes({
   );
   const result = analysed?.frames ?? frames;
   return (
-    <section className="moment-keyframes" aria-label="Moment keyframes">
+    <section className="moment-keyframes" aria-label={tr("Moment keyframes")}>
       {error ? (
-        <p role="alert">Keyframes unavailable</p>
+        <p role="alert">{tr("Keyframes unavailable")}</p>
       ) : !data ? (
-        <p role="status">Loading keyframes…</p>
+        <p role="status">{tr("Loading keyframes…")}</p>
       ) : (
         <div className="keyframe-strip">
           {result.map((f) => (
             <button
               key={f.index}
               type="button"
-              aria-label={`Jump to ${f.seconds.toFixed(1)} seconds${f.label ? ", " + f.label : ""}`}
+              aria-label={tr(
+                "Jump to {0} seconds{1}",
+                f.seconds.toFixed(1),
+                f.label ? ", " + f.label : "",
+              )}
               onClick={() => onSeek(f.seconds)}
             >
               <Image
@@ -76,7 +84,7 @@ export function MomentKeyframes({
                       },
                       1000 * (attempts + 1),
                     );
-                  } else image.alt = "Preview unavailable";
+                  } else image.alt = tr("Preview unavailable");
                 }}
               />
               <time>
@@ -89,11 +97,11 @@ export function MomentKeyframes({
         </div>
       )}
       {result.some((f) => f.source === "ai") ? (
-        <small>AI estimates from sampled frames</small>
+        <small>{tr("AI estimates from sampled frames")}</small>
       ) : failed ? (
-        <small>AI labels unavailable</small>
+        <small>{tr("AI labels unavailable")}</small>
       ) : analyse ? (
-        <small role="status">Checking who appears…</small>
+        <small role="status">{tr("Checking who appears…")}</small>
       ) : null}
     </section>
   );

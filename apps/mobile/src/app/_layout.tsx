@@ -1,4 +1,5 @@
 import "../local-notifications-task";
+import { LanguageProvider } from "../language";
 import { opaque } from "../local-notifications-state";
 import { useEffect, useRef } from "react";
 import { Stack, useRouter } from "expo-router";
@@ -28,5 +29,9 @@ export default function Layout() {
     );
     clearLastNotificationResponse();
   }, [response, router]);
-  return <Stack screenOptions={{ headerShown: false, animation: "fade" }} />;
+  return (
+    <LanguageProvider>
+      <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+    </LanguageProvider>
+  );
 }

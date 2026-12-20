@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect, useState } from "react";
 import { Alert, AppState, Pressable, Text, View } from "react-native";
 import type {
@@ -19,6 +20,8 @@ export function ManualFeed({
   formats: DateFormats;
   onUpdate: () => void;
 }) {
+  const tr = useTranslate();
+
   const path = "/api/v1/devices/" + deviceId + "/dispense";
   const { data, error, refresh } = useResource<FeedControls>(path);
   const { busy, begin, finish } = useSubmission();
@@ -64,7 +67,9 @@ export function ManualFeed({
         : { action: "checked", id: check?.id, bowlChecked: true };
       const result = await post<FeedReceipt>(body);
       setMessage(
-        check ? "Bowl check recorded. No food was requested." : result.summary,
+        check
+          ? tr("Bowl check recorded. No food was requested.")
+          : result.summary,
       );
       setPortions(1);
     } catch (e) {
@@ -72,8 +77,10 @@ export function ManualFeed({
         e instanceof ApiError && e.status < 500
           ? e.message
           : check
-            ? "Couldn’t save this check."
-            : "Delivery unconfirmed. Check the bowl before sending more food.",
+            ? tr("Couldn’t save this check.")
+            : tr(
+                "Delivery unconfirmed. Check the bowl before sending more food.",
+              ),
       );
     } finally {
       onUpdate();
@@ -88,12 +95,14 @@ export function ManualFeed({
     try {
       if (check) {
         Alert.alert(
-          "Have you checked the bowl?",
-          "Check the bowl, hopper and feeder in person. This clears the hold without sending food or changing the report.",
+          tr("Have you checked the bowl?"),
+          tr(
+            "Check the bowl, hopper and feeder in person. This clears the hold without sending food or changing the report.",
+          ),
           [
-            { text: "Cancel", style: "cancel", onPress: finish },
+            { text: tr("Cancel"), style: "cancel", onPress: finish },
             {
-              text: "I checked the bowl",
+              text: tr("I checked the bowl"),
               onPress: () => void submit(undefined, check),
             },
           ],
@@ -110,21 +119,26 @@ export function ManualFeed({
         return;
       }
       Alert.alert(
-        review.emptyHopper ? "Run the motor once?" : "Dispense food now?",
+        review.emptyHopper
+          ? tr("Run the motor once?")
+          : tr("Dispense food now?"),
         review.deviceName +
           "\n" +
           review.description +
           (review.emptyHopper
-            ? "\n\nThis sends a real one-portion command. Any food left in the feeder may come out."
-            : "\n\nThis won’t change the feeding schedule."),
+            ? "\n\n" +
+              tr(
+                "This sends a real one-portion command. Any food left in the feeder may come out.",
+              )
+            : "\n\n" + tr("This won’t change the feeding schedule.")),
         [
-          { text: "Cancel", style: "cancel", onPress: finish },
+          { text: tr("Cancel"), style: "cancel", onPress: finish },
           {
             text: review.emptyHopper
-              ? "Run motor once"
-              : "Dispense " +
-                review.portions +
-                (review.portions === 1 ? " portion" : " portions"),
+              ? tr("Run motor once")
+              : review.portions === 1
+                ? tr("Dispense 1 portion")
+                : tr("Dispense {0} portions", review.portions),
             onPress: () => void submit(review),
           },
         ],
@@ -134,7 +148,7 @@ export function ManualFeed({
       setProblem(
         e instanceof ApiError
           ? e.message
-          : "Couldn’t review this feed. No request sent.",
+          : tr("Couldn’t review this feed. No request sent."),
       );
       finish();
       await refresh();
@@ -143,24 +157,28 @@ export function ManualFeed({
 
   return (
     <View style={ui.stack}>
-      <Text style={ui.link}>Dispense food</Text>
+      <Text style={ui.link}>{tr("Dispense food")}</Text>
       {error ? (
-        <Text style={ui.error}>Feeder controls unavailable.</Text>
+        <Text style={ui.error}>{tr("Feeder controls unavailable.")}</Text>
       ) : !data ? (
-        <Text style={ui.muted}>Checking local control…</Text>
+        <Text style={ui.muted}>{tr("Checking local control…")}</Text>
       ) : data.ready ? (
         <>
           {!!data.supervisedUntil && (
             <Text style={ui.muted}>
               {data.emptyHopper
-                ? "Empty hopper test · Check that the hopper is empty before you run the motor."
-                : "Supervised test · One request only. Check the bowl after dispensing."}
+                ? tr(
+                    "Empty hopper test · Check that the hopper is empty before you run the motor.",
+                  )
+                : tr(
+                    "Supervised test · One request only. Check the bowl after dispensing.",
+                  )}
             </Text>
           )}
           <View style={ui.row}>
             {data.maxPortions > 1 && (
               <Action
-                label="Remove one portion"
+                label={tr("Remove one portion")}
                 title="−"
                 disabled={busy || count <= 1}
                 onPress={() => setPortions(count - 1)}
@@ -168,12 +186,13 @@ export function ManualFeed({
             )}
             <Text>
               {data.emptyHopper
-                ? "One motor cycle"
-                : count + (count === 1 ? " portion" : " portions")}
+                ? tr("One motor cycle")
+                : count +
+                  (count === 1 ? " " + tr("portion") : " " + tr("portions"))}
             </Text>
             {data.maxPortions > 1 && (
               <Action
-                label="Add one portion"
+                label={tr("Add one portion")}
                 title="+"
                 disabled={busy || count >= data.maxPortions}
                 onPress={() => setPortions(count + 1)}
@@ -182,9 +201,10 @@ export function ManualFeed({
             <Text style={ui.muted}>
               {data.gramsPerPortion === null
                 ? data.emptyHopper
-                  ? "No food loaded"
-                  : "Weight unknown"
-                : "About " +
+                  ? tr("No food loaded")
+                  : tr("Weight unknown")
+                : tr("About") +
+                  " " +
                   Number((count * data.gramsPerPortion).toFixed(2)) +
                   " g"}
             </Text>
@@ -192,10 +212,10 @@ export function ManualFeed({
           <Action
             title={
               busy
-                ? "Please wait…"
+                ? tr("Please wait…")
                 : data.emptyHopper
-                  ? "Review motor test"
-                  : "Review feed"
+                  ? tr("Review motor test")
+                  : tr("Review feed")
             }
             primary
             disabled={busy}
@@ -217,14 +237,16 @@ export function ManualFeed({
             ]}
           >
             <Text style={ui.link}>
-              {showLink ? "Hide connection details" : "Connection details"}
+              {showLink
+                ? tr("Hide connection details")
+                : tr("Connection details")}
             </Text>
             <Text style={data.link.state === "offline" ? ui.error : ui.muted}>
               {data.link.state === "online"
-                ? "Online"
+                ? tr("Online")
                 : data.link.state === "offline"
-                  ? "Offline"
-                  : "Unverified"}
+                  ? tr("Offline")
+                  : tr("Unverified")}
             </Text>
           </Pressable>
           {showLink && (
@@ -232,18 +254,18 @@ export function ManualFeed({
               <Text style={ui.muted}>
                 Home Assistant ·{" "}
                 {data.link.checkedAt
-                  ? "Checked " + formats.dateTime(data.link.checkedAt)
-                  : "Check unavailable"}
+                  ? tr("Checked") + " " + formats.dateTime(data.link.checkedAt)
+                  : tr("Check unavailable")}
               </Text>
               <Text style={ui.muted}>
-                Last output report ·{" "}
+                {tr("Last output report ·")}{" "}
                 {data.link.lastOutput
                   ? data.link.lastOutput.summary +
                     " · " +
                     formats.dateTime(data.link.lastOutput.at)
                   : data.link.state === "online"
-                    ? "No output reported yet"
-                    : "Report unavailable"}
+                    ? tr("No output reported yet")
+                    : tr("Report unavailable")}
               </Text>
             </View>
           )}
@@ -260,20 +282,20 @@ export function ManualFeed({
       {!!current && (
         <Text style={current.needsCheck ? ui.error : ui.muted}>
           {formats.dateTime(current.requestedAt)} · {current.summary}
-          {current.purpose === "empty-test" ? " · No food loaded" : ""}
-          {current.checkedAt ? " · Bowl checked" : ""}
+          {current.purpose === "empty-test" ? " " + tr("· No food loaded") : ""}
+          {current.checkedAt ? " " + tr("· Bowl checked") : ""}
         </Text>
       )}
       {current?.needsCheck && (
         <Action
-          title="Record bowl check"
+          title={tr("Record bowl check")}
           disabled={busy}
           onPress={() => void reviewFeed(current)}
         />
       )}
       {(error || (data && !data.ready)) && (
         <Action
-          title="Refresh feeder status"
+          title={tr("Refresh feeder status")}
           disabled={busy}
           onPress={() => void refresh()}
         />

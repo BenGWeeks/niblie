@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { WeighedFoodSample } from "./weighed-food-sample";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -32,6 +34,8 @@ export function DeviceFood({
   editable: boolean;
   deviceName?: string;
 }) {
+  const tr = useTranslate();
+
   const {
     data: library,
     mutate: reloadFoods,
@@ -71,7 +75,7 @@ export function DeviceFood({
       body: JSON.stringify({ foodId: foodId || null, calibrationId }),
     });
     if (!r.ok)
-      throw new Error((await r.json()).error ?? "Could not save food.");
+      throw new Error((await r.json()).error ?? tr("Could not save food."));
     await refreshAssignment();
   }
   async function action(fn: () => Promise<void>) {
@@ -80,30 +84,32 @@ export function DeviceFood({
     setNotice("");
     try {
       await fn();
-      setNotice("Food saved for this device.");
+      setNotice(tr("Food saved for this device."));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save food.");
+      setError(e instanceof Error ? e.message : tr("Could not save food."));
     } finally {
       setBusy(false);
     }
   }
   return (
-    <section className="device-food" aria-label="Currently feeding">
+    <section className="device-food" aria-label={tr("Currently feeding")}>
       <div className="profile-section-heading">
         <h3>
-          <Wheat size={18} /> Currently feeding
+          <Wheat size={18} /> {tr("Currently feeding")}
         </h3>
       </div>
       {foodError || historyError ? (
-        <p role="alert">Could not load food settings. Refresh to try again.</p>
+        <p role="alert">
+          {tr("Could not load food settings. Refresh to try again.")}
+        </p>
       ) : (
         <>
           {editable ? (
             <div className="food-selection-row">
               <label>
-                Food in this feeder
+                {tr("Food in this feeder")}
                 <select
-                  aria-label="Food in this feeder"
+                  aria-label={tr("Food in this feeder")}
                   disabled={busy || !library || !history}
                   value={current?.foodId ?? ""}
                   onChange={(e) => {
@@ -116,7 +122,7 @@ export function DeviceFood({
                     );
                   }}
                 >
-                  <option value="">No food selected</option>
+                  <option value="">{tr("No food selected")}</option>
                   {foods.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name}
@@ -128,7 +134,7 @@ export function DeviceFood({
               <Button
                 size="icon"
                 variant="outline"
-                aria-label="Add a food"
+                aria-label={tr("Add a food")}
                 onClick={() => {
                   setError("");
                   setCalibrate(false);
@@ -139,24 +145,25 @@ export function DeviceFood({
               </Button>
             </div>
           ) : (
-            <p>{food?.name ?? "No food selected"}</p>
+            <p>{food?.name ?? tr("No food selected")}</p>
           )}
           <p>
             <Link
               href={food ? `/app/foods/${food.id}` : "/app/foods"}
               className="section-link"
             >
-              {food ? "Packaging & nutrition" : "Manage food library"} →
+              {food ? tr("Packaging & nutrition") : tr("Manage food library")} →
             </Link>
           </p>
           {calibration ? (
             <p className="food-calibration-summary">
-              {calibration.sampleGrams} g = {calibration.samplePieces} biscuits
-              · approximately {calibration.gramsPerPiece.toFixed(3)} g each
+              {calibration.sampleGrams} g = {calibration.samplePieces}{" "}
+              {tr("biscuits · approximately")}{" "}
+              {calibration.gramsPerPiece.toFixed(3)} {tr("g each")}
             </p>
           ) : (
             <p className="food-calibration-summary">
-              Biscuit weight has not been calibrated for this selection.
+              {tr("Biscuit weight has not been calibrated for this selection.")}
             </p>
           )}
         </>
@@ -188,7 +195,7 @@ export function DeviceFood({
         className="move-photo-dialog"
         aria-labelledby={`food-heading-${id}`}
       >
-        <h2 id={`food-heading-${id}`}>Add a food</h2>
+        <h2 id={`food-heading-${id}`}>{tr("Add a food")}</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -210,7 +217,7 @@ export function DeviceFood({
               });
               const created = await r.json();
               if (!r.ok)
-                throw new Error(created.error ?? "Could not add food.");
+                throw new Error(created.error ?? tr("Could not add food."));
               await reloadFoods();
               await assign(created.foodId, created.calibrationId);
               dialog.current?.close();
@@ -218,16 +225,16 @@ export function DeviceFood({
           }}
         >
           <label>
-            Food name
+            {tr("Food name")}
             <input
               name="name"
               maxLength={100}
               required
-              placeholder="e.g. Chicken adult biscuits"
+              placeholder={tr("e.g. Chicken adult biscuits")}
             />
           </label>
           <label>
-            Brand (optional)
+            {tr("Brand (optional)")}
             <input name="brand" maxLength={100} />
           </label>
           <label className="food-calibrate-toggle">
@@ -236,14 +243,15 @@ export function DeviceFood({
               checked={calibrate}
               onChange={(e) => setCalibrate(e.target.checked)}
             />{" "}
-            Add a weighed and counted sample
+            {tr("Add a weighed and counted sample")}
           </label>
           {calibrate && (
             <>
               <WeighedFoodSample />
               <p>
-                Weigh and count a sample of this food. This does not dispense
-                food.
+                {tr(
+                  "Weigh and count a sample of this food. This does not dispense food.",
+                )}
               </p>
             </>
           )}
@@ -259,10 +267,10 @@ export function DeviceFood({
               disabled={busy}
               onClick={() => dialog.current?.close()}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button disabled={busy}>
-              {busy ? "Saving…" : "Add and use food"}
+              {busy ? tr("Saving…") : tr("Add and use food")}
             </Button>
           </div>
         </form>

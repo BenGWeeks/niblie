@@ -58,9 +58,12 @@ export function cameraKindsFor(clip: Recording): CameraKind[] {
   if (kinds.size > 1) kinds.delete("motion");
   return kinds.size ? cameraKinds.filter((k) => kinds.has(k)) : ["motion"];
 }
-export function cameraSubjects(clip: Recording) {
+export function cameraSubjects(
+  clip: Recording,
+  translate: (label: string) => string = (label) => label,
+) {
   return cameraKindsFor(clip)
     .filter((k) => k === "person" || k === "vehicle")
-    .map((k) => (k === "person" ? "Person" : "Vehicle"))
+    .map((k) => translate(k === "person" ? "Person" : "Vehicle"))
     .join(" · ");
 }

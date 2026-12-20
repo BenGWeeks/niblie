@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import Link from "next/link";
 import { MomentGrid } from "./moment-grid";
 import type { Pet, Recording } from "@/lib/types";
@@ -15,13 +17,19 @@ export function PetMoments({
   editable: boolean;
   onSaved: () => Promise<unknown>;
 }) {
+  const tr = useTranslate();
+
   return (
     <div>
-      <h2>{name}’s moments</h2>
+      <h2>
+        {name}
+        {tr("’s moments")}
+      </h2>
       {!recordings.length ? (
         <p>
-          No moments identified yet. <Link href="/app">Browse Today</Link> to
-          add an identity.
+          {tr("No moments identified yet.")}{" "}
+          <Link href="/app">{tr("Browse Today")}</Link>{" "}
+          {tr("to add an identity.")}
         </p>
       ) : (
         <MomentGrid

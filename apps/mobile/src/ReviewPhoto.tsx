@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -29,6 +30,8 @@ function SwipeHint({
   manual: boolean;
   save: (decision: Answer) => void;
 }) {
+  const tr = useTranslate();
+
   const opacity = useAnimatedValue(1);
   const shift = useAnimatedValue(0);
   const [visible, setVisible] = useState(true);
@@ -99,11 +102,11 @@ function SwipeHint({
         <Pressable
           style={styles.target}
           accessibilityRole="button"
-          accessibilityLabel="No, reject this photo suggestion"
+          accessibilityLabel={tr("No, reject this photo suggestion")}
           onPress={() => save("reject")}
         >
           <ArrowLeft size={23} color="white" />
-          <Text style={styles.guide}>No</Text>
+          <Text style={styles.guide}>{tr("No")}</Text>
         </Pressable>
         <View style={styles.dash} pointerEvents="none" />
         <Animated.View
@@ -116,15 +119,15 @@ function SwipeHint({
         <Pressable
           style={styles.target}
           accessibilityRole="button"
-          accessibilityLabel="Yes, confirm this animal in the photo"
+          accessibilityLabel={tr("Yes, confirm this animal in the photo")}
           onPress={() => save("confirm")}
         >
-          <Text style={styles.guide}>Yes</Text>
+          <Text style={styles.guide}>{tr("Yes")}</Text>
           <ArrowRight size={23} color="white" />
         </Pressable>
       </View>
       <Text pointerEvents="none" style={styles.guide}>
-        Swipe the photo to answer
+        {tr("Swipe the photo to answer")}
       </Text>
     </Animated.View>
   );
@@ -149,6 +152,8 @@ export function ReviewPhoto({
   onReady: (ready: boolean) => void;
   reload: () => void;
 }) {
+  const tr = useTranslate();
+
   const start = useRef<{ x: number; y: number } | null>(null);
   const offset = useAnimatedValue(0);
   const [scene, setScene] = useState(false);
@@ -176,11 +181,13 @@ export function ReviewPhoto({
     <View style={styles.clip}>
       <Animated.View
         accessible
-        accessibilityLabel="Review this animal in the still"
-        accessibilityHint="Swipe left for no or right for yes, or use Show swipe guide for buttons."
+        accessibilityLabel={tr("Review this animal in the still")}
+        accessibilityHint={tr(
+          "Swipe left for no or right for yes, or use Show swipe guide for buttons.",
+        )}
         accessibilityActions={[
-          { name: "confirm", label: "Yes, confirm this photo" },
-          { name: "reject", label: "No, try another match" },
+          { name: "confirm", label: tr("Yes, confirm this photo") },
+          { name: "reject", label: tr("No, try another match") },
         ]}
         onAccessibilityAction={({ nativeEvent: { actionName } }) => {
           if (ready && (actionName === "confirm" || actionName === "reject"))
@@ -233,7 +240,9 @@ export function ReviewPhoto({
         <AnimalPhoto
           key={path}
           label={
-            scene ? "Selected animal in the full photo" : "Animal close-up"
+            scene
+              ? tr("Selected animal in the full photo")
+              : tr("Animal close-up")
           }
           path={path}
           style={styles.image}
@@ -262,7 +271,7 @@ export function ReviewPhoto({
             },
           ]}
         >
-          No
+          {tr("No")}
         </Animated.Text>
         <Animated.Text
           pointerEvents="none"
@@ -279,12 +288,14 @@ export function ReviewPhoto({
             },
           ]}
         >
-          Yes
+          {tr("Yes")}
         </Animated.Text>
       </Animated.View>
       {failed ? (
         <View style={styles.failure}>
-          <Text style={styles.guide}>This photo couldn’t be loaded.</Text>
+          <Text style={styles.guide}>
+            {tr("This photo couldn’t be loaded.")}
+          </Text>
           <Pressable
             accessibilityRole="button"
             style={styles.toggle}
@@ -294,7 +305,7 @@ export function ReviewPhoto({
               reload();
             }}
           >
-            <Text style={styles.caption}>Reload review</Text>
+            <Text style={styles.caption}>{tr("Reload review")}</Text>
           </Pressable>
         </View>
       ) : (
@@ -302,7 +313,9 @@ export function ReviewPhoto({
           <View style={styles.tools} pointerEvents="box-none">
             <View pointerEvents="none" style={styles.toggle}>
               <ImageIcon size={16} color="white" />
-              <Text style={styles.caption}>Still · {at}</Text>
+              <Text style={styles.caption}>
+                {tr("Still ·")} {at}
+              </Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -322,7 +335,7 @@ export function ReviewPhoto({
                 <Scan size={16} color="white" />
               )}
               <Text style={styles.caption}>
-                {scene ? "Close-up" : "Full frame"}
+                {scene ? tr("Close-up") : tr("Full frame")}
               </Text>
             </Pressable>
           </View>

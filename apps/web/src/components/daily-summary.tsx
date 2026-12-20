@@ -1,9 +1,13 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import useSWR from "swr";
 import { HeartPulse, Sparkles, PawPrint } from "lucide-react";
 import { useDates } from "./date-preferences";
 
 function Highlight({ text }: { text: string | null }) {
+  const tr = useTranslate();
+
   if (!text) return null;
   return (
     <p>
@@ -12,7 +16,7 @@ function Highlight({ text }: { text: string | null }) {
         size={15}
         aria-hidden="true"
       />{" "}
-      <strong>AI highlight</strong> · {text}
+      <strong>{tr("AI highlight")}</strong> · {text}
     </p>
   );
 }
@@ -21,6 +25,8 @@ export const summaryKey = (id: string, zone: string) =>
   `/api/v1/pets/${id}/summary?timeZone=${encodeURIComponent(zone)}`;
 
 export function DailySummary({ id }: { id: string }) {
+  const tr = useTranslate();
+
   const { preferences, date } = useDates();
   const { data, error } = useSWR<{
     day: string;
@@ -43,8 +49,10 @@ export function DailySummary({ id }: { id: string }) {
       <section className="profile-panel">
         <p role="status">
           {error
-            ? "Summaries unavailable. Your records are still available below."
-            : "Preparing today’s summaries…"}
+            ? tr(
+                "Summaries unavailable. Your records are still available below.",
+              )
+            : tr("Preparing today’s summaries…")}
         </p>
       </section>
     );
@@ -53,7 +61,7 @@ export function DailySummary({ id }: { id: string }) {
     <div className="pet-summaries">
       <section className="profile-panel daily-summary">
         <h2>
-          <PawPrint size={18} /> Daily summary
+          <PawPrint size={18} /> {tr("Daily summary")}
           <small>{date(data.day)}</small>
         </h2>
         <p>{data.summary}</p>
@@ -61,13 +69,13 @@ export function DailySummary({ id }: { id: string }) {
       </section>
       <section className="profile-panel daily-summary">
         <h2>
-          <HeartPulse size={18} /> Health summary
+          <HeartPulse size={18} /> {tr("Health summary")}
           <small>{date(data.day)}</small>
         </h2>
         <p>{data.health}</p>
         <Highlight text={data.healthHighlight} />
         <p>
-          <strong>Nutrition</strong> · {data.nutrition}
+          <strong>{tr("Nutrition")}</strong> · {data.nutrition}
         </p>
       </section>
     </div>

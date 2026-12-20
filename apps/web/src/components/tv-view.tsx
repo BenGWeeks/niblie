@@ -1,4 +1,5 @@
 "use client";
+import { useTranslate } from "@/components/language";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -60,6 +61,8 @@ export function TvView({
   recordings: number;
   demo: boolean;
 }) {
+  const tr = useTranslate();
+
   const root = useRef<HTMLElement>(null);
   const exit = useRef<HTMLAnchorElement>(null);
   const [selected, setSelected] = useState<Device | null>(null);
@@ -105,20 +108,22 @@ export function TvView({
     <main className="tv-view" ref={root}>
       <header>
         <BrandLogo />
-        <h1>TV view</h1>
+        <h1>{tr("TV view")}</h1>
         <Button variant="outline" asChild>
           <Link ref={exit} href={prefix + "/devices"}>
-            <ArrowLeft size={18} /> Exit TV view
+            <ArrowLeft size={18} /> {tr("Exit TV view")}
           </Link>
         </Button>
       </header>
       {demo && (
         <p className="tv-sample">
-          You’re looking around a sample home. Cameras here are illustrative.
+          {tr(
+            "You’re looking around a sample home. Cameras here are illustrative.",
+          )}
         </p>
       )}
       {cameras.length ? (
-        <section className="tv-cameras" aria-label="Cameras">
+        <section className="tv-cameras" aria-label={tr("Cameras")}>
           {cameras.map((device) => (
             <article key={device.id}>
               <CameraTile
@@ -130,32 +135,36 @@ export function TvView({
               <h2>{device.name}</h2>
               {demo && device.id === selected?.id && (
                 <p role="status">
-                  This is an illustrated demo. Press Escape to close this
-                  message.
+                  {tr(
+                    "This is an illustrated demo. Press Escape to close this message.",
+                  )}
                 </p>
               )}
             </article>
           ))}
         </section>
       ) : (
-        <p className="tv-empty">No cameras have been added to this home.</p>
+        <p className="tv-empty">
+          {tr("No cameras have been added to this home.")}
+        </p>
       )}
-      <nav aria-label="TV shortcuts">
+      <nav aria-label={tr("TV shortcuts")}>
         <Link href={prefix + "/pets"}>
           <Heart />
-          {pets} {pets === 1 ? "pet" : "pets"}
+          {pets} {pets === 1 ? tr("pet") : tr("pets")}
         </Link>
         <Link href={prefix + "/devices"}>
           <Camera />
-          Devices
+          {tr("Devices")}
         </Link>
         <Link href={demo ? "/demo/recordings" : prefix}>
           <Film />
-          {recordings} recent {recordings === 1 ? "moment" : "moments"}
+          {recordings} {tr("recent")}{" "}
+          {recordings === 1 ? tr("moment") : tr("moments")}
         </Link>
         <Link href={prefix + "/settings"}>
           <Settings />
-          Settings
+          {tr("Settings")}
         </Link>
       </nav>
       {selected && !demo && (

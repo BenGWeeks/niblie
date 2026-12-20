@@ -1,7 +1,10 @@
+import { languageInfo } from "../../web/src/lib/language";
+import { useLanguage } from "./language";
 import { useResource } from "./resource";
 import { createFormats, type Preferences } from "./calendar";
 
 export function useDateFormats() {
+  const language = useLanguage();
   const state = useResource<{ preferences: Preferences }>(
     "/api/v1/preferences",
   );
@@ -11,7 +14,10 @@ export function useDateFormats() {
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
   };
   return {
-    ...createFormats(preferences),
+    ...createFormats(
+      preferences,
+      language === "en" ? undefined : languageInfo(language).locale,
+    ),
     ready: !!state.data || !!state.error,
     error: state.error,
     refresh: state.refresh,

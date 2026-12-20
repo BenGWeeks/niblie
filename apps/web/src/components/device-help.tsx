@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useRef, useState } from "react";
 import { Check, CircleHelp, Copy, Sparkles, X } from "lucide-react";
 import { Button } from "./ui/button";
@@ -45,13 +47,15 @@ const prompt = sections
   .join("\n\n");
 
 export function DeviceHelp() {
+  const tr = useTranslate();
+
   const dialog = useRef<HTMLDialogElement>(null);
   const promptDialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState("");
   return (
     <>
       <Button variant="outline" onClick={() => dialog.current?.showModal()}>
-        <CircleHelp size={16} /> Connection help
+        <CircleHelp size={16} /> {tr("Connection help")}
       </Button>
       <dialog
         ref={dialog}
@@ -59,25 +63,28 @@ export function DeviceHelp() {
         aria-labelledby="device-help-heading"
       >
         <header>
-          <h2 id="device-help-heading">Connect your camera</h2>
+          <h2 id="device-help-heading">{tr("Connect your camera")}</h2>
           <Button
             size="icon"
             variant="ghost"
-            aria-label="Close connection help"
+            aria-label={tr("Close connection help")}
             onClick={() => dialog.current?.close()}
           >
             <X size={18} />
           </Button>
         </header>
         <p>
-          For Home Assistant, use <strong>Choose cameras</strong> in Settings.
-          For a PETLIBRO camera feeder with a local bridge, follow these steps.
+          {tr("For Home Assistant, use")}{" "}
+          <strong>{tr("Choose cameras")}</strong>{" "}
+          {tr(
+            "in Settings. For a PETLIBRO camera feeder with a local bridge, follow these steps.",
+          )}
         </p>
         <ol>
           {steps.map(({ title, text }) => (
             <li key={title}>
-              <strong>{title}</strong>
-              <p>{text}</p>
+              <strong>{tr(title)}</strong>
+              <p>{tr(text)}</p>
             </li>
           ))}
         </ol>
@@ -87,7 +94,7 @@ export function DeviceHelp() {
             promptDialog.current?.showModal();
           }}
         >
-          <Sparkles size={16} /> View AI prompt
+          <Sparkles size={16} /> {tr("View AI prompt")}
         </Button>
       </dialog>
       <dialog
@@ -96,18 +103,18 @@ export function DeviceHelp() {
         aria-labelledby="setup-prompt-title"
       >
         <header>
-          <h2 id="setup-prompt-title">AI prompt for camera setup</h2>
+          <h2 id="setup-prompt-title">{tr("AI prompt for camera setup")}</h2>
           <Button
             size="icon"
             variant="outline"
-            aria-label="Copy AI prompt"
-            title="Copy AI prompt"
+            aria-label={tr("Copy AI prompt")}
+            title={tr("Copy AI prompt")}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(prompt);
-                setMessage("Prompt copied.");
+                setMessage(tr("Prompt copied."));
               } catch {
-                setMessage("Select the prompt text to copy it manually.");
+                setMessage(tr("Select the prompt text to copy it manually."));
               }
             }}
           >
@@ -120,7 +127,7 @@ export function DeviceHelp() {
           <Button
             size="icon"
             variant="ghost"
-            aria-label="Close AI prompt"
+            aria-label={tr("Close AI prompt")}
             onClick={() => promptDialog.current?.close()}
           >
             <X size={18} />
@@ -130,8 +137,8 @@ export function DeviceHelp() {
         <div className="setup-prompt-text">
           {sections.map(([title, text]) => (
             <section key={title}>
-              <h3>{title}</h3>
-              <p>{text}</p>
+              <h3>{tr(title)}</h3>
+              <p>{tr(text)}</p>
             </section>
           ))}
         </div>

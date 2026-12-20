@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { Image, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -16,6 +17,8 @@ export function TrainingPhotos({
   petId: string;
   name: string;
 }) {
+  const tr = useTranslate();
+
   const path = "/api/v1/pets/" + petId + "/references";
   const photos = useResource<{ photos: Photo[] }>(path);
   const [failed, setFailed] = useState<Failed[]>([]);
@@ -46,10 +49,10 @@ export function TrainingPhotos({
       const failures: Failed[] = [];
       for (const [index, asset] of assets.entries()) {
         if (controller.signal.aborted) return;
-        setProgress("Saving " + (index + 1) + " of " + assets.length + "…");
+        setProgress(tr("Saving {0} of {1}…", index + 1, assets.length));
         try {
           if ((asset.fileSize ?? 0) > 16 * 1024 * 1024)
-            throw Error("Choose a smaller photo, up to 16 MB.");
+            throw Error(tr("Choose a smaller photo, up to 16 MB."));
           const form = new FormData();
           form.append("photo", {
             uri: asset.uri,
@@ -61,20 +64,26 @@ export function TrainingPhotos({
             body: form,
             signal: controller.signal,
           });
-          if (!response.id) throw Error("Upload could not be confirmed.");
+          if (!response.id) throw Error(tr("Upload could not be confirmed."));
         } catch (e) {
           failures.push({
             asset,
-            error: e instanceof Error ? e.message : "Couldn’t save this photo.",
+            error:
+              e instanceof Error ? e.message : tr("Couldn’t save this photo."),
           });
         }
       }
       if (controller.signal.aborted) return;
       const count = assets.length - failures.length;
       setProgress(
-        count +
-          " saved. " +
-          (count ? "Review and approve the new photos below." : ""),
+        count === 0
+          ? tr("No photos saved.")
+          : count === 1
+            ? tr("1 photo saved. Review and approve it below.")
+            : tr(
+                "{0} photos saved. Review and approve the new photos below.",
+                count,
+              ),
       );
       setFailed((current) => [
         ...current.filter((item) => !assets.includes(item.asset)),
@@ -83,7 +92,9 @@ export function TrainingPhotos({
       await photos.refresh();
     } catch {
       setError(
-        "Couldn’t open your library. Check photo permissions and try again.",
+        tr(
+          "Couldn’t open your library. Check photo permissions and try again.",
+        ),
       );
     } finally {
       if (!controller.signal.aborted) finish();
@@ -98,15 +109,15 @@ export function TrainingPhotos({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ approved: !photo.approved }),
       });
-      if (!result.saved) throw Error("Approval wasn’t saved.");
+      if (!result.saved) throw Error(tr("Approval wasn’t saved."));
       setProgress(
         photo.approved
-          ? "Approval removed."
-          : "Photo approved for recognition.",
+          ? tr("Approval removed.")
+          : tr("Photo approved for recognition."),
       );
       await photos.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t save approval.");
+      setError(e instanceof Error ? e.message : tr("Couldn’t save approval."));
     } finally {
       finish();
     }
@@ -115,13 +126,13 @@ export function TrainingPhotos({
   const pending = list?.filter((p) => !p.approved);
   return (
     <View style={ui.card}>
-      <Text style={ui.title}>Training photos</Text>
+      <Text style={ui.title}>{tr("Training photos")}</Text>
       <Text style={ui.muted}>
-        Approve clear photos of {name} alone to help recognition. Up to 20 at
-        once, 16 MB each.
+        {tr("Approve clear photos of")} {name}{" "}
+        {tr("alone to help recognition. Up to 20 at once, 16 MB each.")}
       </Text>
       <Action
-        title={"Add training photos for " + name}
+        title={tr("Add training photos for") + " " + name}
         disabled={busy}
         primary
         onPress={() => void upload()}
@@ -137,13 +148,13 @@ export function TrainingPhotos({
             source={{ uri: asset.uri }}
             style={{ width: 100, height: 86 }}
             resizeMode="contain"
-            accessibilityLabel={"Unsent photo " + (index + 1)}
+            accessibilityLabel={tr("Unsent photo") + " " + (index + 1)}
           />
           <Text style={ui.error}>
-            {asset.fileName || "Photo " + (index + 1)} · {error}
+            {asset.fileName || tr("Photo") + " " + (index + 1)} · {error}
           </Text>
           <Action
-            title="Retry this photo"
+            title={tr("Retry this photo")}
             disabled={busy}
             onPress={() => void upload([asset])}
           />
@@ -151,14 +162,14 @@ export function TrainingPhotos({
       ))}
       {failed.length > 1 && (
         <Action
-          title="Retry failed photos"
+          title={tr("Retry failed photos")}
           disabled={busy}
           onPress={() => void upload(failed.map((f) => f.asset))}
         />
       )}
       {!!failed.length && (
         <Action
-          title="Dismiss failed uploads"
+          title={tr("Dismiss failed uploads")}
           disabled={busy}
           onPress={() => setFailed([])}
         />
@@ -172,8 +183,8 @@ export function TrainingPhotos({
       {list && pending && (
         <>
           <Text style={ui.muted}>
-            {list.length - pending.length} approved · {pending.length} awaiting
-            approval
+            {list.length - pending.length} {tr("approved ·")} {pending.length}{" "}
+            {tr("awaiting approval")}
           </Text>
           {[...pending, ...list.filter((p) => p.approved)]
             .slice(0, limit)
@@ -189,14 +200,14 @@ export function TrainingPhotos({
             ))}
           {list.length > limit && (
             <Action
-              title="Show more photos"
+              title={tr("Show more photos")}
               onPress={() => setLimit((v) => v + 4)}
             />
           )}
         </>
       )}
       <WebLink
-        title="Manage photo library on the web"
+        title={tr("Manage photo library on the web")}
         path={"/app/pets/" + petId}
       />
     </View>
@@ -216,11 +227,13 @@ function Reference({
   busy: boolean;
   approve: () => void;
 }) {
+  const tr = useTranslate();
+
   const [visible, setVisible] = useState(false);
   return (
     <View style={ui.stack}>
       <AnimalPhoto
-        label={"Training photo " + (index + 1)}
+        label={tr("Training photo") + " " + (index + 1)}
         path={path}
         onReady={() => setVisible(true)}
         onFailure={() => setVisible(false)}
@@ -229,8 +242,8 @@ function Reference({
       <Action
         title={
           photo.approved
-            ? "Approved · remove approval"
-            : "Approve for recognition"
+            ? tr("Approved · remove approval")
+            : tr("Approve for recognition")
         }
         disabled={busy || !visible}
         onPress={approve}

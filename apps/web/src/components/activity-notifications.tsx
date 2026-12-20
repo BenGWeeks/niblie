@@ -1,4 +1,5 @@
 "use client";
+import { useTranslate } from "@/components/language";
 
 import { Camera, ChevronRight, PawPrint } from "lucide-react";
 import Image from "next/image";
@@ -63,6 +64,8 @@ async function activity(
 }
 
 function RecentActivity({ petIds, deviceIds, cameraTypes }: Follows) {
+  const tr = useTranslate();
+
   const { dateTime } = useDates();
   const { data } = useSWR<Recent[]>(
     [recentPath, petIds, deviceIds, cameraTypes],
@@ -77,7 +80,7 @@ function RecentActivity({ petIds, deviceIds, cameraTypes }: Follows) {
   if (!data?.length) return null;
   return (
     <details className={styles.recent}>
-      <summary>Recent activity · Last 24 hours</summary>
+      <summary>{tr("Recent activity · Last 24 hours")}</summary>
       <ul>
         {data.map((event) => (
           <li key={event.id}>
@@ -87,12 +90,12 @@ function RecentActivity({ petIds, deviceIds, cameraTypes }: Follows) {
             >
               <span>
                 <strong>
-                  {event.suggested ? "AI suggests " : ""}
+                  {event.suggested ? tr("AI suggests") + " " : ""}
                   {event.petNames.join(", ") ||
                     event.cameraEvents
-                      ?.map((k) => cameraLabels[k])
+                      ?.map((k) => tr(cameraLabels[k]))
                       .join(" · ") ||
-                    "New moment"}
+                    tr("New moment")}
                 </strong>
                 <small>
                   {event.deviceName} ·{" "}
@@ -111,6 +114,8 @@ function RecentActivity({ petIds, deviceIds, cameraTypes }: Follows) {
 }
 
 export function ActivityNotifications() {
+  const tr = useTranslate();
+
   const { data, error, mutate } = useSWR(
     activityPath,
     (url: string) => activity(url),
@@ -127,31 +132,31 @@ export function ActivityNotifications() {
     setMessage("");
   }
   if (data === null)
-    return <p>Activity alerts are unavailable on this server.</p>;
+    return <p>{tr("Activity alerts are unavailable on this server.")}</p>;
   if (!data)
     return error ? (
       <p role="alert">
-        Couldn’t load activity preferences.{" "}
+        {tr("Couldn’t load activity preferences.")}{" "}
         <Button variant="outline" onClick={() => void mutate()}>
-          Try again
+          {tr("Try again")}
         </Button>
       </p>
     ) : (
-      <p role="status">Loading activity preferences…</p>
+      <p role="status">{tr("Loading activity preferences…")}</p>
     );
 
   const groups = [
     {
-      title: "Pets",
+      title: tr("Pets"),
       key: "petIds",
       items: data.pets,
-      empty: "No pets in this household yet.",
+      empty: tr("No pets in this household yet."),
     },
     {
-      title: "Cameras",
+      title: tr("Cameras"),
       key: "deviceIds",
       items: data.devices,
-      empty: "No enabled cameras in this household.",
+      empty: tr("No enabled cameras in this household."),
     },
   ] as const;
   const follows: Follows = { petIds: [], deviceIds: [] };
@@ -196,17 +201,17 @@ export function ActivityNotifications() {
             follows[key].some((id) => !updated[key].includes(id)),
         )
       )
-        throw Error("Selections changed");
+        throw Error(tr("Selections changed"));
       await mutate(updated, false);
       setEdits({});
       setMessage(
         updated.deviceIds.length || updated.petIds.length
-          ? "Follows saved."
-          : "Activity alerts are off.",
+          ? tr("Follows saved.")
+          : tr("Activity alerts are off."),
       );
     } catch {
       setFailure(
-        "Couldn’t save your follows. Check your choices and try again.",
+        tr("Couldn’t save your follows. Check your choices and try again."),
       );
     } finally {
       setBusy(false);
@@ -218,11 +223,11 @@ export function ActivityNotifications() {
       className={`profile-panel ${styles.panel}`}
       aria-labelledby="follow-activity"
     >
-      <h2 id="follow-activity">Follow activity</h2>
+      <h2 id="follow-activity">{tr("Follow activity")}</h2>
       <p>
-        Follow a pet for confirmed sightings and AI suggestions, or choose
-        activity types for each camera. Muting alerts keeps recording on. Each
-        moment sends at most one alert.
+        {tr(
+          "Follow a pet for confirmed sightings and AI suggestions, or choose activity types for each camera. Muting alerts keeps recording on. Each moment sends at most one alert.",
+        )}
       </p>
       <form onSubmit={save}>
         <div className={styles.groups}>
@@ -251,7 +256,7 @@ export function ActivityNotifications() {
                     <span>{item.name}</span>
                     <input
                       type="checkbox"
-                      aria-label={`Follow ${item.name}`}
+                      aria-label={tr("Follow {0}", item.name)}
                       checked={follows[key].includes(item.id)}
                       onChange={(e) => {
                         const next = { ...edits };
@@ -273,7 +278,9 @@ export function ActivityNotifications() {
                           <label key={k}>
                             <input
                               type="checkbox"
-                              aria-label={item.name + " · " + cameraLabels[k]}
+                              aria-label={
+                                item.name + " · " + tr(cameraLabels[k])
+                              }
                               checked={selectedKinds(follows, item.id).includes(
                                 k,
                               )}
@@ -293,7 +300,7 @@ export function ActivityNotifications() {
                                 edit(next);
                               }}
                             />
-                            {cameraLabels[k]}
+                            {tr(cameraLabels[k])}
                           </label>
                         ))}
                       </div>
@@ -310,7 +317,9 @@ export function ActivityNotifications() {
                 {failure}
               </span>
             ) : (
-              <span role="status">{dirty ? "Unsaved follows" : message}</span>
+              <span role="status">
+                {dirty ? tr("Unsaved follows") : message}
+              </span>
             )}
             {dirty && (
               <Button
@@ -319,11 +328,11 @@ export function ActivityNotifications() {
                 variant="outline"
                 onClick={() => edit({})}
               >
-                Discard
+                {tr("Discard")}
               </Button>
             )}
             <Button type="submit" disabled={busy || !dirty}>
-              {busy ? "Saving…" : "Save follows"}
+              {busy ? tr("Saving…") : tr("Save follows")}
             </Button>
           </div>
         )}

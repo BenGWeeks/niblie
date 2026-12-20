@@ -1,12 +1,15 @@
+import { useTranslate } from "@/components/language";
 import type { Food } from "@/lib/food-types";
 
 export type FoodSample = Food["calibrations"][number];
 
 export function WeighedFoodSample({ sample }: { sample?: FoodSample }) {
+  const tr = useTranslate();
+
   return (
     <>
       <label>
-        Actual weighed sample (g)
+        {tr("Actual weighed sample (g)")}
         <input
           name="grams"
           type="number"
@@ -18,7 +21,7 @@ export function WeighedFoodSample({ sample }: { sample?: FoodSample }) {
         />
       </label>
       <label>
-        Biscuits counted in this sample
+        {tr("Biscuits counted in this sample")}
         <input
           name="pieces"
           type="number"

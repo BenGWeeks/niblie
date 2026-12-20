@@ -1,3 +1,5 @@
+import { speciesLabel } from "../../../../web/src/lib/language";
+import { useTranslate } from "../../language";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -36,6 +38,8 @@ export default function AnimalProfile() {
   );
 }
 function Profile({ id }: { id: string }) {
+  const tr = useTranslate();
+
   const router = useRouter();
   const formats = useDateFormats();
   const base = "/api/v1/pets/" + encodeURIComponent(id);
@@ -73,7 +77,7 @@ function Profile({ id }: { id: string }) {
       }}
     >
       <Action
-        title="← Pets"
+        title={tr("← Pets")}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace("/pets")
         }
@@ -85,7 +89,7 @@ function Profile({ id }: { id: string }) {
             {details.pet.name}
           </Text>
           <Text style={ui.muted}>
-            {[details.pet.species, details.pet.breed]
+            {[speciesLabel(details.pet.species, tr), details.pet.breed]
               .filter(Boolean)
               .join(" · ")}
           </Text>
@@ -97,7 +101,7 @@ function Profile({ id }: { id: string }) {
           )}
           {formats.error && (
             <Text style={ui.error}>
-              Date settings unavailable. Using {formats.timeZone}.
+              {tr("Date settings unavailable. Using")} {formats.timeZone}.
             </Text>
           )}
           <PetSummary
@@ -120,7 +124,7 @@ function Profile({ id }: { id: string }) {
             />
           )}
           <View style={ui.card}>
-            <Text style={ui.title}>Weight history</Text>
+            <Text style={ui.title}>{tr("Weight history")}</Text>
             <RequestState resource={weights} name="weight history" />
             {weights.data?.weights
               .slice()
@@ -131,7 +135,7 @@ function Profile({ id }: { id: string }) {
                 </Text>
               ))}
             {weights.data?.weights.length === 0 && (
-              <Text style={ui.muted}>No measured weights yet.</Text>
+              <Text style={ui.muted}>{tr("No measured weights yet.")}</Text>
             )}
             {formats.ready && details.canEdit && (
               <WeightEntry
@@ -144,16 +148,18 @@ function Profile({ id }: { id: string }) {
           {details.canEdit && (
             <TrainingPhotos petId={id} name={details.pet.name} />
           )}
-          <Text style={ui.title}>Recent moments and labels</Text>
+          <Text style={ui.title}>{tr("Recent moments and labels")}</Text>
           <RequestState resource={clips} name="moments" />
           <RequestState resource={pets} name="pets for label editing" />
           {visible && (
             <Text style={ui.muted}>
               {confirmed}{" "}
-              {confirmed === 1 ? "confirmed moment" : "confirmed moments"}
+              {confirmed === 1
+                ? tr("confirmed moment")
+                : tr("confirmed moments")}
               {suggestions > 0 &&
                 ` · ${suggestions} ${suggestions === 1 ? "AI suggestion" : "AI suggestions"}`}
-              . Visits do not measure food eaten.
+              {tr(". Visits do not measure food eaten.")}
             </Text>
           )}
           {visible?.slice(0, limit).map((c) => (
@@ -165,12 +171,15 @@ function Profile({ id }: { id: string }) {
                 <>
                   <ClipPreview clip={c} />
                   <Action
-                    title="Close preview"
+                    title={tr("Close preview")}
                     onPress={() => setOpen(undefined)}
                   />
                 </>
               ) : (
-                <Action title="View moment" onPress={() => setOpen(c.id)} />
+                <Action
+                  title={tr("View moment")}
+                  onPress={() => setOpen(c.id)}
+                />
               )}
               <MomentLabel
                 clip={c}
@@ -189,11 +198,14 @@ function Profile({ id }: { id: string }) {
           ))}
           {visible && visible.length > limit && (
             <Action
-              title="Show more moments"
+              title={tr("Show more moments")}
               onPress={() => setLimit(limit + 8)}
             />
           )}
-          <WebLink path={"/app/pets/" + id} title="Full profile on the web" />
+          <WebLink
+            path={"/app/pets/" + id}
+            title={tr("Full profile on the web")}
+          />
         </>
       )}
     </ScrollView>
@@ -219,13 +231,15 @@ function Birthday({
   formats: DateFormats;
   base: string;
 }) {
+  const tr = useTranslate();
+
   const [dob, setDob] = useState(pet.dateOfBirth ?? "");
   const [saved, setSaved] = useState(dob);
   const [error, setError] = useState("");
   const { busy, begin, finish } = useSubmission();
   async function submit() {
     if (dob && (!validDay(dob) || dob > formats.today)) {
-      setError("Enter a valid date up to today in YYYY-MM-DD format.");
+      setError(tr("Enter a valid date up to today in YYYY-MM-DD format."));
       return;
     }
     if (!begin()) return;
@@ -234,25 +248,25 @@ function Birthday({
       await save(base, { dateOfBirth: dob || null }, "PATCH");
       setSaved(dob);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t save birthday.");
+      setError(e instanceof Error ? e.message : tr("Couldn’t save birthday."));
     } finally {
       finish();
     }
   }
   return (
     <View style={ui.card}>
-      <Text style={ui.title}>Birthday</Text>
+      <Text style={ui.title}>{tr("Birthday")}</Text>
       <Text accessibilityLiveRegion="polite" style={ui.muted}>
         {saved
-          ? "Saved birthday · " + formats.date(saved)
-          : "No birthday recorded."}
+          ? tr("Saved birthday ·") + " " + formats.date(saved)
+          : tr("No birthday recorded.")}
       </Text>
       {editable && (
         <>
-          <Text style={ui.link}>Date of birth (YYYY-MM-DD)</Text>
+          <Text style={ui.link}>{tr("Date of birth (YYYY-MM-DD)")}</Text>
           <TextInput
-            accessibilityLabel="Date of birth YYYY-MM-DD"
-            placeholder="YYYY-MM-DD"
+            accessibilityLabel={tr("Date of birth YYYY-MM-DD")}
+            placeholder={tr("YYYY-MM-DD")}
             style={ui.input}
             editable={!busy}
             value={dob}
@@ -270,10 +284,10 @@ function Birthday({
           <Action
             title={
               busy
-                ? "Saving…"
+                ? tr("Saving…")
                 : !dob && saved
-                  ? "Remove birthday"
-                  : "Save birthday"
+                  ? tr("Remove birthday")
+                  : tr("Save birthday")
             }
             disabled={busy || dob === saved}
             onPress={() => void submit()}
@@ -293,6 +307,8 @@ function WeightEntry({
   formats: DateFormats;
   refresh: () => Promise<void>;
 }) {
+  const tr = useTranslate();
+
   const [kg, setKg] = useState(""),
     [day, setDay] = useState(formats.today),
     { busy, begin, finish } = useSubmission();
@@ -310,28 +326,37 @@ function WeightEntry({
         value > 2000
       )
         throw Error(
-          "Enter a weight between 0.001 and 2,000 kg, with up to three decimal places.",
+          tr(
+            "Enter a weight between 0.001 and 2,000 kg, with up to three decimal places.",
+          ),
         );
       const measuredAt = formats.measurement(day);
       await save(base + "/weights", { kg: value, measuredAt }, "POST");
-      setSaved("Saved " + value + " kg for " + formats.date(day) + ".");
+      setSaved(
+        tr("Saved") +
+          " " +
+          value +
+          (" " + tr("kg for") + " ") +
+          formats.date(day) +
+          ".",
+      );
       setKg("");
       setDay(formats.today);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t record weight.");
+      setError(e instanceof Error ? e.message : tr("Couldn’t record weight."));
     } finally {
       finish();
     }
   }
   return (
     <>
-      <Text style={ui.link}>Weight in kilograms</Text>
+      <Text style={ui.link}>{tr("Weight in kilograms")}</Text>
       <TextInput
         style={ui.input}
         editable={!busy}
-        accessibilityLabel="Weight in kilograms"
-        placeholder="e.g. 4.25"
+        accessibilityLabel={tr("Weight in kilograms")}
+        placeholder={tr("e.g. 4.25")}
         keyboardType="decimal-pad"
         value={kg}
         onChangeText={(v) => {
@@ -340,11 +365,11 @@ function WeightEntry({
           setError("");
         }}
       />
-      <Text style={ui.link}>Measurement date (YYYY-MM-DD)</Text>
+      <Text style={ui.link}>{tr("Measurement date (YYYY-MM-DD)")}</Text>
       <Text style={ui.muted}>{formats.timeZone}</Text>
       <TextInput
         style={ui.input}
-        accessibilityLabel="Weight measurement date YYYY-MM-DD"
+        accessibilityLabel={tr("Weight measurement date YYYY-MM-DD")}
         editable={!busy}
         maxLength={10}
         value={day}
@@ -356,7 +381,7 @@ function WeightEntry({
       />
       {day !== formats.today && (
         <Action
-          title="Use today"
+          title={tr("Use today")}
           disabled={busy}
           onPress={() => {
             setDay(formats.today);
@@ -376,7 +401,7 @@ function WeightEntry({
       )}
       <Action
         primary
-        title={busy ? "Saving…" : "Record weight entry"}
+        title={busy ? tr("Saving…") : tr("Record weight entry")}
         disabled={busy || !kg.trim()}
         onPress={() => void submit()}
       />
@@ -395,6 +420,8 @@ function MomentLabel({
   canEdit: boolean;
   onRemoved: () => Promise<void>;
 }) {
+  const tr = useTranslate();
+
   const { busy: saving, begin, finish } = useSubmission();
   const [error, setError] = useState("");
   const confirmed = identity(clip).confirmed.includes(pet.id);
@@ -422,11 +449,11 @@ function MomentLabel({
           }),
         },
       );
-      if (!result.saved) throw new Error("Could not update this moment.");
+      if (!result.saved) throw new Error(tr("Could not update this moment."));
       await onRemoved();
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Could not update this moment.",
+        e instanceof Error ? e.message : tr("Could not update this moment."),
       );
     } finally {
       finish();
@@ -434,12 +461,12 @@ function MomentLabel({
   }
 
   const action = guess
-    ? `Dismiss guess for ${pet.name}`
-    : `Remove ${pet.name}’s label`;
+    ? tr("Dismiss guess for {0}", pet.name)
+    : tr("Remove {0}’s label", pet.name);
   return (
     <>
       <Text style={{ color: "#52665b", marginTop: 4 }}>
-        {guess ? "AI suggestion" : "Confirmed"}
+        {guess ? tr("AI suggestion") : tr("Confirmed")}
       </Text>
       {canEdit && (
         <Pressable
@@ -449,11 +476,13 @@ function MomentLabel({
           onPress={() =>
             Alert.alert(
               action + "?",
-              "The recording and all other animals’ labels will stay in place.",
+              tr(
+                "The recording and all other animals’ labels will stay in place.",
+              ),
               [
-                { text: "Cancel", style: "cancel" },
+                { text: tr("Cancel"), style: "cancel" },
                 {
-                  text: guess ? "Dismiss" : "Remove",
+                  text: guess ? tr("Dismiss") : tr("Remove"),
                   onPress: () => void remove(),
                 },
               ],
@@ -461,7 +490,7 @@ function MomentLabel({
           }
         >
           <Text style={{ color: "#254d3e", fontWeight: "600" }}>
-            {saving ? "Saving…" : action}
+            {saving ? tr("Saving…") : action}
           </Text>
         </Pressable>
       )}

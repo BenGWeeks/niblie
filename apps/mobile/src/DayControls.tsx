@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import {
   Film,
@@ -61,18 +62,20 @@ export function DailyStats({
   day: string;
   canEdit: boolean;
 }) {
+  const tr = useTranslate();
+
   const router = useRouter();
   return (
     <View style={{ gap: 8 }}>
       {(
         [
           [
-            ["Moments", stats.moments, Film],
-            ["Pets seen", stats.seen, PawPrint],
+            [tr("Moments"), stats.moments, Film],
+            [tr("Pets seen"), stats.seen, PawPrint],
           ],
           [
-            ["Active cameras", stats.cameras, Camera],
-            ["AI to review", stats.review, Sparkles],
+            [tr("Active cameras"), stats.cameras, Camera],
+            [tr("AI to review"), stats.review, Sparkles],
           ],
         ] as const
       ).map((pair, i) => (
@@ -97,9 +100,12 @@ export function DailyStats({
                 key={name}
                 style={styles.stat}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  "Review " + count + " AI suggestions for this day"
-                }
+                accessibilityLabel={tr(
+                  count === 1
+                    ? "Review {0} AI suggestion for this day"
+                    : "Review {0} AI suggestions for this day",
+                  count,
+                )}
                 onPress={() =>
                   router.push({ pathname: "/training", params: { date: day } })
                 }

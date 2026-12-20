@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useState } from "react";
 import Svg, { Line } from "react-native-svg";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -48,6 +49,8 @@ export function LaneRows({
   group: ActivityGroup | null;
   select: (lane: string, marker: ActivityMarker) => void;
 }) {
+  const tr = useTranslate();
+
   const [width, setWidth] = useState(0);
   const span = ranges[range.zoom];
   const clock = (m: number) =>
@@ -55,7 +58,7 @@ export function LaneRows({
   const hasClips = rows.some((r) => r.moments.length > 0);
   const lanes: ActivityLane[] = hasClips
     ? rows
-    : [{ id: "schedule", name: "Schedule", moments: [] }];
+    : [{ id: "schedule", name: tr("Schedule"), moments: [] }];
   const ai = rows.some((r) =>
     r.moments.some((m) => hasSuggestedIdentity(m.clip)),
   );
@@ -91,9 +94,25 @@ export function LaneRows({
                 hasClips
                   ? row.name +
                     ", " +
-                    count +
-                    (row.pet ? " confirmed sightings" : " moments") +
-                    (suggestions ? ", " + suggestions + " AI suggestions" : "")
+                    tr(
+                      row.pet
+                        ? count === 1
+                          ? "{0} confirmed sighting"
+                          : "{0} confirmed sightings"
+                        : count === 1
+                          ? "{0} moment"
+                          : "{0} moments",
+                      count,
+                    ) +
+                    (suggestions
+                      ? ", " +
+                        tr(
+                          suggestions === 1
+                            ? "{0} AI suggestion"
+                            : "{0} AI suggestions",
+                          suggestions,
+                        )
+                      : "")
                   : row.name
               }
             >
@@ -120,7 +139,7 @@ export function LaneRows({
                     {suggestions > 0 && (
                       <Text style={{ color: "#70479d" }}>
                         {" "}
-                        · {suggestions} AI
+                        · {suggestions} {tr("AI")}
                       </Text>
                     )}
                   </Text>
@@ -194,12 +213,12 @@ export function LaneRows({
                           ", " +
                           clips.length +
                           (clips.length === 1
-                            ? " moment at "
-                            : " moments from ") +
+                            ? " " + tr("moment at") + " "
+                            : " " + tr("moments from") + " ") +
                           stamp +
                           ", " +
                           kind +
-                          (guessed ? ", includes AI suggestion" : "")
+                          (guessed ? tr(", includes AI suggestion") : "")
                         }
                         style={({ pressed }) => [
                           styles.touch,
@@ -246,19 +265,19 @@ export function LaneRows({
       })}
       {schedule.length > 0 && (
         <Text style={styles.scheduleKey}>
-          Scheduled feeds ·{" "}
-          {schedule.map(({ time }) => formats.wallTime(time)).join(" · ")}.
-          Delivery unverified.
+          {tr("Scheduled feeds ·")}{" "}
+          {schedule.map(({ time }) => formats.wallTime(time)).join(" · ")}
+          {tr(". Delivery unverified.")}
         </Text>
       )}
       {hasClips && (
         <View style={styles.legend}>
           <Film size={13} color="#53695b" />
-          <Text style={styles.tick}>Tap to view moments</Text>
+          <Text style={styles.tick}>{tr("Tap to view moments")}</Text>
           {ai && (
             <>
               <Sparkles size={13} color="#7447a9" />
-              <Text style={styles.tick}>AI suggestion</Text>
+              <Text style={styles.tick}>{tr("AI suggestion")}</Text>
             </>
           )}
         </View>

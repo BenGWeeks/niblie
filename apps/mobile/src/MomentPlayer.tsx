@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -27,6 +28,8 @@ export function PlaybackMessage({
   message: string;
   backToPhoto?: () => void;
 }) {
+  const tr = useTranslate();
+
   return (
     <View style={{ alignItems: "center", gap: 8, padding: 12 }}>
       <Text accessibilityRole="alert" style={styles.label}>
@@ -39,7 +42,7 @@ export function PlaybackMessage({
           onPress={backToPhoto}
         >
           <ArrowLeft size={17} color="white" />
-          <Text style={styles.label}>Back to photo</Text>
+          <Text style={styles.label}>{tr("Back to photo")}</Text>
         </Pressable>
       )}
     </View>
@@ -63,6 +66,8 @@ export function MomentPlayer({
   backToPhoto?: () => void;
   toggleZoom?: () => void;
 }) {
+  const tr = useTranslate();
+
   const player = useVideoPlayer(
     {
       uri: API_URL + "/api/v1/recordings/" + clip.id + "/media",
@@ -155,8 +160,8 @@ export function MomentPlayer({
         backToPhoto={backToPhoto}
         message={
           immersive
-            ? "Couldn’t play this moment."
-            : "Couldn’t play this moment. Try the browser link below."
+            ? tr("Couldn’t play this moment.")
+            : tr("Couldn’t play this moment. Try the browser link below.")
         }
       />
     );
@@ -173,7 +178,7 @@ export function MomentPlayer({
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
         accessibilityLabel={
-          visible ? "Hide playback controls" : "Show playback controls"
+          visible ? tr("Hide playback controls") : tr("Show playback controls")
         }
         disabled={keepVisible || !isPlaying}
         accessible={!keepVisible && isPlaying}
@@ -193,13 +198,13 @@ export function MomentPlayer({
               >
                 <ArrowLeft size={17} color="white" />
                 <Text maxFontSizeMultiplier={1.35} style={styles.label}>
-                  Back to photo
+                  {tr("Back to photo")}
                 </Text>
               </Pressable>
               {toggleZoom && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={zoomed ? "Full frame" : "Zoom in"}
+                  accessibilityLabel={zoomed ? tr("Full frame") : tr("Zoom in")}
                   style={[styles.pill, { width: 44, paddingHorizontal: 0 }]}
                   onPress={toggleZoom}
                 >
@@ -243,7 +248,7 @@ export function MomentPlayer({
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isPlaying ? "Pause" : "Play"}
+              accessibilityLabel={isPlaying ? tr("Pause") : tr("Play")}
               style={control}
               onPress={() => {
                 setHidden(false);
@@ -264,7 +269,7 @@ export function MomentPlayer({
             <View
               accessible
               accessibilityRole="adjustable"
-              accessibilityLabel="Playback position"
+              accessibilityLabel={tr("Playback position")}
               accessibilityValue={{
                 min: 0,
                 max: Math.ceil(duration),
@@ -348,7 +353,7 @@ export function MomentPlayer({
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Full screen"
+              accessibilityLabel={tr("Full screen")}
               style={control}
               onPress={() => {
                 setHidden(false);

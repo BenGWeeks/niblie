@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useDates } from "./date-preferences";
 import { useState } from "react";
 import useSWR from "swr";
@@ -30,6 +32,8 @@ export function ActivityChart({
   demo?: boolean;
   householdId?: string;
 }) {
+  const tr = useTranslate();
+
   const { date } = useDates();
   const [days, setDays] = useState(7);
   const [sampleToday] = useState(() => Date.now());
@@ -40,7 +44,7 @@ export function ActivityChart({
       : [`/api/v1/activity?days=${days}`, householdId],
     async ([url]: [string, string]) => {
       const r = await fetch(url);
-      if (!r.ok) throw new Error("Could not load activity.");
+      if (!r.ok) throw new Error(tr("Could not load activity."));
       return r.json();
     },
   );
@@ -64,25 +68,25 @@ export function ActivityChart({
     <section className="activity-panel" aria-labelledby="activity-heading">
       <div className="section-title">
         <div>
-          <span className="tiny-label">THE RHYTHM OF THEIR DAY</span>
-          <h2 id="activity-heading">Little moments, over time</h2>
+          <span className="tiny-label">{tr("THE RHYTHM OF THEIR DAY")}</span>
+          <h2 id="activity-heading">{tr("Little moments, over time")}</h2>
           <p>
             {demo
-              ? "Illustrative sample activity"
-              : "Your household’s saved camera recordings"}{" "}
-            · UTC days
+              ? tr("Illustrative sample activity")
+              : tr("Your household’s saved camera recordings")}{" "}
+            {tr("· UTC days")}
           </p>
         </div>
         <label>
-          Show{" "}
+          {tr("Show")}{" "}
           <select
-            aria-label="Activity period"
+            aria-label={tr("Activity period")}
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
           >
             {[7, 14, 30].map((d) => (
               <option key={d} value={d}>
-                {d} days
+                {d} {tr("days")}
               </option>
             ))}
           </select>
@@ -91,7 +95,7 @@ export function ActivityChart({
       <div className="chart-summary">
         <strong>{Math.round(total * 10) / 10}</strong>
         <span>
-          {metric === "clips" ? "recorded moments" : "minutes recorded"}
+          {metric === "clips" ? tr("recorded moments") : tr("minutes recorded")}
         </span>
         <div className="chart-metrics">
           {(["clips", "minutes"] as const).map((m) => (
@@ -100,20 +104,25 @@ export function ActivityChart({
               aria-pressed={metric === m}
               onClick={() => setMetric(m)}
             >
-              {m === "clips" ? "Moments" : "Recorded minutes"}
+              {m === "clips" ? tr("Moments") : tr("Recorded minutes")}
             </button>
           ))}
         </div>
       </div>
       {error ? (
-        <p role="alert">Activity is unavailable. Please try again.</p>
+        <p role="alert">{tr("Activity is unavailable. Please try again.")}</p>
       ) : isLoading && !demo ? (
-        <p role="status">Loading your activity…</p>
+        <p role="status">{tr("Loading your activity…")}</p>
       ) : (
         <>
           <div className="activity-canvas">
             <Line
-              aria-label={`${days}-day ${metric === "clips" ? "recording count" : "recorded minutes"} chart${demo ? ", sample data" : ""}`}
+              aria-label={tr(
+                "{0}-day {1} chart{2}",
+                days,
+                metric === "clips" ? "recording count" : "recorded minutes",
+                demo ? ", sample data" : "",
+              )}
               role="img"
               data={{
                 labels: points.map((p) =>
@@ -123,8 +132,8 @@ export function ActivityChart({
                   {
                     label:
                       metric === "clips"
-                        ? "Recorded moments"
-                        : "Recorded minutes",
+                        ? tr("Recorded moments")
+                        : tr("Recorded minutes"),
                     data: values,
                     borderColor: "#47765c",
                     backgroundColor: "#89b2902b",
@@ -171,17 +180,17 @@ export function ActivityChart({
           </div>
           {!total && (
             <p className="chart-note">
-              Your first saved recording will start the story here.
+              {tr("Your first saved recording will start the story here.")}
             </p>
           )}
           <details className="chart-data">
-            <summary>View the numbers</summary>
+            <summary>{tr("View the numbers")}</summary>
             <table>
               <thead>
                 <tr>
-                  <th>Date (UTC)</th>
-                  <th>Moments</th>
-                  <th>Recorded minutes</th>
+                  <th>{tr("Date (UTC)")}</th>
+                  <th>{tr("Moments")}</th>
+                  <th>{tr("Recorded minutes")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -198,8 +207,10 @@ export function ActivityChart({
         </>
       )}
       <p className="chart-note">
-        {demo ? "Sample data. " : ""}Recording counts and duration describe
-        saved video, not feeding visits or food eaten.
+        {demo ? tr("Sample data.") + " " : ""}
+        {tr(
+          "Recording counts and duration describe saved video, not feeding visits or food eaten.",
+        )}
       </p>
     </section>
   );

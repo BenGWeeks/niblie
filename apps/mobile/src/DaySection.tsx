@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { Clock3, PawPrint, Wifi, X } from "lucide-react-native";
@@ -53,6 +54,8 @@ export function DaySection({
   feedingPlans,
   onSaved,
 }: Props) {
+  const tr = useTranslate();
+
   const [chosen, setChosen] = useState(() =>
     initialActivityDay(formats.currentDay(), initialDay),
   );
@@ -124,9 +127,9 @@ export function DaySection({
       onChange={pickDay}
       title={
         pet
-          ? pet.name + "’s daily activity"
+          ? tr("{0}’s daily activity", pet.name)
           : device
-            ? "Daily activity"
+            ? tr("Daily activity")
             : undefined
       }
     />
@@ -139,14 +142,15 @@ export function DaySection({
       </>
     );
 
-  const { rows, stats, view, feeds, mode } = dayActivity(
-    data,
-    range,
-    formats.timeZone,
-    homeMode,
-    filter,
-    pet,
-    device,
+  const {
+    rows: sourceRows,
+    stats,
+    view,
+    feeds,
+    mode,
+  } = dayActivity(data, range, formats.timeZone, homeMode, filter, pet, device);
+  const rows = sourceRows.map((row) =>
+    mode === "pets" && !row.pet ? { ...row, name: tr("Other moments") } : row,
   );
   const current = group && rows.find((row) => row.id === group.laneId);
   const selection =
@@ -168,19 +172,20 @@ export function DaySection({
       {date}
       {requested && !linked && (
         <Text accessibilityRole="alert" style={ui.muted}>
-          This moment is no longer available on this device for the selected
-          day.
+          {tr(
+            "This moment is no longer available on this device for the selected day.",
+          )}
         </Text>
       )}
       {!scope && <DailyStats stats={stats} day={day} canEdit={data.canEdit} />}
       <View style={[ui.card, styles.panel]}>
-        <Text style={styles.heading}>Activity timeline</Text>
+        <Text style={styles.heading}>{tr("Activity timeline")}</Text>
         {!scope && (
           <Segments<LaneMode>
-            label="Group activity by"
+            label={tr("Group activity by")}
             options={[
-              ["pets", "Pets", PawPrint],
-              ["cameras", "Devices", Wifi],
+              ["pets", tr("Pets"), PawPrint],
+              ["cameras", tr("Devices"), Wifi],
             ]}
             value={mode}
             onSelect={(value) => {
@@ -190,12 +195,12 @@ export function DaySection({
           />
         )}
         <Segments
-          label="Time range"
+          label={tr("Time range")}
           options={[
-            [0, "Full day"],
-            [1, "6 hours"],
-            [2, "1 hour"],
-            [3, "15 min"],
+            [0, tr("Full day")],
+            [1, tr("6 hours")],
+            [2, tr("1 hour")],
+            [3, tr("15 min")],
           ]}
           value={zoom}
           onSelect={(level) => {
@@ -212,13 +217,13 @@ export function DaySection({
           <View style={styles.bar}>
             <Step
               direction="prev"
-              label="Earlier"
+              label={tr("Earlier")}
               onPress={() => changeRange(panWindow(range, -1))}
             />
             <Text style={[ui.link, { flexShrink: 1 }]}>{period}</Text>
             <Step
               direction="next"
-              label="Later"
+              label={tr("Later")}
               disabled={day === formats.currentDay() && start + span === 1440}
               onPress={() => changeRange(panWindow(range, 1))}
             />
@@ -242,17 +247,17 @@ export function DaySection({
         {!view.moments.length && (
           <Text style={ui.muted}>
             {pet
-              ? `No sightings of ${pet.name} in this period.`
-              : "No moments for this selection."}
+              ? tr("No sightings of {0} in this period.", pet.name)
+              : tr("No moments for this selection.")}
           </Text>
         )}
-        {!!feeds.length && <Text style={ui.link}>Manual feeds</Text>}
+        {!!feeds.length && <Text style={ui.link}>{tr("Manual feeds")}</Text>}
         {feeds.map((feed) => (
           <View key={feed.id}>
             <Text style={ui.muted}>
               {formats.time(feed.requestedAt)} ·{" "}
               {data.devices.find((d) => d.id === feed.deviceId)?.name ??
-                "Previous device"}
+                tr("Previous device")}
             </Text>
             <Text style={feed.needsCheck ? ui.error : ui.link}>
               {feed.summary}
@@ -270,34 +275,34 @@ export function DaySection({
             ? current.name +
               " · " +
               selected.length +
-              (selected.length === 1 ? " moment" : " moments")
+              (selected.length === 1 ? " " + tr("moment") : " " + tr("moments"))
             : zoom
               ? period
-              : "Moments from the day"}
+              : tr("Moments from the day")}
         </Text>
         {selected && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Show all moments in range"
+            accessibilityLabel={tr("Show all moments in range")}
             style={styles.reset}
             onPress={() => setGroup(null)}
           >
             <X size={16} color="#245643" />
-            <Text style={ui.link}>Clear</Text>
+            <Text style={ui.link}>{tr("Clear")}</Text>
           </Pressable>
         )}
       </View>
       {!pet && !selected && (
         <Segments<Filter>
-          label="Event type"
+          label={tr("Event type")}
           value={filter}
           options={[
-            ["all", "All events"],
-            ["animal", "Animals"],
-            ["person", "People"],
-            ["vehicle", "Vehicles"],
-            ["motion", "Motion"],
-            ["feed", "Feed windows"],
+            ["all", tr("All events")],
+            ["animal", tr("Animals")],
+            ["person", tr("People")],
+            ["vehicle", tr("Vehicles")],
+            ["motion", tr("Motion")],
+            ["feed", tr("Feed windows")],
           ]}
           onSelect={(value) => {
             setRequested(undefined);

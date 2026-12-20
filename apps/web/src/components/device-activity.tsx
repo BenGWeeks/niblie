@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useMemo, useState } from "react";
 import { activityView, fullDay } from "@/lib/activity-lanes";
 import type { Device, Pet, Recording } from "@/lib/types";
@@ -20,6 +22,8 @@ type Props = {
 };
 
 export function DeviceActivity(props: Props) {
+  const tr = useTranslate();
+
   const [recent, setRecent] = useState(false);
   if (!recent) {
     return (
@@ -38,9 +42,9 @@ export function DeviceActivity(props: Props) {
   return (
     <div className="device-activity">
       <div className="profile-section-heading pet-day-heading">
-        <h2>Last 24 hours</h2>
+        <h2>{tr("Last 24 hours")}</h2>
         <Button variant="ghost" onClick={() => setRecent(false)}>
-          Today
+          {tr("Today")}
         </Button>
       </div>
       <RecentActivity {...props} />

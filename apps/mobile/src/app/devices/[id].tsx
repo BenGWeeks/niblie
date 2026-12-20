@@ -1,3 +1,4 @@
+import { useTranslate } from "../../language";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -32,6 +33,8 @@ function CameraRecording({
   device: Device;
   onSaved: () => Promise<void>;
 }) {
+  const tr = useTranslate();
+
   const current = device.recordMotion
     ? "motion"
     : device.recordSightings
@@ -54,19 +57,22 @@ function CameraRecording({
       });
       await onSaved();
     } catch {
-      setError("Couldn’t save recording settings. Please try again.");
+      setError(tr("Couldn’t save recording settings. Please try again."));
     } finally {
       finish();
     }
   }
   return (
     <View style={ui.card}>
-      <Text style={ui.title}>Save moments</Text>
+      <Text style={ui.title}>{tr("Save moments")}</Text>
       <Segments
         options={[
-          ["off", device.recordedPreview ? "Preview only" : "Live only"],
-          ["animals", "Animals"],
-          ["motion", "All motion"],
+          [
+            "off",
+            device.recordedPreview ? tr("Preview only") : tr("Live only"),
+          ],
+          ["animals", tr("Animals")],
+          ["motion", tr("All motion")],
         ]}
         value={mode}
         onSelect={(value) => {
@@ -75,18 +81,22 @@ function CameraRecording({
             setError("");
           }
         }}
-        label="Camera recording"
+        label={tr("Camera recording")}
       />
       <Text style={ui.muted}>
         {mode === "off"
-          ? "Only show the camera when you open it. No new clips are saved."
+          ? tr("Only show the camera when you open it. No new clips are saved.")
           : mode === "animals"
-            ? "Check images in the background and save short, silent clips of animal sightings."
-            : "Check images in the background and save animal sightings and other movement, including people and vehicles. Clips are silent."}
+            ? tr(
+                "Check images in the background and save short, silent clips of animal sightings.",
+              )
+            : tr(
+                "Check images in the background and save animal sightings and other movement, including people and vehicles. Clips are silent.",
+              )}
       </Text>
       {mode !== "off" && (
         <Text style={ui.muted}>
-          Frequent camera checks can drain a battery-powered camera.
+          {tr("Frequent camera checks can drain a battery-powered camera.")}
         </Text>
       )}
       {!!error && (
@@ -97,7 +107,7 @@ function CameraRecording({
       {current !== mode && (
         <Action
           primary
-          title={busy ? "Saving…" : "Save recording settings"}
+          title={busy ? tr("Saving…") : tr("Save recording settings")}
           disabled={busy}
           onPress={() => void save()}
         />
@@ -124,6 +134,8 @@ function DevicePage({
   id: string;
   onOpenCamera: (device: Device) => void;
 }) {
+  const tr = useTranslate();
+
   const router = useRouter();
   const formats = useDateFormats();
   const link = useLocalSearchParams<{ date?: string; moment?: string }>();
@@ -177,7 +189,7 @@ function DevicePage({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={tr("Go back")}
           onPress={back}
           style={({ pressed }) => [
             ui.row,
@@ -189,7 +201,9 @@ function DevicePage({
           ]}
         >
           <ArrowLeft size={20} color="#245643" />
-          <Text style={ui.link}>{router.canGoBack() ? "Back" : "Devices"}</Text>
+          <Text style={ui.link}>
+            {router.canGoBack() ? tr("Back") : tr("Devices")}
+          </Text>
         </Pressable>
       </View>
       <ScrollView
@@ -210,12 +224,12 @@ function DevicePage({
         }
       >
         {!validId && (
-          <Text style={ui.error}>This device link is incomplete.</Text>
+          <Text style={ui.error}>{tr("This device link is incomplete.")}</Text>
         )}
         <RequestState resource={resource} name="device details" />
         {!!formats.error && (
           <Text style={ui.error}>
-            Date settings unavailable. Using {formats.timeZone}.
+            {tr("Date settings unavailable. Using")} {formats.timeZone}.
           </Text>
         )}
         {device && details && capabilities && (
@@ -244,21 +258,23 @@ function DevicePage({
               <View style={ui.card}>
                 {report && (
                   <View>
-                    <Text style={ui.title}>Latest feed report</Text>
+                    <Text style={ui.title}>{tr("Latest feed report")}</Text>
                     <Text
                       style={report.status === "failed" ? ui.error : ui.link}
                     >
                       {report.output?.summary ??
                         formats.wallTime(report.time) +
                           (report.status === "failed"
-                            ? " feed reported failed"
-                            : " feed reported successful")}
+                            ? " " + tr("feed reported failed")
+                            : " " + tr("feed reported successful"))}
                     </Text>
                     <Text style={ui.muted}>
                       {report.capturedAt
-                        ? (report.output ? "Reported " : "Last checked ") +
+                        ? (report.output
+                            ? tr("Reported") + " "
+                            : tr("Last checked") + " ") +
                           formats.dateTime(report.capturedAt)
-                        : "Report time unknown"}
+                        : tr("Report time unknown")}
                     </Text>
                   </View>
                 )}
@@ -293,21 +309,24 @@ function DevicePage({
               details.hardwareVersion ||
               details.online != null) && (
               <View style={ui.card}>
-                <Text style={ui.title}>Device information</Text>
+                <Text style={ui.title}>{tr("Device information")}</Text>
                 {details.online != null && (
                   <Text style={ui.muted}>
-                    Last reported {details.online ? "online" : "offline"} ·{" "}
+                    {tr("Last reported")}{" "}
+                    {details.online ? tr("online") : tr("offline")} ·{" "}
                     {details.capturedAt
                       ? formats.dateTime(details.capturedAt)
-                      : "Time unknown"}
+                      : tr("Time unknown")}
                   </Text>
                 )}
                 {!!details.firmware && (
-                  <Text style={ui.muted}>Firmware · {details.firmware}</Text>
+                  <Text style={ui.muted}>
+                    {tr("Firmware ·")} {details.firmware}
+                  </Text>
                 )}
                 {!!details.hardwareVersion && (
                   <Text style={ui.muted}>
-                    Hardware · {details.hardwareVersion}
+                    {tr("Hardware ·")} {details.hardwareVersion}
                   </Text>
                 )}
               </View>
