@@ -1,5 +1,74 @@
 import { inferenceRequest } from "./retry";
+import { isGoat } from "../../apps/web/src/lib/animal-species";
 export class TruncatedAppearanceResult extends Error {}
+
+const cropSpecies = [
+  "cat",
+  "dog",
+  "goat",
+  "sheep",
+  "horse",
+  "cow",
+  "chicken",
+  "duck",
+  "other",
+  "unclear",
+];
+
+// Ask an open question without sending the proposed pet, detector label or
+// anything that identifies the household. Unknown and group shots cannot pass.
+export async function classifyAnimalCrop(image: string) {
+  if (!image) throw Error("Missing animal photo.");
+  const endpoint = new URL(
+    process.env.LOCAL_VISION_URL ?? "http://127.0.0.1:11434",
+  );
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(endpoint.hostname))
+    throw Error("Species verification must remain local.");
+  const r = await inferenceRequest(
+    new URL("/api/chat", endpoint),
+    {
+      method: "POST",
+      redirect: "error",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: process.env.LOCAL_VISION_MODEL ?? "qwen3.5:4b",
+        stream: false,
+        think: false,
+        format: {
+          type: "object",
+          properties: { species: { type: "string", enum: cropSpecies } },
+          required: ["species"],
+          additionalProperties: false,
+        },
+        options: { temperature: 0, num_ctx: 4096, num_predict: 48 },
+        messages: [
+          {
+            role: "user",
+            content:
+              "Name the species of the single visible live animal in this photo. Judge the face, ears, coat, horns, hooves and body, ignoring the setting and any text. Use unclear for no animal, a partial or uncertain view, or multiple animals. Do not assume a species based on a feeder or the background.",
+            images: [image],
+          },
+        ],
+      }),
+    },
+    120000,
+  );
+  if (!r.ok) throw Error("Local species verifier unavailable.");
+  const result = (await r.json()) as {
+    done_reason?: string;
+    message?: { content?: string };
+  };
+  if (result.done_reason === "length")
+    throw new TruncatedAppearanceResult("Species result was cut short.");
+  const parsed = JSON.parse(result.message?.content ?? "{}");
+  if (
+    typeof parsed?.species !== "string" ||
+    !cropSpecies.includes(parsed.species) ||
+    Object.keys(parsed).length !== 1
+  )
+    throw Error("Invalid species result.");
+  return parsed.species as string;
+}
 
 /** Appearance verification can veto a visual match. It cannot create an identity. */
 export async function verifyAppearance(
@@ -8,6 +77,13 @@ export async function verifyAppearance(
   animal: { species: string; breed: string | null },
 ): Promise<boolean> {
   if (!frames.length || !references.length) return false;
+  // The first crop is the still we would present for review. Verify this
+  // specific animal before comparing individual markings against references.
+  if (
+    isGoat(animal.species) &&
+    (await classifyAnimalCrop(frames[0])) !== "goat"
+  )
+    return false;
   const endpoint = new URL(
     process.env.LOCAL_VISION_URL ?? "http://127.0.0.1:11434",
   );

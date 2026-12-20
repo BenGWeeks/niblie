@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { apiError, HttpError } from "@/lib/access";
 import { requireBridge } from "@/lib/bridge-access";
 import { db } from "@/lib/db";
+import { goatIds } from "@/lib/animal-species";
 import type { ReviewPreview } from "@/lib/types";
 import { targetKey } from "@/lib/still-review";
 import { devices, pets, petPhotos, recordings } from "@/lib/schema";
@@ -155,6 +156,12 @@ export async function GET(request: Request) {
         headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" },
       });
     }
+    // A legacy goat suggestion can have a review crop even though the
+    // detector had no goat class. Recheck only unreviewed matches.
+    const needsGoatCheck = inArray(
+      sql`json_extract(candidate.value, '$.petId')`,
+      goatIds(animals),
+    );
     const retryUncertain =
       pipeline && revision
         ? and(
@@ -200,7 +207,8 @@ export async function GET(request: Request) {
                         ? and(
                             sql`json_extract(${recordings.recognition}, '$.status') = 'matched'`,
                             sql`coalesce(json_extract(${recordings.recognition}, '$.pipelineVersion'), '') <> ${pipeline}`,
-                            sql`exists (select 1 from json_each(json_extract(${recordings.recognition}, '$.matches')) where json_extract(value, '$.preview') is null)`,
+                            sql`exists (select 1 from json_each(json_extract(${recordings.recognition}, '$.matches')) as candidate
+                              where json_extract(candidate.value, '$.preview') is null or ${needsGoatCheck})`,
                           )
                         : undefined,
                     )

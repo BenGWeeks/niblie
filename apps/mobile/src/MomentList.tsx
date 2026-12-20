@@ -60,8 +60,9 @@ export function MomentList({
           const ai = status === "AI suggestion";
           const kind = eventKind(clip);
           const detected = cameraSubjects(clip, tr);
-          const label =
-            kind === "feed"
+          const label = ids.length
+            ? tr(status)
+            : kind === "feed"
               ? tr("Feed window")
               : status === "Unidentified" && kind !== "animal"
                 ? detected || tr("Movement")
@@ -186,6 +187,10 @@ export function MomentList({
                   .filter(Boolean)
                   .join(" · ")}
               </Text>
+              {!!open.recognition?.stillLabels?.length &&
+                !!identity(open).confirmed.length && (
+                  <Text style={ui.muted}>{tr("Reviewed in AI Training")}</Text>
+                )}
               {editable && (
                 <MomentCorrection
                   clip={open}

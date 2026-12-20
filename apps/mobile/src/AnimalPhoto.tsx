@@ -41,15 +41,17 @@ export function AnimalPhoto({
   fadeDuration,
   onFailure,
   onReady,
+  onAspect,
 }: {
   path: string;
   label: string;
   compact?: boolean;
-  resizeMode?: "cover" | "contain";
+  resizeMode?: "cover" | "contain" | "stretch";
   fadeDuration?: number;
   style: StyleProp<ImageStyle>;
   onFailure?: () => void;
   onReady?: () => void;
+  onAspect?: (aspect: number) => void;
 }) {
   const tr = useTranslate();
 
@@ -78,7 +80,11 @@ export function AnimalPhoto({
       fadeDuration={fadeDuration}
       resizeMode={resizeMode}
       accessibilityLabel={label}
-      onLoad={onReady}
+      onLoad={({ nativeEvent: { source } }) => {
+        if (source?.width > 0 && source?.height > 0)
+          onAspect?.(source.width / source.height);
+        onReady?.();
+      }}
       onError={() => {
         setFailed(true);
         onFailure?.();

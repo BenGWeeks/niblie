@@ -1,4 +1,6 @@
 import { inferenceRequest } from "./retry";
+import { cropAnimal } from "./frames";
+import { classifyAnimalCrop } from "./verify";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -6,9 +8,12 @@ import {
   type Example,
   type Reference,
   compatible,
+  goatCheckVersion,
+  possibleGoat,
   modelVersion,
   coherentReferences,
 } from "./matching";
+import { isGoat } from "../../apps/web/src/lib/animal-species";
 function endpoint() {
   const url = new URL(process.env.RECOGNITION_URL ?? "http://127.0.0.1:11436");
   if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
@@ -78,6 +83,7 @@ export async function gallery(
   deviceId: string,
   entries: Reference[],
   fetchImage: (entry: Reference) => Promise<Uint8Array[]>,
+  stopping: () => boolean = () => false,
 ) {
   const dir = resolve(
       process.env.RECOGNITION_CACHE_DIR ?? ".bridge/recognition",
@@ -87,6 +93,7 @@ export async function gallery(
   let cached: {
     model: string;
     format?: number;
+    goatCheck?: string;
     examples: Example[];
     skipped: string[];
   } = { model: modelVersion, examples: [], skipped: [] };
@@ -94,14 +101,16 @@ export async function gallery(
     const old = JSON.parse(await readFile(path, "utf8"));
     if (old.model === modelVersion && old.format === 2) cached = old;
   } catch {}
-  const examples: Example[] = [],
-    skipped: string[] = [];
-  // Only successful independent entries can be reused. Checkpoint partial
-  // progress on a failed read, but never match against a partial library.
-  let failed = false,
-    failure: unknown;
-
+  const goatCheck =
+    goatCheckVersion + ":" + (process.env.LOCAL_VISION_MODEL ?? "qwen3.5:4b");
+  // Collect every still-approved cached entry before saving any new progress.
+  // This retains later entries across a restart without reviving revoked ones.
+  const completed = new Map<Reference, Example[]>();
+  const skipped: string[] = [];
+  const pending: { entry: Reference; key: string; goat: boolean }[] = [];
   for (const entry of entries) {
+    const goat = isGoat(entry.species);
+    const reusable = !goat || cached.goatCheck === goatCheck;
     const key =
         entry.id +
         ":" +
@@ -120,52 +129,79 @@ export async function gallery(
           e.source === entry.source &&
           e.version === entry.version,
       );
-    if (existing.length) {
-      examples.push(...existing);
+    if (reusable && existing.length) {
+      completed.set(entry, existing);
       continue;
     }
-    if (cached.skipped.includes(key)) {
+    if (reusable && cached.skipped.includes(key)) {
       skipped.push(key);
       continue;
     }
-    if (failed) continue;
-    try {
+    pending.push({ entry, key, goat });
+  }
+  const ordered = () => entries.flatMap((entry) => completed.get(entry) ?? []);
+  let dirty = true;
+  async function checkpoint() {
+    const temporary = path + ".tmp";
+    await writeFile(
+      temporary,
+      JSON.stringify({
+        model: modelVersion,
+        format: 2,
+        goatCheck,
+        examples: ordered(),
+        skipped,
+      }),
+      { mode: 0o600 },
+    );
+    await rename(temporary, path);
+    dirty = false;
+  }
+  function checkRunning() {
+    if (stopping()) throw Error("Recognition worker stopping.");
+  }
+  try {
+    for (const { entry, key, goat } of pending) {
+      checkRunning();
       const bytes = await fetchImage(entry);
+      checkRunning();
       if (!bytes?.length)
         throw Error("Recognition reference retrieval incomplete.");
-      const frames = await encode(
-        bytes.map((b) => Buffer.from(b).toString("base64")),
-      );
-      let added = 0;
+      const images = bytes.map((b) => Buffer.from(b).toString("base64"));
+      const frames = await encode(images);
+      const additions: Example[] = [];
       // A reviewed clip may contain multiple animals. Only unambiguous frames become examples.
-      frames.forEach((detections, frameIndex) => {
-        if (
-          detections.length !== 1 ||
-          !compatible(entry.species, detections[0].species)
-        )
-          return;
-        examples.push({
+      for (const [frameIndex, detections] of frames.entries()) {
+        checkRunning();
+        if (detections.length !== 1) continue;
+        const detection = detections[0];
+        let detectedSpecies = detection.species;
+        if (goat) {
+          if (!possibleGoat(detection.species)) continue;
+          detectedSpecies = await classifyAnimalCrop(
+            await cropAnimal(images[frameIndex], detection.box),
+          );
+          if (detectedSpecies !== "goat") continue;
+        } else if (!compatible(entry.species, detection.species)) continue;
+        additions.push({
           ...entry,
           frameIndex,
-          box: detections[0].box,
-          embedding: detections[0].embedding,
-          detectedSpecies: detections[0].species,
+          box: detection.box,
+          embedding: detection.embedding,
+          detectedSpecies,
         });
-        added++;
-      });
-      if (!added) skipped.push(key);
-    } catch (error) {
-      failed = true;
-      failure = error;
+      }
+      // Publish a clip's examples only once every frame has been checked.
+      if (additions.length) completed.set(entry, additions);
+      else skipped.push(key);
+      dirty = true;
+      // Screening a single goat reference can require several slow local
+      // vision calls. Preserve each whole reference before starting the next.
+      if (goat) await checkpoint();
     }
+    checkRunning();
+  } finally {
+    if (dirty) await checkpoint();
   }
-  const temporary = path + ".tmp";
-  await writeFile(
-    temporary,
-    JSON.stringify({ model: modelVersion, format: 2, examples, skipped }),
-    { mode: 0o600 },
-  );
-  await rename(temporary, path);
-  if (failed) throw failure;
-  return coherentReferences(examples);
+  return coherentReferences(ordered());
 }

@@ -126,7 +126,9 @@ export function CameraPreview({
       accessibilityLabel={
         (cameraMode(device) === "live"
           ? tr("Open live camera for") + " "
-          : tr("Open snapshot for") + " ") + device.name
+          : tr("Open snapshot for") + " ") +
+        device.name +
+        (device.recordedPreview ? ", " + tr("Last recording") : "")
       }
       onPress={onOpen}
       onLayout={onLayout}
@@ -421,7 +423,9 @@ function Stream({
                     ? recorded
                       ? tr("Still from the latest camera recording")
                       : refreshImages
-                        ? tr("Live images · refreshed every 2 seconds")
+                        ? tr(
+                            "Snapshots from Home Assistant refresh about every 2 seconds.",
+                          )
                         : tr(
                             "Live video is unavailable. Showing a still image.",
                           )
@@ -503,7 +507,7 @@ function PreviewStatus({
 }) {
   const tr = useTranslate();
 
-  const live = ready && !error && !still;
+  const live = ready && !error && !still && !images;
   const title = error
     ? tr("Preview unavailable")
     : !ready
@@ -511,10 +515,10 @@ function PreviewStatus({
       : recorded
         ? tr("Last recording")
         : still
-          ? tr("Still image")
+          ? tr("Video unavailable · still image")
           : images
-            ? tr("Live images")
-            : tr("Live");
+            ? tr("Snapshots · 2s")
+            : tr("Live video");
   return (
     <View style={[styles.badge, live && { backgroundColor: "#245c44" }]}>
       {live && <Radio color="white" size={15} />}

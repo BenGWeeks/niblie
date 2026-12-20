@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import {
   TruncatedAppearanceResult,
+  classifyAnimalCrop,
   verifyPresence,
   verifyAppearance,
 } from "./verify";
@@ -163,6 +164,83 @@ test("malformed presence verdicts cannot reclassify a clip", async () => {
       await expect(verifyPresence(["one"])).rejects.toThrow(
         "Invalid presence result",
       );
+  } finally {
+    f.close();
+  }
+});
+
+test("goat identity requires an independent species check on the review still", async () => {
+  const answers = ["dog", "cat", "sheep", "unclear", "goat"];
+  const sent: string[][] = [];
+  const f = await fixture((images, call) => {
+    sent.push(images);
+    return call <= 5
+      ? verdict({ species: answers[call - 1] })
+      : verdict({ confirmed: true, reason: "Matching coat markings" });
+  });
+  const profile = { species: "Pygmy goat", breed: null };
+  try {
+    for (const expected of [false, false, false, false, true]) {
+      expect(
+        await verifyAppearance(["target", "second"], ["example"], profile),
+      ).toBe(expected);
+    }
+    expect(sent.slice(0, 5)).toEqual(
+      Array.from({ length: 5 }, () => ["target"]),
+    );
+    expect(sent[5]).toEqual(["target", "second", "example"]);
+  } finally {
+    f.close();
+  }
+});
+
+test("goat species alone never confirms identity, and malformed species checks stay retryable", async () => {
+  const f = await fixture((_, call) => {
+    switch (call) {
+      case 1:
+        return verdict({ species: "goat" });
+      case 2:
+        return verdict({ confirmed: false, reason: "Different horn shape" });
+      case 3:
+        return verdict({ species: "goat", petId: "guessed" });
+      case 4:
+        return verdict({ species: "unknown-type" });
+      case 5:
+        return Response.json({
+          done_reason: "length",
+          message: { content: JSON.stringify({ species: "goat" }) },
+        });
+      default:
+        return Response.json({ error: "not ready" }, { status: 500 });
+    }
+  });
+  try {
+    expect(
+      await verifyAppearance(["one"], ["reference"], {
+        species: "goat",
+        breed: null,
+      }),
+    ).toBe(false);
+    await expect(classifyAnimalCrop("one")).rejects.toThrow("Invalid species");
+    await expect(classifyAnimalCrop("one")).rejects.toThrow("Invalid species");
+    await expect(classifyAnimalCrop("one")).rejects.toBeInstanceOf(
+      TruncatedAppearanceResult,
+    );
+    await expect(classifyAnimalCrop("one")).rejects.toThrow("unavailable");
+  } finally {
+    f.close();
+  }
+});
+
+test("species checks cannot send pictures outside loopback or follow a redirect", async () => {
+  const f = await fixture(() =>
+    Response.redirect("https://example.invalid/never"),
+  );
+  try {
+    await expect(classifyAnimalCrop("one")).rejects.toThrow();
+    expect(f.calls()).toBe(1);
+    process.env.LOCAL_VISION_URL = "https://example.invalid";
+    await expect(classifyAnimalCrop("one")).rejects.toThrow("remain local");
   } finally {
     f.close();
   }

@@ -1,7 +1,10 @@
+import { adjust, anchor, fit, visibleOutline, zoomBox } from "./media-zoom";
 import { expect, test } from "bun:test";
 import { initialServer, serverOrigin } from "./server-url";
-import { cameraMode, identity, swipeDecision } from "./labels";
+import { cameraMode, identity } from "./labels";
+import { swipeDecision, swipeProgress } from "../../web/src/lib/still-review";
 import { createFormats, validDay } from "./calendar";
+import { weightPlot, weightPath } from "./weight-plot";
 import { visiblePreviews } from "./camera-visibility";
 
 test("an unconfigured phone asks for the family server before sign-in", () => {
@@ -129,10 +132,10 @@ test("all reviewed labels take precedence over unconfirmed matches", () => {
   );
 });
 test("only long, clearly horizontal swipes change a review", () => {
-  expect(swipeDecision(99, 2)).toBeNull();
-  expect(swipeDecision(140, 90)).toBeNull();
-  expect(swipeDecision(125, 2)).toBe("confirm");
-  expect(swipeDecision(-125, 2)).toBe("reject");
+  expect(swipeDecision(99, 2, 360)).toBeNull();
+  expect(swipeDecision(140, 90, 360)).toBeNull();
+  expect(swipeDecision(125, 2, 360)).toBe("confirm");
+  expect(swipeDecision(-125, 2, 360)).toBe("reject");
 });
 
 test("schedule clocks preserve the reported hour without timezone conversion", () => {
@@ -144,4 +147,137 @@ test("schedule clocks preserve the reported hour without timezone conversion", (
   expect(f.wallTime("00:15")).toBe("12:15 am");
   expect(f.wallTime("12:30")).toBe("12:30 pm");
   expect(f.wallTime("22:15")).toBe("10:15 pm");
+});
+
+test("a horizontal drag clears a measured photo before reaching the phone edge", () => {
+  for (const width of [216, 320, 390, 540, 840]) {
+    for (const sign of [-1, 1]) {
+      const distance = sign * (width / 2 - 6);
+      expect(swipeProgress(distance, 4, width)).toBe(sign);
+      expect(swipeProgress(sign * width, 3, width)).toBe(sign);
+      expect(swipeProgress(sign * width * 0.23, 2, width)).toBeCloseTo(
+        sign * 0.5,
+      );
+      expect(swipeDecision(distance, 4, width)).toBe(
+        sign < 0 ? "reject" : "confirm",
+      );
+      expect(swipeDecision(sign * 40, 0, width)).toBeNull();
+      expect(swipeProgress(distance, distance, width)).toBe(0);
+      expect(swipeDecision(distance, distance, width)).toBeNull();
+    }
+  }
+  expect(swipeDecision(200, 0, 0)).toBeNull();
+  expect(swipeProgress(NaN, 0, 390)).toBe(0);
+});
+
+test("weight charts keep one reading on the target and space later readings by date", () => {
+  const w = (day, grams) => ({
+    id: String(day),
+    measuredAt: "2026-02-" + String(day).padStart(2, "0") + "T12:00:00Z",
+    grams,
+  });
+  expect(weightPlot([], 5000)).toBeNull();
+  const single = weightPlot([w(1, 5200)], 5200);
+  expect(single.points).toHaveLength(1);
+  expect(single.points[0].x).toBe(0.5);
+  expect(single.points[0].y).toBe(single.target.y);
+  const series = weightPlot([w(5, 2800), w(1, 3000), w(2, 3100)], 4000);
+  expect(series.points.map((p) => p.x)).toEqual([0, 0.25, 1]);
+  expect(series.last.grams).toBe(2800);
+  expect(series.target.y).toBeLessThan(series.points[1].y);
+  expect(series.lower).toBeGreaterThanOrEqual(0);
+  expect(
+    weightPlot([w(3, 1), w(3, 1)]).points.every(
+      (p) => p.x === 0.5 && Number.isFinite(p.y),
+    ),
+  ).toBe(true);
+});
+
+test("two fingers keep the detail under their centre and pan only inside the image", () => {
+  const size = { width: 360, height: 420 };
+  const point = (locationX, locationY) => ({ locationX, locationY });
+  const from = anchor([point(90, 168), point(180, 168)], size, fit);
+  const to = anchor([point(45, 168), point(225, 168)], size, fit);
+  const zoom = adjust(from, to);
+  expect(zoom.scale).toBe(2);
+  expect(zoom.x + zoom.scale * 0.375).toBeCloseTo(0.375);
+  expect(zoom.y + zoom.scale * 0.4).toBeCloseTo(0.4);
+  const start = anchor([point(160, 110)], size, zoom);
+  expect(adjust(start, anchor([point(-500, 800)], size, zoom))).toEqual({
+    x: -1,
+    y: 0,
+    scale: 2,
+  });
+  expect(adjust(start, to)).toEqual(zoom);
+  expect(
+    adjust(from, anchor([point(-500, 0), point(560, 350)], size, fit)).scale,
+  ).toBe(4);
+  expect(adjust({ ...to, zoom }, from)).toEqual(fit);
+  expect(anchor([], size, zoom)).toBeUndefined();
+  expect(anchor([point(15, 1)], { width: 0, height: 0 }, zoom)).toBeUndefined();
+});
+test("zoom moves both the outline and the photo without scaling the stroke", () => {
+  const photo = { left: "0%", top: "0%", width: "100%", height: "100%" };
+  const rect = { left: "25%", top: "30%", width: "40%", height: "35%" };
+  const zoom = { scale: 2, x: -0.3, y: -0.4 };
+  expect(zoomBox(photo, zoom)).toEqual({
+    left: "-30%",
+    top: "-40%",
+    width: "200%",
+    height: "200%",
+  });
+  expect(zoomBox(rect, zoom)).toEqual({
+    left: "20%",
+    top: "20%",
+    width: "80%",
+    height: "70%",
+  });
+  expect(zoomBox(rect, fit)).toEqual(rect);
+  expect(visibleOutline(rect, { x: -1, y: -1, scale: 4 })).toEqual({
+    left: "0%",
+    top: "20%",
+    width: "100%",
+    height: "80%",
+  });
+  expect(visibleOutline(rect, { x: -3, y: 0, scale: 4 })).toBeUndefined();
+});
+
+test("weight curves pass through each weigh-in without inventing a peak or dip", () => {
+  const data = [
+    { x: 0, y: 8 },
+    { x: 1, y: 1 },
+    { x: 30, y: 3 },
+    { x: 33, y: 3 },
+    { x: 39, y: 9 },
+    { x: 44, y: 12 },
+  ];
+  expect(weightPath([])).toBe("");
+  expect(weightPath(data.slice(0, 1))).toBe("");
+  expect(
+    weightPath([
+      { x: 2, y: 3 },
+      { x: 2, y: 6 },
+    ]),
+  ).toBe("M 2 3 L 2 6");
+  const [start, ...segments] = weightPath(data).split(" C ");
+  expect(start).toBe("M 0 8");
+  expect(segments).toHaveLength(data.length - 1);
+  const parts = segments.map((s) => s.split(" ").map(Number));
+  for (const [i, [a, b, c, d, x, y]] of parts.entries()) {
+    const p = data[i];
+    expect({ x, y }).toEqual(data[i + 1]);
+    expect(a).toBeGreaterThan(p.x);
+    expect(c).toBeGreaterThan(a);
+    expect(c).toBeLessThan(x);
+    for (const height of [b, d]) {
+      expect(height).toBeGreaterThanOrEqual(Math.min(p.y, y));
+      expect(height).toBeLessThanOrEqual(Math.max(p.y, y));
+    }
+    if (i) {
+      const [, , u, v] = parts[i - 1];
+      expect((b - p.y) / (a - p.x)).toBeCloseTo((p.y - v) / (p.x - u));
+    }
+  }
+  expect(parts[0][3]).toBe(1);
+  expect(parts[1][1]).toBe(1);
 });

@@ -148,7 +148,7 @@
   flex-shrink: 0;
 }
 .board {
-  --row: 72px;
+  --row: 82px;
   position: relative;
   isolation: isolate;
   padding-top: 36px;
@@ -214,7 +214,31 @@
   gap: 12px;
   padding-right: 8px;
 }
-.name div,
+button.name {
+  padding: 4px 8px 4px 0;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  min-height: 44px;
+  min-width: 0;
+  cursor: pointer;
+}
+button.name strong {
+  color: #23634c;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+button.name:is(:hover, [aria-pressed="true"]) {
+  background: var(--sage, #eaf0e5);
+}
+button.name:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.laneCaption,
 .description {
   min-width: 0;
 }
@@ -237,13 +261,14 @@
 }
 .name small.suggestions {
   color: #70479d;
-  white-space: normal;
-  line-height: 1.1;
+  white-space: nowrap;
+  line-height: 1.15;
 }
 .name small {
   display: block;
   white-space: nowrap;
   font-size: 12px;
+  line-height: 1.2;
   color: var(--muted);
   margin-top: 2px;
 }
@@ -539,7 +564,7 @@
     padding-inline: 11px;
   }
   .board {
-    --row: 66px;
+    --row: 74px;
   }
   .board[data-mode="cameras"] {
     --row: 76px;
@@ -610,7 +635,7 @@
     min-height: 32px;
   }
   .board {
-    --row: 55px;
+    --row: 64px;
     padding-top: 30px;
   }
   .board[data-mode="cameras"] {

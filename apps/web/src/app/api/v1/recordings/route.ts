@@ -14,7 +14,7 @@ import { z } from "zod";
 import { beforeGuess, firstGuess, pendingGuess } from "@/lib/training-review";
 import { apiError, household } from "@/lib/access";
 import { db } from "@/lib/db";
-import { recordings } from "@/lib/schema";
+import { devices, recordings } from "@/lib/schema";
 export async function GET(request: Request) {
   try {
     const { householdId } = await household(request.headers);
@@ -111,7 +111,24 @@ export async function GET(request: Request) {
           void waiting;
           return clip;
         }),
-        ...(suggestions ? { waiting: rows[0]?.waiting ?? 0 } : {}),
+        ...(suggestions
+          ? {
+              waiting: rows[0]?.waiting ?? 0,
+              devices: rows.length
+                ? await db
+                    .select({ id: devices.id, name: devices.name })
+                    .from(devices)
+                    .where(
+                      and(
+                        eq(devices.householdId, householdId),
+                        inArray(devices.id, [
+                          ...new Set(rows.map((row) => row.deviceId)),
+                        ]),
+                      ),
+                    )
+                : [],
+            }
+          : {}),
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );

@@ -5,7 +5,7 @@ import { WeighedFoodSample } from "./weighed-food-sample";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import useSWR, { useSWRConfig } from "swr";
-import { Plus, Wheat, AlertCircle } from "lucide-react";
+import { ArrowRight, Plus, Wheat, AlertCircle } from "lucide-react";
 import { DeviceCalibration } from "./device-calibration";
 import { Button } from "./ui/button";
 type Food = {
@@ -152,7 +152,8 @@ export function DeviceFood({
               href={food ? `/app/foods/${food.id}` : "/app/foods"}
               className="section-link"
             >
-              {food ? tr("Packaging & nutrition") : tr("Manage food library")} →
+              {food ? tr("Packaging & nutrition") : tr("Manage food library")}{" "}
+              <ArrowRight size={17} aria-hidden />
             </Link>
           </p>
           {calibration ? (

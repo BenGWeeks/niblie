@@ -12,9 +12,20 @@ test("grouping a day by device preserves the selected pet moment and range", asy
     '[data-timeline-marker][aria-pressed="true"]',
   );
   await expect(pets).toHaveAttribute("aria-pressed", "true");
+  const miso = timeline
+    .getByRole("group", { name: "Miso" })
+    .getByRole("button", { name: /^Miso, / });
+  const day = page.locator(".today-events");
+  await miso.click();
+  await expect(miso).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    day.getByRole("heading", { name: /^Miso · 1 moment$/ }),
+  ).toBeVisible();
+  await day.getByRole("button", { name: "Show all moments in range" }).click();
+  await expect(miso).toHaveAttribute("aria-pressed", "false");
   await timeline
     .getByRole("group", { name: "Miso" })
-    .getByRole("button")
+    .locator("[data-timeline-marker]")
     .click();
   await expect(selected).toHaveAccessibleName(/07:48.*Miso/);
   await timeline.getByRole("button", { name: "1 hour", exact: true }).click();
@@ -94,10 +105,10 @@ test("arrow keys select and focus the next chronological marker", async ({
   const timeline = page.getByRole("region", { name: "Activity timeline" });
   const miso = timeline
     .getByRole("group", { name: "Miso" })
-    .getByRole("button");
+    .locator("[data-timeline-marker]");
   const clover = timeline
     .getByRole("group", { name: "Clover" })
-    .getByRole("button");
+    .locator("[data-timeline-marker]");
   await clover.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(miso).toBeFocused();

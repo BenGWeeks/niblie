@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import {
+  ArrowLeft,
   ChevronRight,
   CircleHelp,
   Layers,
@@ -26,12 +27,14 @@ export function ReviewHeader({
   remaining,
   skipped,
   help,
+  playing,
   close,
   busy,
 }: {
   remaining: number;
   skipped: boolean;
   help?: () => void;
+  playing: boolean;
   close: () => void;
   busy: boolean;
 }) {
@@ -69,11 +72,15 @@ export function ReviewHeader({
       <Pressable
         style={[s.hit, s.close]}
         accessibilityRole="button"
-        accessibilityLabel={tr("Close")}
+        accessibilityLabel={playing ? tr("Back to photo") : tr("Close")}
         disabled={busy}
         onPress={close}
       >
-        <X size={20} color="#244f3c" />
+        {playing ? (
+          <ArrowLeft size={20} color="#244f3c" />
+        ) : (
+          <X size={20} color="#244f3c" />
+        )}
       </Pressable>
     </View>
   );
@@ -81,13 +88,11 @@ export function ReviewHeader({
 export function PhotoQuestion({
   pet,
   retry,
-  multiple,
   details,
   compact,
 }: {
   pet: Pet;
   retry: boolean;
-  multiple: boolean;
   details: string;
   compact: boolean;
 }) {
@@ -134,11 +139,7 @@ export function PhotoQuestion({
           </Text>
           ?
         </Text>
-        <Text style={s.sub}>
-          {multiple
-            ? tr("Identify the outlined animal in this photo only.")
-            : tr("Identify the animal in this photo only.")}
-        </Text>
+        <Text style={s.sub}>{tr("Just the outlined pet in this photo.")}</Text>
         {more && <Text style={s.sub}>{details}</Text>}
       </View>
     </Pressable>
@@ -204,7 +205,9 @@ export function PhotoControls({
           onPress={correct}
         >
           <PawPrint color="#204c39" size={18} />
-          <Text style={s.dark}>{tr("Different pet")}</Text>
+          <Text style={[s.dark, { textAlign: "center" }]}>
+            {tr("Different pet")}
+          </Text>
         </Pressable>
         <Pressable
           style={[s.action, { flex: 1 }]}
@@ -213,7 +216,7 @@ export function PhotoControls({
           disabled={busy}
         >
           <SkipForward size={18} color="#204c39" />
-          <Text style={s.dark}>{tr("Skip")}</Text>
+          <Text style={[s.dark, { textAlign: "center" }]}>{tr("Skip")}</Text>
         </Pressable>
       </View>
     </View>
@@ -254,7 +257,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  eyebrow: { fontSize: 13, fontWeight: "600", color: "#78509b" },
+  eyebrow: { flexShrink: 1, fontSize: 13, fontWeight: "600", color: "#78509b" },
   q: { color: "#163e33", letterSpacing: -0.65, fontWeight: "600" },
   sub: { color: "#54695e", fontSize: 13, lineHeight: 18 },
   play: { flexDirection: "row", alignItems: "center", gap: 11, minHeight: 48 },

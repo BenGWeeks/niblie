@@ -64,3 +64,104 @@ export function decideStill(current: IdentityRecognition, choice: StillChoice) {
   };
   return { recognition: next, confirmed, retry };
 }
+
+// A centre-to-edge swipe should clear the entire card, even when the last
+// touch arrives a few pixels inside the screen. Only release commits an answer.
+export function swipeProgress(dx: number, dy: number, width: number) {
+  if (
+    !Number.isFinite(dx + dy + width) ||
+    width <= 0 ||
+    Math.abs(dx) < Math.abs(dy) * 2
+  )
+    return 0;
+  return Math.max(-1, Math.min(1, dx / (width * 0.46)));
+}
+
+export function swipeDecision(dx: number, dy: number, width: number) {
+  if (
+    Math.abs(dx) < Math.min(100, width * 0.38) ||
+    !swipeProgress(dx, dy, width)
+  )
+    return null;
+  return dx > 0 ? "confirm" : "reject";
+}
+
+// Keep the answer visible for a beat even on an immediate local response.
+export const swipeHintIdleMs = 6000;
+export const swipeExitMs = 160;
+export function showSwipeAnswer() {
+  return new Promise<void>((resolve) => setTimeout(resolve, swipeExitMs + 100));
+}
+
+// A portrait crop may widen to fit a long animal. Never cut away part of
+// the winner to force a portrait aspect ratio or amplify a tiny detection.
+export function animalRegion(box: number[], width: number, height: number) {
+  if (box.length !== 4 || !box.every(Number.isFinite)) return;
+  const [x, y, r, b] = box;
+  const left = Math.max(x, 0),
+    top = Math.max(y, 0),
+    right = Math.min(width, r),
+    bottom = Math.min(height, b);
+  const w = right - left,
+    h = bottom - top;
+  if (w < 48 || h < 48 || Math.max(w, h) < 110) return;
+  const cropHeight = Math.min(
+    height,
+    Math.ceil(Math.max(h * 1.6, w * 1.6, height * 0.82, 240)),
+  );
+  const cropWidth = Math.min(
+    width,
+    Math.ceil(Math.max(w * 1.65, cropHeight * 0.94, width * 0.55, 180)),
+  );
+  return {
+    left: Math.min(
+      width - cropWidth,
+      Math.max(0, Math.round((right + left - cropWidth) / 2)),
+    ),
+    top: Math.min(
+      height - cropHeight,
+      Math.max(0, Math.round((bottom + top - cropHeight) / 2)),
+    ),
+    width: cropWidth,
+    height: cropHeight,
+  };
+}
+
+// The recognition worker scales every sample to 960px wide. Use the actual
+// aspect ratio to support both widescreen and taller cameras. The photo and
+// the box share the same viewport, but the outline is drawn in display units.
+export function reviewLayout(box: number[], aspect: number, scene: boolean) {
+  if (
+    !Number.isFinite(aspect) ||
+    aspect <= 0 ||
+    box.length !== 4 ||
+    !box.every(Number.isFinite)
+  )
+    return;
+  const width = 960,
+    height = Math.round(width / aspect);
+  if (height < 1 || !Number.isSafeInteger(height)) return;
+  const crop = animalRegion(box, width, height);
+  const region = (!scene && crop) || { left: 0, top: 0, width, height };
+  const [l, t, r, b] = box;
+  const left = Math.max(l, region.left),
+    top = Math.max(t, region.top);
+  const right = Math.min(r, region.left + region.width),
+    bottom = Math.min(b, region.top + region.height);
+  if (right - left < 3 || bottom - top < 3) return;
+  function frame(x: number, y: number, w: number, h: number) {
+    const pct = (v: number): `${number}%` => `${v * 100}%`;
+    return {
+      left: pct((x - region.left) / region.width),
+      top: pct((y - region.top) / region.height),
+      width: pct(w / region.width),
+      height: pct(h / region.height),
+    };
+  }
+  return {
+    aspect: region.width / region.height,
+    photo: frame(0, 0, width, height),
+    outline: frame(left, top, right - left, bottom - top),
+    canZoom: !!crop && (crop.width < width || crop.height < height),
+  };
+}
