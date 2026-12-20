@@ -1,3 +1,4 @@
+import { authError } from "../web/src/lib/language";
 import { LanguagePicker, useTranslate } from "./src/language";
 import { useEffect, useState, type ReactNode } from "react";
 import { StatusBar } from "expo-status-bar";
@@ -175,7 +176,7 @@ function Login({ isPending }: { isPending: boolean }) {
           : await authClient.twoFactor.verifyTotp(input);
         if (result.error)
           throw Error(
-            result.error.message || tr("Check your code and try again."),
+            authError(result.error, tr("Check your code and try again."), tr),
           );
         await refetch();
       } else {
@@ -187,7 +188,7 @@ function Login({ isPending }: { isPending: boolean }) {
         });
         if (result.error)
           throw Error(
-            result.error.message || tr("Check your email and password."),
+            authError(result.error, tr("Check your email and password."), tr),
           );
         if (
           result.data &&

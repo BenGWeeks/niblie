@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Check, ChevronDown, Languages } from "lucide-react-native";
+import { storedLanguage } from "./stored-language";
 import * as SecureStore from "expo-secure-store";
 import {
   languageInfo,
@@ -22,14 +23,6 @@ function useLanguageState() {
   const state = useContext(LanguageContext);
   if (!state) throw new Error("Missing language provider");
   return state;
-}
-
-function storedLanguage(): Language {
-  try {
-    return languageInfo(SecureStore.getItem(languageKey)).code;
-  } catch {
-    return "en";
-  }
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {

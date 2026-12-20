@@ -267,7 +267,7 @@ export function FeedingAlerts({
             style={alertStyle}
           >
             <Text style={alertTitle}>
-              {feedAlertTitle(report, formats.wallTime)}
+              {feedAlertTitle(report, formats.wallTime, tr)}
             </Text>
             {"requestedAt" in report ? (
               <Text>
@@ -385,7 +385,7 @@ export function FeedingAlerts({
             return (
               <View key={report.alertId}>
                 <Text style={[ui.actionText, { textAlign: "left" }]}>
-                  {feedAlertTitle(report, formats.wallTime)}
+                  {feedAlertTitle(report, formats.wallTime, tr)}
                 </Text>
                 <View style={actions}>
                   <Text style={ui.muted}>

@@ -34,7 +34,7 @@ export function FeedWarning(
     <div className="inline-error feed-warning" role="alert">
       <AlertCircle size={21} aria-hidden />
       <div>
-        <strong>{feedAlertTitle(report)}</strong>
+        <strong>{feedAlertTitle(report, undefined, tr)}</strong>
         {manual ? (
           <p>
             {tr("Manual feed requested")} {dateTime(report.requestedAt)}
@@ -162,7 +162,7 @@ export function FeedingWarnings({
             return (
               <div className="dismissed-feed" key={report.alertId}>
                 <div>
-                  <strong>{feedAlertTitle(report)}</strong>
+                  <strong>{feedAlertTitle(report, undefined, tr)}</strong>
                   <p>{at ? dateTime(at) : tr("Time unknown")}</p>
                 </div>
                 <Button

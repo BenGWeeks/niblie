@@ -82,7 +82,7 @@ export function LanguagePicker({ compact = false }: { compact?: boolean }) {
         <Languages aria-hidden="true" size={18} />
         {!compact && <span>{tr("Language on this device")}</span>}
         <select
-          aria-label={tr("Language")}
+          aria-label={compact ? tr("Language") : undefined}
           value={language}
           onChange={(event) => change(languageInfo(event.target.value).code)}
         >

@@ -1,4 +1,5 @@
 "use client";
+import { authError } from "@/lib/language";
 import { LanguagePicker, useTranslate } from "@/components/language";
 
 import { authLink } from "@/lib/safe-next";
@@ -42,7 +43,7 @@ export function AuthForm({
           : await authClient.twoFactor.verifyTotp({ code });
         if (result.error)
           throw new Error(
-            result.error.message ?? tr("The code could not be verified."),
+            authError(result.error, tr("The code could not be verified."), tr),
           );
         router.push(next);
         return;
@@ -62,13 +63,15 @@ export function AuthForm({
         );
         if (result.error)
           throw new Error(
-            result.error.message ?? tr("Could not create account."),
+            authError(result.error, tr("Could not create account."), tr),
           );
         router.push(authLink("/security", next));
       } else {
         const result = await authClient.signIn.email({ email, password });
         if (result.error)
-          throw new Error(result.error.message ?? tr("Could not sign in."));
+          throw new Error(
+            authError(result.error, tr("Could not sign in."), tr),
+          );
         if (
           result.data &&
           "twoFactorRedirect" in result.data &&

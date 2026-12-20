@@ -76,13 +76,13 @@ export function AcceptInvitation({
                   `/api/v1/family/${encodeURIComponent(id)}/accept`,
                   { method: "POST" },
                 );
-                const result = await r.json();
                 if (!r.ok)
                   throw new Error(
-                    result.error ??
-                      tr(
-                        "This invitation could not be accepted. It may have expired or belong to another email address.",
-                      ),
+                    r.status === 429
+                      ? tr("Too many attempts. Please try again later.")
+                      : tr(
+                          "This invitation could not be accepted. It may have expired or belong to another email address.",
+                        ),
                   );
                 router.push("/app");
                 router.refresh();

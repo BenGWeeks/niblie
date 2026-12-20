@@ -1,4 +1,5 @@
 "use client";
+import { authError } from "@/lib/language";
 import { LanguagePicker, useTranslate } from "@/components/language";
 
 import { useState } from "react";
@@ -26,8 +27,11 @@ export function SecuritySetup({ next }: { next: string }) {
     const result = await authClient.twoFactor.enable({ password });
     if (result.error)
       setError(
-        result.error.message ??
+        authError(
+          result.error,
           tr("Could not set up two-factor authentication."),
+          tr,
+        ),
       );
     else if (result.data && "totpURI" in result.data) {
       setUri(result.data.totpURI);
@@ -43,7 +47,9 @@ export function SecuritySetup({ next }: { next: string }) {
       code: String(new FormData(event.currentTarget).get("code")),
     });
     if (result.error)
-      setError(result.error.message ?? tr("Check the code and try again."));
+      setError(
+        authError(result.error, tr("Check the code and try again."), tr),
+      );
     else setVerified(true);
     setBusy(false);
   }

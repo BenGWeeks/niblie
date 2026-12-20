@@ -75,3 +75,35 @@ export type LanguageState = {
   change: (next: Language) => void;
   saved: boolean;
 };
+
+// Authentication providers can return English text even on a translated page.
+// Map stable codes and keep unknown errors on the translated, task-specific fallback.
+export function authError(
+  error: { code?: string; status?: number; message?: string },
+  fallback: string,
+  tr: Translate,
+) {
+  if (error.status === 429 || error.code === "TOO_MANY_REQUESTS")
+    return tr("Too many attempts. Please try again later.");
+  switch (error.code) {
+    case "INVALID_EMAIL_OR_PASSWORD":
+      return tr("Invalid email or password");
+    case "INVALID_PASSWORD":
+      return tr("Invalid password");
+    case "INVALID_CODE":
+    case "INVALID_OTP":
+    case "INVALID_BACKUP_CODE":
+      return tr("Check the code and try again.");
+    case "PASSWORD_TOO_SHORT":
+      return tr("Choose a longer password.");
+    case "USER_ALREADY_EXISTS":
+    case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
+      return tr("You already have an account. Sign in to continue.");
+  }
+  if (
+    error.message ===
+    "Open your current family invitation and use the email address it was sent to."
+  )
+    return tr("Use the email address on your invitation.");
+  return fallback;
+}

@@ -78,7 +78,7 @@ for (const { code, name } of languages) {
       await fits();
       await page.goto("/demo/settings");
       const settings = page.getByRole("combobox", {
-        name: tr("Language"),
+        name: tr("Language on this device"),
         exact: true,
       });
       await expect(settings).toHaveValue(code);
