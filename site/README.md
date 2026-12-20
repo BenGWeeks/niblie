@@ -10,7 +10,7 @@ The header lets visitors switch between English, Français, Español and Magyar.
 
 ## Releases and access
 
-Keep the Android download, verification link, version label and documentation links in sync. The current links target the signed Android prerelease `v1.0.0-rc.8` on GitHub. The iOS link opens Apple’s TestFlight instructions. A Niblie beta invitation is still required. Use a public beta link only if one has been approved for publication.
+Keep the Android download, verification link, version label and documentation links in sync. The current links target the signed Android prerelease `v1.0.0-rc.9` on GitHub. The iOS link opens Apple’s TestFlight instructions. A Niblie beta invitation is still required. Use a public beta link only if one has been approved for publication.
 
 ## Demo media
 
