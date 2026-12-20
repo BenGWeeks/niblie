@@ -7,6 +7,9 @@ firmware or changing feeding schedules.
 
 ![Sample household dashboard](docs/screenshots/web-overview.png)
 
+Explore the [standalone product website](site/README.md) in English, French,
+Spanish or Hungarian. It uses fictional examples and runs without a server.
+
 ## Included
 
 - Next.js / React web app and React Native / Expo Android and iOS clients.
