@@ -128,6 +128,9 @@ export function ZoomSurface({
           const { pageX: x, pageY: y } = e.nativeEvent;
           start.current = { x, y };
           pinch.touch(e, true);
+          // Android's parent ScrollView can otherwise take the first
+          // vertical move before JS gets a chance to reject termination.
+          return true;
         }}
         onResponderStart={(e) => {
           if (e.nativeEvent.touches.length > 1) start.current = null;
