@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   Activity,
+  Car,
+  UserRound,
   ArrowLeft,
   Droplets,
   Wifi,
@@ -34,6 +36,7 @@ import {
   type ActivityView,
   type LaneMode,
 } from "@/lib/activity-lanes";
+import { cameraSubjects } from "@/lib/camera-events";
 import { eventKind, hasSuggestedIdentity } from "@/lib/moment-activity";
 import {
   momentAnimalIds,
@@ -134,6 +137,9 @@ function momentTitle(clip: Recording, count: number) {
   if (eventKind(clip) === "feed") return "Scheduled feed window";
   if (count > 1) return "Spotted together";
   if (count) return "Pet sighting";
+  const detected = cameraSubjects(clip);
+  if (detected)
+    return eventKind(clip) === "animal" ? "Animal · " + detected : detected;
   if (clip.animalReview === "none") return "No animals";
   return eventKind(clip) === "animal" ? "Unidentified animal" : "Movement";
 }
@@ -180,6 +186,8 @@ const events = {
   mixed: { Icon: Film, label: "Mixed" },
   animal: { Icon: PawPrint, label: "Animal" },
   feed: { Icon: Clock3, label: "Feed window" },
+  person: { Icon: UserRound, label: "Person" },
+  vehicle: { Icon: Car, label: "Vehicle" },
   motion: { Icon: Activity, label: "Motion" },
 };
 

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { modelVersion, type Reference } from "./matching";
+import { modelVersion, type Reference, type Preview } from "./matching";
 export type Animal = { id: string; species: string; breed: string | null };
 export type Clip = {
   id: string;
@@ -13,6 +13,10 @@ export type Clip = {
     reason?: string;
     maxVisibleAnimals?: number;
     presenceVerified?: boolean;
+    excludedPetIds?: string[];
+    retryRequested?: boolean;
+    retryPreview?: Preview;
+    matches?: { preview?: Preview }[];
   } | null;
 };
 export type Manifest = {
@@ -40,7 +44,7 @@ export function versions(
   const pipelineVersion = createHash("sha256")
     .update(
       JSON.stringify([
-        "supporting-crops-v2-offset",
+        "supporting-crops-v3-still",
         modelVersion,
         appearanceModel,
         descriptions,
@@ -78,6 +82,7 @@ export class RetryQueue {
       if ((this.failures.get(clip.id)?.retryAt ?? 0) > now) return false;
       if (onlyRecording && onlyRecording !== clip.id) return false;
       const previous = clip.recognition;
+      if (previous?.retryRequested) return true;
       if (previous?.referenceVersion !== referenceVersion) return true;
       if (
         previous.reason === "Guess dismissed by a reviewer." ||
@@ -86,6 +91,9 @@ export class RetryQueue {
         return false;
       return (
         !!onlyRecording ||
+        (previous.status === "matched" &&
+          previous.pipelineVersion !== pipelineVersion &&
+          !!previous.matches?.some((m) => !m.preview)) ||
         (previous.status === "uncertain" &&
           previous.pipelineVersion !== pipelineVersion &&
           (previous.maxVisibleAnimals ?? 0) > 0 &&
@@ -94,7 +102,10 @@ export class RetryQueue {
     });
     // Keep fresh clips ahead of old work even during a pipeline upgrade.
     const priority = (clip: Clip) =>
-      (clip.recognition ? 2 : 0) + (clip.source === "animal-camera" ? 0 : 1);
+      clip.recognition?.retryRequested
+        ? -1
+        : (clip.recognition ? 2 : 0) +
+          (clip.source === "animal-camera" ? 0 : 1);
     return eligible.sort((a, b) => priority(a) - priority(b)).slice(0, 10);
   }
 }

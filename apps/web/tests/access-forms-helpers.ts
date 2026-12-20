@@ -81,7 +81,7 @@ export async function checkAccessForms(page: Page, origin: string) {
     timeZone: "Europe/London",
   };
   let saved: object | undefined;
-  let follows: object = { petIds: [], deviceIds: [] };
+  let follows: object = { petIds: [], deviceIds: [], cameraTypes: {} };
   let followAttempts = 0;
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request(),
@@ -170,6 +170,9 @@ export async function checkAccessForms(page: Page, origin: string) {
   await expect(pet).not.toBeChecked();
   await pet.check();
   await camera.check();
+  const cars = page.getByRole("checkbox", { name: "Garden camera · Vehicles" });
+  await expect(cars).toBeChecked();
+  await cars.uncheck();
   await page.getByLabel("Until", { exact: true }).fill("22:00");
   await button("Save preferences").click();
   await expect(page.getByText(/Choose different start/)).toBeVisible();
@@ -187,7 +190,12 @@ export async function checkAccessForms(page: Page, origin: string) {
   await expect(camera).toBeChecked();
   await saveFollows.click();
   await expect(page.getByText("Follows saved.")).toBeVisible();
-  expect(follows).toEqual({ petIds: ["pet1"], deviceIds: ["camera1"] });
+  expect(follows).toEqual({
+    petIds: ["pet1"],
+    deviceIds: ["camera1"],
+    cameraTypes: { camera1: ["animal", "person", "motion"] },
+  });
+  await expect(cars).not.toBeChecked();
   await page.getByText(/Recent activity · Last 24 hours/).click();
   await expect(
     page.getByRole("link", { name: /AI suggests Miso.*Garden camera/ }),
@@ -202,7 +210,7 @@ export async function checkAccessForms(page: Page, origin: string) {
   await camera.uncheck();
   await saveFollows.click();
   await expect(page.getByText("Activity alerts are off.")).toBeVisible();
-  expect(follows).toEqual({ petIds: [], deviceIds: [] });
+  expect(follows).toEqual({ petIds: [], deviceIds: [], cameraTypes: {} });
   expect(saved).toMatchObject({ ...preferences, quietEnd: "08:00" });
 
   await page.evaluate(() => window.scrollTo(0, 0));

@@ -7,6 +7,7 @@ import {
   matchedActivity,
   privateResponse,
 } from "@/lib/activity-notifications";
+import { activityTarget } from "@/lib/notification-target";
 import { db } from "@/lib/db";
 import { nextFailures, quietNow } from "@/lib/feed-alerts";
 import { feedBanners } from "@/lib/feed-banners";
@@ -74,6 +75,7 @@ export async function GET(request: Request) {
         at: Date.parse(clip.startedAt),
         kind: "activity",
         id: opaque("activity", clip.id),
+        tap: activityTarget(ctx.memberId, clip.id),
       })),
     ].filter((event) => !quietNow(prefs, new Date(event.at)));
     // Reserve room for feed warnings even on a very busy camera.

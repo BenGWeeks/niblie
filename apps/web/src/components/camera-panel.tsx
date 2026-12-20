@@ -23,7 +23,7 @@ export function CameraPanel({
       <div className="inline-camera">
         <section
           className="camera-modal inline-camera-panel"
-          aria-label={`Live view of ${name}`}
+          aria-label={`Camera view of ${name}`}
         >
           {children}
         </section>

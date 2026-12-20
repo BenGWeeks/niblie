@@ -39,6 +39,23 @@ export async function readDeviceDetails() {
   const text = path
     ? await readFile(/* turbopackIgnore: true */ path, "utf8").catch(() => null)
     : null;
-  const rows: Record<string, unknown> = text ? JSON.parse(text) : {};
+  return parseDeviceDetails(text);
+}
+
+export function parseDeviceDetails(text: string | null) {
+  let rows: Record<string, unknown> = {};
+  if (text) {
+    try {
+      const data: unknown = JSON.parse(text);
+      if (data && typeof data === "object" && !Array.isArray(data))
+        rows = data as Record<string, unknown>;
+      else throw Error();
+    } catch {
+      // Never log private feed data or the file path.
+      console.warn(
+        "Device details unavailable. Keeping independent feeding alerts.",
+      );
+    }
+  }
   return (id: string) => detailInput.safeParse(rows[id]).data ?? {};
 }

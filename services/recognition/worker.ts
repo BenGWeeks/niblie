@@ -7,7 +7,7 @@ import {
   verifyAppearance,
   verifyPresence,
 } from "./verify";
-import { matchMoment, type Reference } from "./matching";
+import { matchMoment, supportsTarget, type Reference } from "./matching";
 import { diagnosticId, RetryQueue, versions, type Manifest } from "./queue";
 
 const origin =
@@ -87,6 +87,18 @@ async function cycle(deviceId: string) {
   if (!pending.length) return;
 
   async function referenceImages(entry: Reference) {
+    if (entry.source === "confirmed-still") {
+      if (!entry.filename || !entry.durationSeconds || !entry.preview)
+        throw Error("Missing reviewed frame.");
+      const { phase, frame, box } = entry.preview;
+      const stills = await sampleFrames(
+        entry.filename,
+        entry.durationSeconds,
+        12,
+        phase,
+      );
+      return [await cropAnimal(stills[frame], box)];
+    }
     if (
       entry.source === "confirmed-moment" &&
       entry.filename &&
@@ -117,18 +129,21 @@ async function cycle(deviceId: string) {
     if (stopping) return;
     let stage = "sample";
     try {
+      const retry = clip.recognition?.retryPreview;
       const images = await sampleFrames(
         clip.filename,
         clip.durationSeconds,
         12,
+        retry?.phase ?? "middle",
       );
       stage = "encode";
       const frames = await encode(images, 0.35);
       let extraImages: string[] = [];
+      const excludedPetIds = clip.recognition?.excludedPetIds ?? [];
       const { result, evidence, alternate } = await matchMoment(
         frames,
         examples,
-        clip.durationSeconds >= 12
+        !retry && clip.durationSeconds >= 12
           ? async () => {
               stage = "sample-between";
               extraImages = await sampleFrames(
@@ -141,6 +156,7 @@ async function cycle(deviceId: string) {
               return encode(extraImages, 0.35);
             }
           : undefined,
+        excludedPetIds,
       );
       const evidenceImages = alternate ? extraImages : images;
       const verified = [];
@@ -148,10 +164,24 @@ async function cycle(deviceId: string) {
         const animal = data.animals.find((a) => a.id === match.petId);
         const support = evidence.get(match.petId);
         if (!animal || !support) throw Error("Missing supporting evidence.");
+        if (
+          retry &&
+          (verified.length ||
+            !support.observations.some((o) => supportsTarget(retry, o)))
+        )
+          continue;
         stage = "query-crop";
         const relevant: string[] = [];
         for (const { frameIndex, box } of support.observations)
-          relevant.push(await cropAnimal(evidenceImages[frameIndex], box));
+          if (
+            !retry ||
+            supportsTarget(retry, {
+              frameIndex,
+              box,
+              detectionScore: retry.detectionScore,
+            })
+          )
+            relevant.push(await cropAnimal(evidenceImages[frameIndex], box));
         const refs: string[] = [];
         for (const e of support.references) {
           stage = "reference";
@@ -162,8 +192,18 @@ async function cycle(deviceId: string) {
           refs.push(e.box ? await cropAnimal(reference, e.box) : reference);
         }
         stage = "appearance";
-        if (await verifyAppearance(relevant, refs, animal))
-          verified.push(match);
+        if (await verifyAppearance(relevant, refs, animal)) {
+          const best = support.observations[0];
+          verified.push({
+            ...match,
+            preview: retry ?? {
+              frame: best.frameIndex,
+              phase: alternate ? ("start" as const) : ("middle" as const),
+              box: best.box,
+              detectionScore: best.detectionScore,
+            },
+          });
+        }
       }
       const hadCandidate = result.matches.length > 0;
       result.matches = verified;
@@ -190,6 +230,7 @@ async function cycle(deviceId: string) {
           recordingId: clip.id,
           recognition: {
             ...result,
+            ...(excludedPetIds.length ? { excludedPetIds } : {}),
             referenceVersion,
             pipelineVersion,
             appearanceChecked: hadCandidate,

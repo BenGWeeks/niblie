@@ -5,7 +5,7 @@ import { AnimalPhoto } from "./AnimalPhoto";
 import type { Pet } from "./api";
 import { Action, ui } from "./ui";
 
-function PetLabel({ pet }: { pet: Pet }) {
+function PetLabel({ pet, heading }: { pet: Pet; heading?: string }) {
   const [failed, setFailed] = useState(false);
   const avatar = { width: 48, height: 48, borderRadius: 24 };
   return (
@@ -34,17 +34,37 @@ function PetLabel({ pet }: { pet: Pet }) {
           </Text>
         </View>
       )}
-      <Text style={[ui.title, { flex: 1, fontWeight: "700" }]}>{pet.name}</Text>
+      <View style={{ flex: 1 }}>
+        {!!heading && (
+          <Text style={[ui.link, { fontSize: 13 }]}>{heading}</Text>
+        )}
+        <Text style={[ui.title, { fontWeight: "700" }]}>{pet.name}</Text>
+      </View>
     </>
   );
 }
-export function SuggestedPets({ pets }: { pets: Pet[] }) {
+export function SuggestedPets({
+  pets,
+  retry,
+}: {
+  pets: Pet[];
+  retry?: boolean;
+}) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={ui.link}>AI suggests</Text>
+      {pets.length !== 1 && <Text style={ui.link}>AI suggests</Text>}
       {pets.map((p) => (
         <View key={p.id} style={[ui.row, { flexWrap: "nowrap" }]}>
-          <PetLabel pet={p} />
+          <PetLabel
+            pet={p}
+            heading={
+              pets.length === 1
+                ? retry
+                  ? "Another suggestion"
+                  : "AI suggests"
+                : undefined
+            }
+          />
         </View>
       ))}
     </View>
@@ -57,26 +77,32 @@ export function PetChoices({
   busy,
   onSave,
   cancel,
+  still = false,
 }: {
   pets: Pet[];
   initial: string[];
   busy: boolean;
   onSave: (ids: string[]) => void;
   cancel: () => void;
+  still?: boolean;
 }) {
   const [selected, setSelected] = useState(initial);
   return (
     <>
-      <Text style={ui.title}>Who’s in this moment?</Text>
+      <Text style={ui.title}>
+        {still ? "Which pet is this?" : "Who’s in this moment?"}
+      </Text>
       <Text style={ui.muted}>
-        Select everyone you see. Clear every choice if there are no animals.
+        {still
+          ? "Choose the animal shown in the photo only."
+          : "Select everyone you see. Clear every choice if there are no animals."}
       </Text>
       {pets.map((p) => {
         const checked = selected.includes(p.id);
         return (
           <Pressable
             key={p.id}
-            accessibilityRole="checkbox"
+            accessibilityRole={still ? "radio" : "checkbox"}
             accessibilityLabel={p.name}
             accessibilityState={{ checked, disabled: busy }}
             disabled={busy}
@@ -93,9 +119,11 @@ export function PetChoices({
             ]}
             onPress={() =>
               setSelected((ids) =>
-                ids.includes(p.id)
-                  ? ids.filter((id) => id !== p.id)
-                  : [...ids, p.id],
+                still
+                  ? [p.id]
+                  : ids.includes(p.id)
+                    ? ids.filter((id) => id !== p.id)
+                    : [...ids, p.id],
               )
             }
           >
@@ -113,68 +141,16 @@ export function PetChoices({
         title={
           busy
             ? "Saving…"
-            : selected.length
-              ? "Save labels"
-              : "Confirm no animals"
+            : still
+              ? "Save this photo"
+              : selected.length
+                ? "Save labels"
+                : "Confirm no animals"
         }
-        disabled={busy}
+        disabled={busy || (still && selected.length !== 1)}
         onPress={() => onSave(selected)}
       />
       <Action title="Cancel" disabled={busy} onPress={cancel} />
     </>
-  );
-}
-export function ReviewActions({
-  busy,
-  confirmable,
-  save,
-  skip,
-}: {
-  busy: boolean;
-  confirmable: boolean;
-  save: (action: "reject" | "confirm") => void;
-  skip: () => void;
-}) {
-  return (
-    <View style={{ flexDirection: "row", gap: 8, width: "100%" }}>
-      {(
-        [
-          ["Nope", "Dismiss this suggestion", "#a53632", () => save("reject")],
-          ["Skip", "Skip this suggestion", "#e4ecde", skip],
-          ["Yep", "Confirm these animals", "#346550", () => save("confirm")],
-        ] as const
-      ).map(([title, label, backgroundColor, onPress]) => {
-        const disabled = busy || (title === "Yep" && !confirmable);
-        return (
-          <Pressable
-            key={title}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={onPress}
-            style={({ pressed }) => [
-              ui.action,
-              {
-                flex: 1,
-                minHeight: 50,
-                paddingHorizontal: 4,
-                backgroundColor,
-                opacity: disabled ? 0.5 : pressed ? 0.75 : 1,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                ui.actionText,
-                { fontSize: 17, color: title === "Skip" ? "#224839" : "white" },
-              ]}
-            >
-              {title}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }

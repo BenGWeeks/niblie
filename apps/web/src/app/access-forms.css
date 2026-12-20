@@ -160,3 +160,37 @@ dialog.food-editor-dialog {
   margin-top: 14px;
   color: var(--green-dark);
 }
+
+.auth-card .invite-app {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.auth-card .invite-app h2 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+.auth-card .invite-app p {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin: 7px 0;
+}
+.auth-card .invite-app .invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+}
+.auth-card .invite-app .invite-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--green);
+  font-size: 0.91rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-card .invite-app p.muted {
+  font-size: 0.82rem;
+}

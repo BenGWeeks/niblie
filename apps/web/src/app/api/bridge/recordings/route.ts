@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
+import { cameraKinds } from "@/lib/camera-events";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireBridge } from "@/lib/bridge-access";
@@ -10,11 +11,17 @@ import { apiError, HttpError } from "@/lib/access";
 export async function POST(request: Request) {
   try {
     requireBridge(request);
-    const { homeAssistantSighting, ...data } = z
+    const { homeAssistantSighting, replay, ...data } = z
       .object({
         deviceId: z.string().uuid(),
         homeAssistantSighting: z.literal(true).optional(),
+        replay: z.literal(true).optional(),
         filename: z.string().regex(/^[a-zA-Z0-9_-]+\.mp4$/),
+        cameraEvents: z
+          .array(z.enum(cameraKinds))
+          .max(cameraKinds.length)
+          .transform((k) => [...new Set(k)])
+          .optional(),
         startedAt: z.iso.datetime(),
         durationSeconds: z.number().int().min(1).max(86400),
         source: z.enum([
@@ -42,6 +49,8 @@ export async function POST(request: Request) {
           kind: devices.kind,
           entity: devices.homeAssistantEntityId,
           sightings: devices.recordSightings,
+          recorded: devices.recordedPreview,
+          after: devices.replayAfter,
           motion: devices.recordMotion,
           connection: homeAssistantConnections.householdId,
         })
@@ -54,6 +63,11 @@ export async function POST(request: Request) {
       if (!device?.enabled) throw new HttpError(404, "Device not found.");
       if (!device.kind.includes("camera"))
         throw new HttpError(400, "Recordings require a camera device.");
+      if (
+        data.cameraEvents?.length &&
+        (!homeAssistantSighting || !device.motion)
+      )
+        throw new HttpError(409, "Camera event recording is disabled.");
       if (homeAssistantSighting || device.entity !== null) {
         const permitted =
           data.source === "animal-camera" ||
@@ -69,6 +83,24 @@ export async function POST(request: Request) {
             409,
             "Sighting capture is disabled for this camera or event type.",
           );
+      }
+      if (device.recorded || replay) {
+        const at = new Date(data.startedAt);
+        if (
+          !device.recorded ||
+          !homeAssistantSighting ||
+          !replay ||
+          !device.after ||
+          +at <= +device.after ||
+          +at > Date.now() ||
+          +at < Date.now() - 600000
+        )
+          throw new HttpError(409, "Camera event already saved or expired.");
+        // Consent and the event cursor move atomically with the insert.
+        await tx
+          .update(devices)
+          .set({ replayAfter: at })
+          .where(eq(devices.id, data.deviceId));
       }
       if (!file?.isFile() || file.size === 0)
         throw new HttpError(

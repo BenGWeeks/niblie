@@ -1,4 +1,5 @@
 import "../local-notifications-task";
+import { opaque } from "../local-notifications-state";
 import { useEffect, useRef } from "react";
 import { Stack, useRouter } from "expo-router";
 import {
@@ -18,9 +19,13 @@ export default function Layout() {
     const key = request.identifier + ":" + date;
     if (opened.current === key) return;
     opened.current = key;
-    // Open a fixed authenticated route. No private links or identifiers are
-    // needed in the notification payload.
-    router.navigate("/notifications");
+    const tap = request.content.data?.tap;
+    // The payload is never interpreted as a URL, media path or camera ID.
+    router.push(
+      opaque(tap)
+        ? { pathname: "/notifications", params: { tap } }
+        : "/notifications",
+    );
     clearLastNotificationResponse();
   }, [response, router]);
   return <Stack screenOptions={{ headerShown: false, animation: "fade" }} />;

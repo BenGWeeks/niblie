@@ -54,7 +54,8 @@ export function deviceStatus(device: Device, formats: DateFormats) {
   if (!device.enabled) return "Disabled";
   if (camera && !mode) return "Camera not configured";
   if (device.homeAssistantEntityId) {
-    if (!device.recordMotion && !device.recordSightings) return "Live only";
+    if (!device.recordMotion && !device.recordSightings)
+      return device.recordedPreview ? "Latest recording only" : "Live only";
     const mode = device.recordMotion
       ? "Motion and animal clips enabled"
       : "Animal clips enabled";

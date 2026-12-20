@@ -43,6 +43,7 @@ export async function GET(request: Request) {
         petId: recordings.petId,
         petIds: recordings.petIds,
         source: recordings.source,
+        cameraEvents: recordings.cameraEvents,
         recognition: recordings.recognition,
         animalReview: recordings.animalReview,
         identityReviewedAt: recordings.identityReviewedAt,

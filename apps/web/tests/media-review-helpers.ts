@@ -29,7 +29,21 @@ export async function checkMediaReview(page: Page, origin: string) {
     source: "animal-camera",
     startedAt: `2026-01-15T12:05:${second}Z`,
     durationSeconds: 29,
-    recognition: { status: "matched", matches: [{ petId: pets[i].id }] },
+    recognition: {
+      status: "matched",
+      maxVisibleAnimals: 1,
+      matches: [
+        {
+          petId: pets[i].id,
+          preview: {
+            frame: i,
+            phase: "middle",
+            box: [1, 1, 62, 81],
+            detectionScore: 0.95,
+          },
+        },
+      ],
+    },
   }));
   const daily = recordings.slice();
   const photos = Array.from({ length: 53 }, (_, i) => ({
@@ -87,7 +101,11 @@ export async function checkMediaReview(page: Page, origin: string) {
     if (request.method() === "PATCH" && path.startsWith("/recordings/")) {
       const decision = request.postDataJSON();
       decisions.push(
-        decision.rejectSuggestion ? "dismiss" : decision.petIds?.[0],
+        decision.still
+          ? (decision.still.petId ?? "dismiss")
+          : decision.rejectSuggestion
+            ? "dismiss"
+            : decision.petIds?.[0],
       );
       const index = recordings.findIndex((r) => path === `/recordings/${r.id}`);
       if (index !== -1) recordings.splice(index, 1);
@@ -243,7 +261,10 @@ export async function checkMediaReview(page: Page, origin: string) {
     const card = page.locator(".training-card");
     await card.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.locator(".training-guess h3")).toHaveText("Clover");
+    await expect(page.locator(".training-guess h3")).toHaveText(
+      "Is this Clover?",
+    );
+    await expect(identify).toBeEnabled();
     await expect(card).toBeFocused();
     const still = page.locator(".training-still");
     await still.dispatchEvent("pointerdown", {

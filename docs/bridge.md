@@ -118,6 +118,10 @@ configured storage limit (default 10 GiB).
 
 In Settings → Household → Recording settings, an owner or admin can keep
 camera moments for 1 to 365 days. The default is 30 days from capture.
+On upgrade, installations moving to the default limit keep their existing
+recordings until an administrator opts them in under Recording settings. New
+captures expire normally. Changing motion sensitivity alone preserves older
+moments. Existing custom retention periods continue to apply.
 Reducing the limit also applies to existing moments. The web server checks on
 startup and every 15 minutes while running. Each pass handles up to 1,000
 expired moments. A database queue retries failed file removals.

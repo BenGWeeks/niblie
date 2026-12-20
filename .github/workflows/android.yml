@@ -5,11 +5,14 @@ on:
     branches: ["**"]
     paths:
       - "apps/mobile/**"
-      # The mobile timeline and feeder controls import these shared modules.
+      # Shared timeline, camera events, feeding and training modules.
       - "apps/web/src/lib/activity-lanes.ts"
       - "apps/web/src/lib/activity-schedule.ts"
       - "apps/web/src/lib/reading-time.ts"
       - "apps/web/src/lib/calendar-day.ts"
+      - "apps/web/src/lib/camera-events.ts"
+      - "apps/web/src/lib/feed-alerts.ts"
+      - "apps/web/src/lib/still-review.ts"
       - "apps/web/src/lib/training-queue.ts"
       - "apps/web/src/lib/notification-preferences.ts"
       - "apps/web/src/lib/moment-activity.ts"

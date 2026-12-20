@@ -1187,6 +1187,15 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
     expect(
       (await (await owner.get(`/api/v1/recordings?petId=${petId}`)).json())
         .recordings,
+    ).toHaveLength(0);
+    expect(
+      (
+        await (
+          await owner.get(
+            `/api/v1/recordings?petId=${petId}&includeSuggested=1`,
+          )
+        ).json()
+      ).recordings,
     ).toHaveLength(1);
 
     expect(
@@ -1208,6 +1217,47 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       },
     };
     const reviewPath = `/api/v1/recordings/${id}`;
+    await test.step("a second guess excludes a rejected identity and cannot race a stale worker", async () => {
+      const askAgain = {
+        ...reject,
+        data: { ...reject.data, tryAnother: true },
+      };
+      expect((await owner.patch(reviewPath, askAgain)).status()).toBe(200);
+      const pending = (
+        await (
+          await owner.get(recognitionPath + `&revision=${revision}`, {
+            headers: recognitionHeaders,
+          })
+        ).json()
+      ).pending;
+      expect(
+        pending.find((p: { id: string }) => p.id === id)?.recognition,
+      ).toMatchObject({
+        status: "uncertain",
+        retryRequested: true,
+        matches: [],
+        excludedPetIds: [petId],
+      });
+      const resubmit = (recognition: object) =>
+        owner.patch("/api/bridge/recognition", {
+          headers: recognitionHeaders,
+          data: { ...suggestion, recognition },
+        });
+      expect((await resubmit(suggestion.recognition)).status()).toBe(409);
+      const excluded = { ...suggestion.recognition, excludedPetIds: [petId] };
+      expect((await resubmit(excluded)).status()).toBe(409);
+      const other = {
+        ...excluded,
+        matches: [{ ...suggestion.recognition.matches[0], petId: secondPetId }],
+      };
+      expect((await resubmit(other)).status()).toBe(200);
+      expect((await owner.patch(reviewPath, askAgain)).status()).toBe(409);
+      // Restore the starting guess to exercise older clients' dismissal below.
+      await sqlite.execute({
+        sql: "UPDATE recording SET recognition=? WHERE id=?",
+        args: [JSON.stringify(suggestion.recognition), id],
+      });
+    });
     expect((await visitor.patch(reviewPath, reject)).status()).toBe(401);
     expect((await owner.patch(reviewPath, reject)).status()).toBe(200);
     expect((await owner.patch(reviewPath, reject)).status()).toBe(409);
@@ -1327,10 +1377,16 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       });
     });
     await test.step("processing upgrades retry uncertain animal sightings, skipping empty scenes", async () => {
+      // Both names were explicitly removed in the previous step. A later
+      // pipeline still has to preserve those decisions.
+      const rejected = (await (await owner.get(reviewPath)).json()).recording
+        .recognition.excludedPetIds;
+      expect(rejected).toEqual([petId, secondPetId]);
       const uncertain = {
         ...suggestion,
         recognition: {
           ...suggestion.recognition,
+          excludedPetIds: rejected,
           status: "uncertain",
           matches: [],
           reason: "Insufficient evidence",
@@ -1923,6 +1979,19 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
     const history = (await (await owner.get(foodPath)).json()).assignments;
     expect(history).toHaveLength(2);
     expect(history[0].endsAt).not.toBeNull();
+    expect(
+      (
+        await owner.put(foodPath, {
+          headers: { Origin: origin },
+          data: { foodId: food.foodId, calibrationId: food.calibrationId },
+        })
+      ).status(),
+    ).toBe(200);
+    const restoredFood = await (await owner.get(foodPath)).json();
+    expect(
+      restoredFood.assignments.find((a: { endsAt: string | null }) => !a.endsAt)
+        .portionCalibrationId,
+    ).toBe(calibrated.portionCalibrations[0].id);
 
     expect(
       (

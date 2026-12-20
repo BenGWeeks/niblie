@@ -1,4 +1,5 @@
 import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { activityTarget } from "./notification-target";
 import { db } from "./db";
 import {
   feedSubscriptions,
@@ -69,7 +70,7 @@ export async function checkFeedAlerts(now = new Date(), send = fetch) {
         (clip) => Date.parse(clip.startedAt) > +phone.subscribedAt,
       );
       const known = new Set<string>(JSON.parse(phone.activitySeen));
-      const newActivity = recent.some(
+      const newActivity = recent.find(
         (clip) =>
           !known.has(clip.id) && !quietNow(prefs, new Date(clip.startedAt)),
       );
@@ -130,7 +131,12 @@ export async function checkFeedAlerts(now = new Date(), send = fetch) {
             ? "Check the feeder and food supply. Open Niblie for details."
             : "A new moment matches your alerts. Open Niblie to review it.",
           channelId: "feeding",
-          data: { screen: "notifications" },
+          data: {
+            screen: "notifications",
+            ...(!feeding && newActivity
+              ? { tap: activityTarget(memberId, newActivity.id) }
+              : {}),
+          },
           ttl: 3600,
         }),
       });

@@ -11,6 +11,7 @@ import {
 } from "../../web/src/lib/activity-lanes";
 import {
   eventKind,
+  matchesEvent,
   needsIdentityReview,
 } from "../../web/src/lib/moment-activity";
 import { confirmedAnimalIds, momentAnimalIds } from "../../web/src/lib/types";
@@ -70,7 +71,7 @@ export function dayActivity(
     review: clips.filter(needsIdentityReview).length,
   };
   const view = activityView(
-    filter === "all" ? clips : clips.filter((c) => eventKind(c) === filter),
+    filter === "all" ? clips : clips.filter((c) => matchesEvent(c, filter)),
     range,
     zone,
   );

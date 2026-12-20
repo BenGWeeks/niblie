@@ -294,6 +294,8 @@ export function DaySection({
           options={[
             ["all", "All events"],
             ["animal", "Animals"],
+            ["person", "People"],
+            ["vehicle", "Vehicles"],
             ["motion", "Motion"],
             ["feed", "Feed windows"],
           ]}

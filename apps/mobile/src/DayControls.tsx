@@ -24,7 +24,7 @@ export function Segments<T extends string | number>({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={styles.track}
+      style={[styles.track, options.length > 4 && { flexWrap: "wrap" }]}
     >
       {options.map(([key, name, Icon]) => {
         const chosen = key === value;
@@ -34,7 +34,11 @@ export function Segments<T extends string | number>({
             accessibilityRole="radio"
             accessibilityState={{ checked: chosen }}
             accessibilityLabel={name}
-            style={[styles.segment, chosen && styles.active]}
+            style={[
+              styles.segment,
+              options.length > 4 && { flexBasis: "33.333%" },
+              chosen && styles.active,
+            ]}
             onPress={() => onSelect(key)}
           >
             {Icon && <Icon size={17} color={chosen ? "white" : "#245643"} />}

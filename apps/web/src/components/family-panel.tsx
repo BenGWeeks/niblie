@@ -138,8 +138,10 @@ export function FamilyPanel({
         <Users size={20} /> Family & sharing
       </h2>
       <p className="muted">
-        Invite the people who care for your animals. Everyone signs in with
-        their own account and authenticator.
+        <strong>Two-factor authentication is required for everyone.</strong>{" "}
+        Each member uses their own password and authenticator. Anyone without an
+        authenticator must set one up when they sign in before they can access
+        the household.
       </p>
       {error && (
         <p role="alert">

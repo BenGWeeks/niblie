@@ -16,6 +16,13 @@ import type { NotificationPreferences } from "../../web/src/lib/notification-pre
 import { request, type Device, type Pet } from "./api";
 import { AnimalPhoto } from "./AnimalPhoto";
 import { useDateFormats, type DateFormats } from "./dates";
+import {
+  cameraKinds,
+  cameraLabels,
+  selectedKinds,
+  setKind,
+  type CameraKind,
+} from "../../web/src/lib/camera-events";
 import { calendarDay } from "../../web/src/lib/calendar-day";
 import { FeedingAlerts } from "./FeedingAlerts";
 import {
@@ -180,6 +187,7 @@ function put<T>(path: string, body: unknown) {
 }
 
 type RecentEvent = {
+  cameraEvents?: CameraKind[];
   id: string;
   deviceId: string;
   deviceName: string;
@@ -238,7 +246,8 @@ function RecentAlerts({
         const identity = event.petNames.length
           ? (event.suggested ? "AI suggestion · " : "") +
             event.petNames.join(", ")
-          : "New moment";
+          : event.cameraEvents?.map((k) => cameraLabels[k]).join(" · ") ||
+            "New moment";
         return (
           <Pressable
             key={event.id}
@@ -289,9 +298,13 @@ export function NotificationSettings() {
 
   const follows = useDraft<Following>(
     activity.data,
-    async ({ petIds, deviceIds }) => {
-      const updated = await put<Activity>(activityPath, { petIds, deviceIds });
-      if (!sameFollows(updated, { petIds, deviceIds })) {
+    async ({ petIds, deviceIds, cameraTypes }) => {
+      const updated = await put<Activity>(activityPath, {
+        petIds,
+        deviceIds,
+        cameraTypes,
+      });
+      if (!sameFollows(updated, { petIds, deviceIds, cameraTypes })) {
         throw Error(
           "Your choices changed on the server. Discard this draft and pull to refresh.",
         );
@@ -425,8 +438,9 @@ export function NotificationSettings() {
             Follow activity
           </Text>
           <Text style={ui.muted}>
-            Pet sightings include AI suggestions and confirmed sightings.
-            Cameras include all new moments. One alert per moment.
+            Pet sightings include AI suggestions and confirmed sightings. Choose
+            activity types for each camera. Muting alerts keeps recording on.
+            Each moment sends at most one alert.
           </Text>
           <RequestState resource={activity} name="activity preferences" />
           {activity.data && selection && (
@@ -469,24 +483,43 @@ export function NotificationSettings() {
                 <Text style={ui.muted}>No cameras in this household yet.</Text>
               )}
               {activity.data.devices.map((d) => (
-                <Choice
-                  key={d.id}
-                  label={d.name}
-                  detail={[
-                    d.location,
-                    d.model,
-                    d.enabled === false ? "Disabled" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  disabled={lockActivity}
-                  value={selection.deviceIds.includes(d.id)}
-                  set={(on) =>
-                    follows.edit(follow(selection, "deviceIds", d.id, on))
-                  }
-                >
-                  <Camera size={26} color="#346550" />
-                </Choice>
+                <View key={d.id}>
+                  <Choice
+                    label={d.name}
+                    detail={[
+                      d.location,
+                      d.model,
+                      d.enabled === false ? "Disabled" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    disabled={lockActivity}
+                    value={selection.deviceIds.includes(d.id)}
+                    set={(on) =>
+                      follows.edit(follow(selection, "deviceIds", d.id, on))
+                    }
+                  >
+                    <Camera size={26} color="#346550" />
+                  </Choice>
+                  {activity.data?.cameraTypes &&
+                    selection.deviceIds.includes(d.id) && (
+                      <View style={{ paddingLeft: 16, paddingBottom: 8 }}>
+                        {cameraKinds.map((kind) => (
+                          <Choice
+                            key={kind}
+                            label={cameraLabels[kind]}
+                            disabled={lockActivity}
+                            value={selectedKinds(selection, d.id).includes(
+                              kind,
+                            )}
+                            set={(on) =>
+                              follows.edit(setKind(selection, d.id, kind, on))
+                            }
+                          />
+                        ))}
+                      </View>
+                    )}
+                </View>
               ))}
               <SaveActions title="follows" state={follows} />
             </>

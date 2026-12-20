@@ -1,3 +1,4 @@
+import { reviewTarget } from "./still-review";
 import { needsIdentityReview } from "./moment-activity";
 import { confirmedAnimalIds, momentAnimalIds, type Recording } from "./types";
 
@@ -8,16 +9,59 @@ export function trainingQueue(
   skipped: string[],
   total?: number,
 ) {
-  const suggestions = records.filter(needsIdentityReview);
+  const suggestions = records
+    .filter(needsIdentityReview)
+    .sort((a, b) => Number(isRetry(a)) - Number(isRetry(b)));
   const shown = suggestions.filter((r) => !skipped.includes(r.id));
   const remaining =
     (total ?? suggestions.length) - suggestions.length + shown.length;
   const last = suggestions.at(-1);
   const older =
     last && remaining > shown.length
-      ? `&beforeTime=${Date.parse(last.startedAt)}&beforeId=${encodeURIComponent(last.id)}`
+      ? `&beforeTime=${Date.parse(last.startedAt)}&beforeId=${encodeURIComponent(last.id)}${isRetry(last) ? "&beforeRetry=1" : ""}`
       : "";
   return { shown, remaining, older };
+}
+
+export function isRetry(clip: Recording) {
+  return !!clip.recognition?.excludedPetIds?.length;
+}
+export function reviewEvidence(clip: Recording) {
+  const result = clip.recognition;
+  const target = reviewTarget(result);
+  const match =
+    result && (target || result.matches.length === 1)
+      ? result.matches[0]
+      : undefined;
+  if (!match || !needsIdentityReview(clip)) return;
+  const canCrop = !!target;
+  const score =
+    Number.isFinite(match.similarity) &&
+    match.similarity >= 0 &&
+    match.similarity <= 1
+      ? "Visual match " + match.similarity.toFixed(2) + " / 1"
+      : "";
+  const detector = canCrop ? match.preview?.detectionScore : undefined;
+  const detection =
+    typeof detector === "number" && detector >= 0 && detector <= 1
+      ? "Animal detection " + Math.round(detector * 100) + "%"
+      : "";
+  return {
+    canCrop,
+    target,
+    score,
+    detection,
+    frames: match.frames,
+    retry: isRetry(clip),
+  };
+}
+export function trainingExpectation(clip: Recording) {
+  return {
+    expectedGuess: {
+      version: clip.recognition?.referenceVersion ?? null,
+      petIds: clip.recognition?.matches.map((m) => m.petId) ?? [],
+    },
+  };
 }
 
 export const suggestionsPath = "/api/v1/recordings?suggestions=1";
@@ -25,7 +69,7 @@ export const suggestionsPath = "/api/v1/recordings?suggestions=1";
 // Send only the decision the reviewer saw. An old machine guess may still
 // be present on a manually labelled moment and must never trump that review.
 export function reviewExpectation(clip: Recording) {
-  return needsIdentityReview(clip)
+  return needsIdentityReview(clip) && !clip.recognition?.stillLabels?.length
     ? {
         expectedGuess: {
           version: clip.recognition?.referenceVersion ?? null,

@@ -8,6 +8,7 @@ export function RecordingSettings({ editable }: { editable: boolean }) {
   const { data, error, mutate } = useSWR<{
     motionSensitivity: string;
     retentionDays: number;
+    protectedBefore?: string;
   }>("/api/v1/recording-settings", async (url: string) => {
     const r = await fetch(url);
     if (!r.ok) throw Error("Could not load recording settings.");
@@ -20,11 +21,13 @@ export function RecordingSettings({ editable }: { editable: boolean }) {
     e.preventDefault();
     const fields = new FormData(e.currentTarget);
     const retentionDays = Number(fields.get("retentionDays"));
+    const includeOlder =
+      !!data?.protectedBefore && fields.get("includeOlder") === "on";
     if (
       data &&
-      retentionDays < data.retentionDays &&
+      (includeOlder || retentionDays < data.retentionDays) &&
       !window.confirm(
-        `Permanently delete camera moments older than ${retentionDays} days at the next cleanup?`,
+        `Permanently delete camera moments older than ${retentionDays} days${includeOlder ? ", including moments saved before the upgrade," : ""} at the next cleanup?`,
       )
     )
       return;
@@ -38,6 +41,7 @@ export function RecordingSettings({ editable }: { editable: boolean }) {
         body: JSON.stringify({
           motionSensitivity: fields.get("sensitivity"),
           retentionDays,
+          ...(includeOlder ? { includeOlder: true } : {}),
         }),
       });
       if (!r.ok) throw Error("Could not save recording settings.");
@@ -100,6 +104,20 @@ export function RecordingSettings({ editable }: { editable: boolean }) {
             thumbnails and keyframes, including reviewed moments. Uploaded pet
             and food photos are kept separately.
           </p>
+          {data.protectedBefore && (
+            <div className="muted">
+              <p>
+                Moments saved before the upgrade are protected. This limit
+                currently applies to new recordings only.
+              </p>
+              {editable && (
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" name="includeOlder" disabled={busy} />
+                  Apply this limit to older moments too
+                </label>
+              )}
+            </div>
+          )}
           {editable && (
             <Button disabled={busy}>
               {busy ? "Saving…" : "Save recording settings"}

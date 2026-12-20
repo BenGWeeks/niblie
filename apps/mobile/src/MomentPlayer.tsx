@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useEvent } from "expo";
 import { VideoView, useVideoPlayer } from "expo-video";
@@ -9,9 +9,15 @@ import { playbackTime, scrubTime } from "./labels";
 export function MomentPlayer({
   clip,
   cookie,
+  onAspect,
+  immersive = false,
+  zoomed = false,
 }: {
-  clip: Recording;
+  clip: Pick<Recording, "id" | "durationSeconds">;
   cookie: string;
+  onAspect?: (aspect: number) => void;
+  immersive?: boolean;
+  zoomed?: boolean;
 }) {
   const player = useVideoPlayer(
     {
@@ -32,6 +38,21 @@ export function MomentPlayer({
   const { isPlaying } = useEvent(player, "playingChange", {
     isPlaying: player.playing,
   });
+  const { videoTrack } = useEvent(player, "videoTrackChange", {
+    videoTrack: player.videoTrack,
+  });
+  // Android may load one progressive video track without firing a change event.
+  const source = useEvent(player, "sourceLoad");
+  const size =
+    videoTrack?.size ??
+    source?.availableVideoTracks[0]?.size ??
+    (status === "readyToPlay"
+      ? player.availableVideoTracks[0]?.size
+      : undefined);
+  useEffect(() => {
+    if (size && size.width > 0 && size.height > 0)
+      onAspect?.(size.width / size.height);
+  }, [size, onAspect]);
   const progress = useEvent(player, "timeUpdate");
   const [scrub, setScrub] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
@@ -61,7 +82,7 @@ export function MomentPlayer({
       <VideoView
         ref={view}
         player={player}
-        contentFit="contain"
+        contentFit={zoomed && !immersive ? "cover" : "contain"}
         nativeControls={false}
         style={{ width: "100%", flex: 1 }}
       />
@@ -70,7 +91,15 @@ export function MomentPlayer({
           flexDirection: "row",
           width: "100%",
           alignItems: "center",
-          backgroundColor: "#152e25",
+          backgroundColor: immersive ? "#0a1b14b8" : "#152e25",
+          ...(immersive
+            ? {
+                position: "absolute" as const,
+                bottom: 0,
+                paddingBottom: 12,
+                paddingHorizontal: 18,
+              }
+            : {}),
         }}
       >
         <Pressable

@@ -15,6 +15,8 @@ import sharp from "sharp";
 import { apiError, HttpError } from "@/lib/access";
 import { requireBridge } from "@/lib/bridge-access";
 import { db } from "@/lib/db";
+import type { ReviewPreview } from "@/lib/types";
+import { targetKey } from "@/lib/still-review";
 import { devices, pets, petPhotos, recordings } from "@/lib/schema";
 // Nope and partial dismissals are human decisions scoped to a specific
 // reference set. Recheck them atomically when saving, even for a manual retry.
@@ -62,7 +64,8 @@ export async function GET(request: Request) {
       id: string;
       petId: string;
       species: string;
-      source: "gallery" | "confirmed-moment";
+      source: "gallery" | "confirmed-moment" | "confirmed-still";
+      preview?: ReviewPreview;
       version: string;
       filename?: string;
       durationSeconds?: number;
@@ -81,18 +84,28 @@ export async function GET(request: Request) {
       for (const clip of clips
         .filter((c) => {
           const ids = c.petIds.length ? c.petIds : c.petId ? [c.petId] : [];
+          if (c.recognition?.stillLabels)
+            return (
+              ids.includes(animal.id) &&
+              c.recognition.stillLabels.some((l) => l.petId === animal.id)
+            );
           return ids.length === 1 && ids[0] === animal.id;
         })
-        .slice(0, 12))
+        .slice(0, 12)) {
+        const preview = clip.recognition?.stillLabels?.find(
+          (l) => l.petId === animal.id,
+        )?.preview;
         entries.push({
           id: clip.id,
           petId: animal.id,
           species: animal.species,
-          source: "confirmed-moment",
+          source: preview ? "confirmed-still" : "confirmed-moment",
+          ...(preview ? { preview } : {}),
           version: clip.identityReviewedAt!.toISOString(),
           filename: clip.filename,
           durationSeconds: clip.durationSeconds,
         });
+      }
     }
     const revision = query.get("revision"),
       requestedRecording = query.get("recordingId");
@@ -111,6 +124,10 @@ export async function GET(request: Request) {
       z.uuid().parse(referenceId);
       const entry = entries.find((e) => e.id === referenceId);
       if (!entry) throw new HttpError(404, "Approved reference not found.");
+      // A general thumbnail may depict a different pet. The private
+      // recognition worker samples reviewed stills at their saved time.
+      if (entry.source === "confirmed-still")
+        throw new HttpError(404, "Use the reviewed still.");
       const filename =
         entry.source === "gallery"
           ? photos.find((p) => p.id === entry.id)!.filename
@@ -176,13 +193,24 @@ export async function GET(request: Request) {
                 revision && !requestedRecording
                   ? or(
                       isNull(recordings.recognition),
+                      sql`json_extract(${recordings.recognition}, '$.retryRequested') = 1`,
                       sql`coalesce(json_extract(${recordings.recognition}, '$.referenceVersion'), '') <> ${revision}`,
                       retryUncertain,
+                      pipeline
+                        ? and(
+                            sql`json_extract(${recordings.recognition}, '$.status') = 'matched'`,
+                            sql`coalesce(json_extract(${recordings.recognition}, '$.pipelineVersion'), '') <> ${pipeline}`,
+                            sql`exists (select 1 from json_each(json_extract(${recordings.recognition}, '$.matches')) where json_extract(value, '$.preview') is null)`,
+                          )
+                        : undefined,
                     )
                   : undefined,
               ),
             )
             .orderBy(
+              desc(
+                sql`coalesce(json_extract(${recordings.recognition}, '$.retryRequested'),0)`,
+              ),
               desc(isNull(recordings.recognition)),
               desc(recordings.startedAt),
             )
@@ -212,6 +240,7 @@ export async function PATCH(request: Request) {
               .regex(/^[a-f0-9]{64}$/)
               .optional(),
             status: z.enum(["matched", "uncertain"]),
+            excludedPetIds: z.array(z.uuid()).max(1000).optional(),
             matches: z
               .array(
                 z
@@ -221,6 +250,21 @@ export async function PATCH(request: Request) {
                     margin: z.number().min(0).max(2),
                     support: z.number().int().min(1).max(1000),
                     frames: z.number().int().min(2).max(12),
+                    preview: z
+                      .object({
+                        frame: z.number().int().min(0).max(11),
+                        phase: z.enum(["middle", "start"]),
+                        box: z
+                          .array(z.number().min(-960).max(10000))
+                          .length(4)
+                          .refine(
+                            ([x, y, r, b]) =>
+                              r > x && b > y && r > 0 && b > 0 && x < 960,
+                          ),
+                        detectionScore: z.number().min(0).max(1),
+                      })
+                      .strict()
+                      .optional(),
                   })
                   .strict(),
               )
@@ -260,7 +304,34 @@ export async function PATCH(request: Request) {
         );
       if (!pet) throw new HttpError(404, "Animal not found.");
     }
+    // A worker with a stale manifest cannot clear a human exclusion or create one.
+    const excluded = data.recognition.excludedPetIds ?? [];
+    if (data.recognition.matches.some((m) => excluded.includes(m.petId)))
+      throw new HttpError(409, "A reviewer already ruled out this animal.");
+    const [source] = await db
+      .select({ recognition: recordings.recognition })
+      .from(recordings)
+      .where(
+        and(
+          eq(recordings.id, data.recordingId),
+          eq(recordings.householdId, device.householdId),
+          eq(recordings.deviceId, device.id),
+        ),
+      );
+    const retryPreview = source?.recognition?.retryPreview;
+    if (
+      retryPreview &&
+      (data.recognition.matches.length > 1 ||
+        data.recognition.matches.some(
+          (m) => !m.preview || targetKey(m.preview) !== targetKey(retryPreview),
+        ))
+    )
+      throw new HttpError(
+        409,
+        "The proposed animal must be in the reviewed still.",
+      );
     const scope = and(
+      sql`coalesce(json_extract(${recordings.recognition}, '$.excludedPetIds'), '[]') = ${JSON.stringify(excluded)}`,
       notDismissed(data.recognition.referenceVersion),
       eq(recordings.id, data.recordingId),
       eq(recordings.deviceId, device.id),
@@ -272,7 +343,9 @@ export async function PATCH(request: Request) {
     const changed = await db
       .update(recordings)
       .set({
-        recognition: data.recognition,
+        recognition: retryPreview
+          ? { ...data.recognition, retryPreview }
+          : data.recognition,
         ...(data.recognition.matches.length ||
         data.recognition.presenceVerified === true
           ? { source: "animal-camera" }

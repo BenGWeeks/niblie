@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { publicAppURL } from "@/lib/app-url";
 import { AcceptInvitation } from "@/components/accept-invitation";
 import { BrandLogo } from "@/components/brand";
 import {
@@ -13,7 +14,11 @@ export default async function InvitationPage({
   const pending = await findPendingInvitation(id);
   if (pending)
     return (
-      <AcceptInvitation id={id} allowSignup={invitedRegistrationEnabled()} />
+      <AcceptInvitation
+        id={id}
+        allowSignup={invitedRegistrationEnabled()}
+        server={publicAppURL()?.origin}
+      />
     );
   return (
     <main className="auth-page">

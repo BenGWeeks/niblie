@@ -1,5 +1,6 @@
 // Local provisioning only. Never expose this helper through an HTTP route.
 import { hashPassword } from "better-auth/crypto";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { user, account, member, organization } from "../src/lib/schema";
 import type { db } from "../src/lib/db";
@@ -19,7 +20,6 @@ export async function insertOwner(
 ) {
   const { name, email, household, password } = details.parse(input);
   const userId = crypto.randomUUID();
-  const organizationId = crypto.randomUUID();
   const now = new Date();
   const credential = await hashPassword(password);
   await tx.insert(user).values({
@@ -38,6 +38,37 @@ export async function insertOwner(
     createdAt: now,
     updatedAt: now,
   });
+  await createHousehold(tx, userId, household);
+}
+
+export async function attachExistingOwner(
+  tx: Transaction,
+  email: string,
+  household: string,
+) {
+  const input = details
+    .pick({ email: true, household: true })
+    .parse({ email, household });
+  if (
+    (await tx.select({ id: organization.id }).from(organization).limit(1))
+      .length
+  )
+    throw Error("A household already exists.");
+  const [existing] = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, input.email));
+  if (!existing) throw Error("The specified account does not exist.");
+  await createHousehold(tx, existing.id, input.household);
+}
+
+async function createHousehold(
+  tx: Transaction,
+  userId: string,
+  household: string,
+) {
+  const organizationId = crypto.randomUUID();
+  const now = new Date();
   await tx.insert(organization).values({
     id: organizationId,
     name: household,

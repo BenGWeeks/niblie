@@ -1,6 +1,13 @@
 export type IdentityRecognition = {
   model: string;
   referenceVersion?: string;
+  pipelineVersion?: string;
+  excludedPetIds?: string[];
+  retryRequested?: boolean;
+  /** A rejected identity can be reconsidered only at this exact location. */
+  retryPreview?: ReviewPreview;
+  /** Human labels are tied to one detection, never all frames of the clip. */
+  stillLabels?: { petId: string; preview: ReviewPreview }[];
   status: "matched" | "uncertain";
   matches: {
     petId: string;
@@ -8,6 +15,7 @@ export type IdentityRecognition = {
     margin: number;
     support: number;
     frames: number;
+    preview?: ReviewPreview;
   }[];
   referenceCount: number;
   maxVisibleAnimals: number;
@@ -15,6 +23,12 @@ export type IdentityRecognition = {
   presenceVerified?: boolean;
   appearanceModel?: string;
   reason: string;
+};
+export type ReviewPreview = {
+  frame: number;
+  phase: "middle" | "start";
+  box: number[];
+  detectionScore: number;
 };
 export type Pet = {
   id: string;
@@ -43,6 +57,7 @@ export type Device = {
   streamKey?: string | null;
   recordSightings?: boolean;
   recordMotion?: boolean;
+  recordedPreview?: boolean;
   lastDetectionCheck?: string | null;
   homeAssistantEntityId?: string | null;
   enabled: boolean;
@@ -56,6 +71,7 @@ export type Recording = {
   startedAt: string;
   durationSeconds: number;
   source: string;
+  cameraEvents?: import("./camera-events").CameraKind[];
   recognition?: IdentityRecognition | null;
   frameLabels?: {
     index: number;

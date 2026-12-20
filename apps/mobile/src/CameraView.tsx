@@ -54,6 +54,9 @@ const send=(type,sdp)=>window.ReactNativeWebView.postMessage(JSON.stringify({typ
 })().catch(()=>send('error'));</script></html>`;
 
 const ViewerOpen = createContext(false);
+export function useCameraOpen() {
+  return useContext(ViewerOpen);
+}
 
 // Stay in the current native window so rotating can hide both system bars
 // without re-presenting a modal or interrupting the active player.
@@ -293,7 +296,9 @@ function Stream({
   const [error, setError] = useState("");
   const [controller] = useState(() => new AbortController());
   const snapshot = mode === "snapshot";
-  const refreshImages = snapshot && cameraMode(device) === "snapshot";
+  const recorded = !!device.recordedPreview && snapshot;
+  const refreshImages =
+    !recorded && snapshot && cameraMode(device) === "snapshot";
   const path = "/api/v1/devices/" + encodeURIComponent(device.id);
   const failed = useCallback(() => {
     if (controller.signal.aborted) return;
@@ -377,6 +382,7 @@ function Stream({
         <PreviewStatus
           ready={ready}
           error={!!error}
+          recorded={recorded}
           still={snapshot && !refreshImages}
           images={refreshImages}
         />
@@ -404,14 +410,19 @@ function Stream({
               {error ||
                 (ready
                   ? snapshot
-                    ? refreshImages
-                      ? "Live images · refreshed every 2 seconds"
-                      : "Live video is unavailable. Showing a still image."
+                    ? recorded
+                      ? "Still from the latest camera recording"
+                      : refreshImages
+                        ? "Live images · refreshed every 2 seconds"
+                        : "Live video is unavailable. Showing a still image."
                     : "Live camera"
                   : "Connecting to camera…")}
             </Text>
             {(!!error || (snapshot && !refreshImages)) && (
-              <Action title="Try again" onPress={retry} />
+              <Action
+                title={recorded && !error ? "Refresh preview" : "Try again"}
+                onPress={retry}
+              />
             )}
           </ScrollView>
         )
@@ -466,6 +477,7 @@ function CameraSnapshot({
 }
 
 function PreviewStatus({
+  recorded,
   ready,
   error,
   still,
@@ -473,6 +485,7 @@ function PreviewStatus({
 }: {
   ready: boolean;
   error: boolean;
+  recorded: boolean;
   still: boolean;
   images: boolean;
 }) {
@@ -481,11 +494,13 @@ function PreviewStatus({
     ? "Preview unavailable"
     : !ready
       ? "Connecting…"
-      : still
-        ? "Still image"
-        : images
-          ? "Live images"
-          : "Live";
+      : recorded
+        ? "Last recording"
+        : still
+          ? "Still image"
+          : images
+            ? "Live images"
+            : "Live";
   return (
     <View style={[styles.badge, live && { backgroundColor: "#245c44" }]}>
       {live && <Radio color="white" size={15} />}

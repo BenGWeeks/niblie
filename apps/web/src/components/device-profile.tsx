@@ -313,7 +313,9 @@ export function DeviceProfile({ id }: { id: string }) {
           {device.homeAssistantEntityId && (
             <p className="device-last-checked">
               {!device.recordSightings
-                ? "Live view only"
+                ? device.recordedPreview
+                  ? "Last recording only"
+                  : "Live view only"
                 : (device.recordMotion
                     ? "Animal and motion clips"
                     : "Animal clips only") +

@@ -11,7 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import { beforeGuess, pendingGuess } from "@/lib/training-review";
+import { beforeGuess, firstGuess, pendingGuess } from "@/lib/training-review";
 import { apiError, household } from "@/lib/access";
 import { db } from "@/lib/db";
 import { recordings } from "@/lib/schema";
@@ -53,6 +53,7 @@ export async function GET(request: Request) {
       suggestions && query.has("beforeId")
         ? {
             id: z.string().min(1).max(128).parse(query.get("beforeId")),
+            retry: query.get("beforeRetry") === "1",
             time: z.coerce
               .number()
               .int()
@@ -88,17 +89,21 @@ export async function GET(request: Request) {
                 ? or(
                     eq(recordings.petId, petId),
                     sql`exists (select 1 from json_each(${recordings.petIds}) where value = ${petId})`,
-                    and(
-                      isNull(recordings.identityReviewedAt),
-                      isNull(recordings.petId),
-                      sql`json_array_length(${recordings.petIds}) = 0`,
-                      sql`exists (select 1 from json_each(json_extract(${recordings.recognition}, '$.matches')) where json_extract(value, '$.petId') = ${petId})`,
-                    ),
+                    query.get("includeSuggested") === "1"
+                      ? and(
+                          pendingGuess,
+                          sql`exists (select 1 from json_each(json_extract(${recordings.recognition}, '$.matches')) where json_extract(value, '$.petId') = ${petId})`,
+                        )
+                      : undefined,
                   )
                 : undefined,
         ),
       )
-      .orderBy(desc(recordings.startedAt), desc(recordings.id))
+      .orderBy(
+        ...(suggestions ? [desc(firstGuess)] : []),
+        desc(recordings.startedAt),
+        desc(recordings.id),
+      )
       .limit(includeDay ? -1 : 100);
     return Response.json(
       {

@@ -1,4 +1,6 @@
 "use client";
+import { cameraSubjects } from "@/lib/camera-events";
+import { matchesEvent } from "@/lib/moment-activity";
 import { useDates } from "./date-preferences";
 
 import { useState, type ReactNode } from "react";
@@ -173,14 +175,9 @@ export function Dashboard({
   const shownRecordings = candidateRecordings.filter(
     (r) =>
       !momentType ||
-      (momentType === "animal"
-        ? (r.source === "animal-camera" || !!r.petId || !!r.petIds?.length) &&
-          r.animalReview !== "none"
-        : momentType === "motion"
-          ? r.source === "motion-camera"
-          : momentType === "none"
-            ? r.animalReview === "none"
-            : r.source === "scheduled-feed"),
+      (momentType === "none"
+        ? r.animalReview === "none"
+        : matchesEvent(r, momentType)),
   );
   const home: Household | null = demo
     ? { id: "demo", name: "Clover Cottage", role: "owner" }
@@ -818,6 +815,8 @@ export function Dashboard({
                           >
                             <option value="">All moment types</option>
                             <option value="animal">Animal detected</option>
+                            <option value="person">People</option>
+                            <option value="vehicle">Vehicles</option>
                             <option value="motion">Other movement</option>
                             <option value="none">Confirmed no animals</option>
                             <option value="feed">Scheduled feed</option>
@@ -881,7 +880,7 @@ export function Dashboard({
                                     ? "No animals in this moment"
                                     : pet
                                       ? `${pet.name} stopped by`
-                                      : r.source === "animal-camera"
+                                      : matchesEvent(r, "animal")
                                         ? "Animal detected"
                                         : r.source === "motion-camera"
                                           ? "Motion detected"
@@ -896,11 +895,12 @@ export function Dashboard({
                                   {r.durationSeconds % 60}s ·{" "}
                                   {r.source === "demo"
                                     ? "Sample recording"
-                                    : r.source === "animal-camera"
-                                      ? "Animal detected"
-                                      : r.source === "motion-camera"
-                                        ? "Movement"
-                                        : "Saved locally"}
+                                    : cameraSubjects(r) ||
+                                      (matchesEvent(r, "animal")
+                                        ? "Animal detected"
+                                        : r.source === "motion-camera"
+                                          ? "Movement"
+                                          : "Saved locally")}
                                 </p>
                               </div>
                               <div className="estimate-label">

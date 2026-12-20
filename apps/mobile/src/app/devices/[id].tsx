@@ -64,7 +64,7 @@ function CameraRecording({
       <Text style={ui.title}>Save moments</Text>
       <Segments
         options={[
-          ["off", "Live only"],
+          ["off", device.recordedPreview ? "Preview only" : "Live only"],
           ["animals", "Animals"],
           ["motion", "All motion"],
         ]}

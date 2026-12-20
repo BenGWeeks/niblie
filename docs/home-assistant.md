@@ -66,11 +66,25 @@ between snapshots or while a camera is unavailable can be missed.
 
 For doorways, select **Include other motion** as well, or **All motion** under
 **Save moments** on the phone. This also saves movement such as people and
-vehicles. The local worker uses the household motion sensitivity and only
-saves a clip after a sustained scene change. Lighting changes can trigger
-clips. All household members can see saved moments. The same recording
-retention period applies. Choosing **Live only** keeps previews available and
-stops new capture. Existing Home Assistant history is never imported.
+vehicles. The worker checks recent Home Assistant motion and detection
+sensors associated with that camera’s device. For supported sensor names,
+Niblie labels the event as animal, person or vehicle. A camera’s animal
+detection alone gives no pet identity. A custom motion sensor with the motion
+device class can provide a general motion event. Independent frame comparison
+also checks for sustained changes using the household motion sensitivity.
+Lighting changes can trigger clips.
+
+Some cameras expose the latest recorded event through Home Assistant.
+For supported completed motion events, Niblie samples a short, silent preview
+from that recording. The preview can arrive late and its duration can differ
+from the original event. It is labelled as a recording. Home Assistant history
+helps classify recent activity. Niblie does not import an archive or need a
+Frigate server, Frigate credentials or a particular network address.
+
+All household members can see saved moments. The same recording retention
+period applies. Choose **Live only** to stop new capture and keep previews
+available. Each member can filter camera notifications by activity type
+without affecting capture or anyone else’s preferences.
 
 Turn off **Save animal sightings** to stop capture for a camera. Disconnecting
 Home Assistant stops all new snapshots and sightings from that connection.

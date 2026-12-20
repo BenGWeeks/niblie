@@ -43,6 +43,22 @@
   height: 20px;
   cursor: pointer;
 }
+.groups .types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  padding: 4px 12px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: #f6f8f4;
+}
+.groups .types label {
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  padding: 6px;
+  font-size: 14px;
+  min-height: 44px;
+  border: 0;
+}
 .picture {
   width: 34px;
   height: 34px;

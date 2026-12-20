@@ -1,7 +1,12 @@
 import { mkdir, readdir, stat, writeFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
-import { randomUUID } from "node:crypto";
+import { beginCapture } from "../bridge/capture-files";
+import { replayFrames, nextReplay, type CameraWatch } from "./replays";
 import { encode } from "./client";
+import {
+  cameraKinds,
+  type CameraKind,
+} from "../../apps/web/src/lib/camera-events";
 
 type RequestBridge = (path: string, init?: RequestInit) => Promise<Response>;
 const path = "/api/bridge/sightings";
@@ -87,13 +92,32 @@ export async function checkFrames(
   detect = encode,
   dir = resolve(process.env.RECORDINGS_DIR ?? "apps/web/data/recordings"),
   motionAllowedDuringCapture = false,
+  endedAt = new Date(),
+  replay?: string,
 ) {
-  const detections = await detect(frames.map((f) => f.toString("base64")));
+  // The identity worker analyses saved motion clips separately. Running a
+  // second full detector pass for each live camera can starve that worker.
+  const detections = await detect(
+    frames.map((f) => f.toString("base64")),
+  ).catch((error) => {
+    if (!motionAllowedDuringCapture) throw error;
+    return [];
+  });
   // Check consent again after inference, even if there are no detections.
-  const check = await request(path, json({ deviceId }));
+  const check = await request(
+    path,
+    json({
+      deviceId,
+      ...(replay ? { replay } : {}),
+      ...(motionAllowedDuringCapture || replay
+        ? { startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString() }
+        : {}),
+    }),
+  );
   if (!check.ok) return;
   const hit = detections.findIndex((d) => d.length > 0);
   let index = hit;
+  let cameraEvents: CameraKind[] = [];
   if (hit < 0) {
     // Older servers omit the opt-in. A setting enabled mid-batch cannot
     // authorise saving any of the earlier non-animal snapshots.
@@ -101,15 +125,35 @@ export async function checkFrames(
     const consent = (await check.json()) as {
       saved?: boolean;
       motion?: MotionPolicy;
+      signal?: { at: number; kinds: CameraKind[] };
     };
     if (consent?.saved !== true || !consent.motion) return;
-    index = await movementFrame(frames, consent.motion);
+    const event = consent.signal;
+    if (
+      event &&
+      event.at >= +startedAt &&
+      event.at < +endedAt &&
+      Array.isArray(event.kinds)
+    ) {
+      cameraEvents = cameraKinds.filter((k) => event.kinds.includes(k));
+    }
+    index =
+      event && cameraEvents.length
+        ? Math.min(
+            frames.length - 1,
+            Math.round(
+              ((event.at - +startedAt) * frames.length) /
+                (+endedAt - +startedAt),
+            ),
+          )
+        : await movementFrame(frames, consent.motion);
     if (index < 0) return;
   }
-  const filename = randomUUID() + ".mp4";
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const capture = await beginCapture(dir);
+  const { filename } = capture;
   const video = resolve(dir, filename),
     thumbnail = video.replace(/\.mp4$/, ".jpg");
-  await mkdir(dir, { recursive: true, mode: 0o700 });
   const child = Bun.spawn(
     [
       "ffmpeg",
@@ -152,21 +196,27 @@ export async function checkFrames(
       durationSeconds: frames.length,
       source: hit >= 0 ? "animal-camera" : "motion-camera",
       homeAssistantSighting: true,
+      ...(replay ? { replay: true } : {}),
+      ...(cameraEvents.length ? { cameraEvents } : {}),
     };
     // An interrupted response may still have committed. Keep that clip for reconciliation.
     keep = true;
     const result = await request("/api/bridge/recordings", json(data));
     if (!result.ok) {
-      keep = false;
+      // A server error may follow a committed insert. Reconcile it on disk.
+      keep = result.status >= 500;
       throw Error("Camera no longer accepting sightings.");
     }
+    await capture.finish();
   } finally {
     clearTimeout(timer);
-    if (!keep)
+    if (!keep) {
       await Promise.all([
         rm(video, { force: true }),
         rm(thumbnail, { force: true }),
       ]);
+      await capture.finish();
+    }
   }
 }
 
@@ -197,17 +247,25 @@ async function capture(
         frames.push(Buffer.from(await response.arrayBuffer()));
         await Bun.sleep(Math.max(0, 1000 - (Date.now() - start)));
       }
+      const endedAt = new Date();
       await processing;
       if (!active()) return;
-      processing = checkFrames(
-        deviceId,
-        startedAt,
-        frames,
-        request,
-        encode,
-        undefined,
-        motionAllowed,
-      ).catch(() => {
+      // Allow HA's recorder to commit the final transitions in the window.
+      // Keep collecting the next batch concurrently with this delay.
+      processing = (async () => {
+        if (motionAllowed) await Bun.sleep(5500);
+        if (!active()) return;
+        await checkFrames(
+          deviceId,
+          startedAt,
+          frames,
+          request,
+          motionAllowed ? async () => [] : encode,
+          undefined,
+          motionAllowed,
+          endedAt,
+        );
+      })().catch(() => {
         console.error("Animal detection or sighting storage unavailable.");
       });
     }
@@ -222,25 +280,67 @@ export async function monitorSightings(
   stopped: () => boolean,
 ) {
   const running = new Map<string, Promise<void>>();
+  const lastSeen = new Map<string, string>();
+  const live = new Set<string>();
   while (!stopped()) {
     try {
       const response = await request(path);
       if (!response.ok) throw Error();
       const { cameras } = (await response.json()) as {
-        cameras: { deviceId: string }[];
+        cameras: CameraWatch[];
       };
       devices.clear();
-      for (const { deviceId } of cameras) {
+      live.clear();
+      for (const camera of cameras) {
+        const { deviceId } = camera;
         if (!/^[a-f0-9-]{36}$/.test(deviceId)) continue;
         devices.add(deviceId);
+        if (camera.recorded) {
+          const event = nextReplay(camera, lastSeen.get(deviceId));
+          if (!event || running.has(deviceId)) continue;
+          const job = async () => {
+            const response = await request(
+              path +
+                "?" +
+                new URLSearchParams({
+                  deviceId,
+                  replay: event.key,
+                  at: String(event.at),
+                }),
+            );
+            const allowMotion =
+              !!camera.motion &&
+              response.headers.get("X-Niblie-Motion") === "1";
+            const frames = await replayFrames(response);
+            if (stopped() || !devices.has(deviceId)) return;
+            await checkFrames(
+              deviceId,
+              new Date(event.at),
+              frames,
+              request,
+              allowMotion ? async () => [] : encode,
+              undefined,
+              allowMotion,
+              new Date(event.at + frames.length * 1000),
+              event.key,
+            );
+            lastSeen.set(deviceId, event.key);
+          };
+          running.set(
+            deviceId,
+            job()
+              .catch(() => {
+                console.error("Camera event preview unavailable. Retrying.");
+              })
+              .finally(() => running.delete(deviceId)),
+          );
+          continue;
+        }
+        live.add(deviceId);
         if (!running.has(deviceId))
           running.set(
             deviceId,
-            capture(
-              deviceId,
-              request,
-              () => !stopped() && devices.has(deviceId),
-            )
+            capture(deviceId, request, () => !stopped() && live.has(deviceId))
               .catch(() => {
                 console.error("Home Assistant camera unavailable. Retrying.");
               })
@@ -249,6 +349,7 @@ export async function monitorSightings(
       }
     } catch {
       devices.clear();
+      live.clear();
       console.error("Sighting discovery unavailable. Retrying.");
     }
     await Bun.sleep(15000);

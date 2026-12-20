@@ -16,6 +16,8 @@ export function HomeAssistantCamera({
   preview?: boolean;
   onClose?: () => void;
 }) {
+  const recorded = !!device.recordedPreview;
+  const label = recorded ? "Last recording" : "Live images";
   const image = useRef<HTMLImageElement>(null);
   const [url, setUrl] = useState(""),
     [paused, setPaused] = useState(false),
@@ -31,7 +33,7 @@ export function HomeAssistantCamera({
     async function refresh() {
       if (document.hidden || stopped || loading) return;
       loading = true;
-      let delay = 2000;
+      let delay = recorded ? 30_000 : 2000;
       try {
         const r = await fetch(`/api/v1/devices/${device.id}/snapshot`, {
           cache: "no-store",
@@ -81,7 +83,7 @@ export function HomeAssistantCamera({
       controller.abort();
       if (previous) URL.revokeObjectURL(previous);
     };
-  }, [device.id, paused, attempt]);
+  }, [device.id, recorded, paused, attempt]);
   const frame = url && (
     <img
       ref={image}
@@ -94,9 +96,9 @@ export function HomeAssistantCamera({
     return (
       <>
         {frame}
-        <span className="camera-time" data-live={!!url && !error}>
+        <span className="camera-time" data-live={!recorded && !!url && !error}>
           <Radio size={14} />
-          {error ? "Unavailable" : url ? "Live images" : "Connecting"}
+          {error ? "Unavailable" : url ? label : "Connecting"}
         </span>
       </>
     );
@@ -120,7 +122,7 @@ export function HomeAssistantCamera({
       </div>
       <footer>
         <span
-          className={`camera-live-badge ${url && !error && !paused ? "is-live" : "is-waiting"}`}
+          className={`camera-live-badge ${url && !error && !paused && !recorded ? "is-live" : "is-waiting"}`}
           role="status"
         >
           <Radio size={16} />
@@ -129,7 +131,7 @@ export function HomeAssistantCamera({
             : paused
               ? "Paused"
               : url
-                ? "Live images"
+                ? label
                 : "Connecting"}
         </span>
         <div className="actions">
@@ -159,12 +161,18 @@ export function HomeAssistantCamera({
         </div>
       </footer>
       <p className="camera-source-note">
-        Home Assistant images refresh every 2 seconds without audio.{" "}
-        {device.recordMotion
-          ? "Pausing this preview keeps animal and motion recording on."
-          : device.recordSightings
-            ? "Pausing this preview keeps animal detection on."
-            : "Live view only."}
+        {recorded ? (
+          "Still from the latest Home Assistant recording. Niblie checks for a newer preview every 30 seconds."
+        ) : (
+          <>
+            Home Assistant images refresh every 2 seconds without audio.{" "}
+            {device.recordMotion
+              ? "Pausing this preview keeps animal and motion recording on."
+              : device.recordSightings
+                ? "Pausing this preview keeps animal detection on."
+                : "Live view only."}
+          </>
+        )}
       </p>
     </CameraPanel>
   );

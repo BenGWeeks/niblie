@@ -19,7 +19,7 @@ import {
   type Recording,
 } from "@/lib/types";
 import {
-  eventKind,
+  matchesEvent,
   hasSuggestedIdentity,
   needsIdentityReview,
 } from "@/lib/moment-activity";
@@ -112,7 +112,7 @@ export function TodayDashboard({
       (!pet || momentAnimalIds(r).includes(pet.id)),
   );
   const view = activityView(
-    !pet && filter ? events.filter((r) => eventKind(r) === filter) : events,
+    !pet && filter ? events.filter((r) => matchesEvent(r, filter)) : events,
     range,
     preferences.timeZone,
   );
@@ -351,6 +351,8 @@ export function TodayDashboard({
                   >
                     <option value="">All events</option>
                     <option value="animal">Animals</option>
+                    <option value="person">People</option>
+                    <option value="vehicle">Vehicles</option>
                     <option value="motion">Other movement</option>
                     <option value="feed">Feed windows</option>
                   </select>

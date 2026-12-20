@@ -8,6 +8,7 @@ import {
   type Device,
   type Pet,
 } from "@/lib/types";
+import { cameraSubjects } from "@/lib/camera-events";
 import { hasSuggestedIdentity, eventKind } from "@/lib/moment-activity";
 import { calendarDay } from "@/lib/calendar-day";
 import { useDates } from "./date-preferences";
@@ -78,15 +79,18 @@ export function MomentGrid({
                   camera ??
                   (eventKind(r) === "feed"
                     ? "Feed window"
-                    : r.source === "animal-camera"
+                    : eventKind(r) === "animal"
                       ? "Animal camera"
                       : "Movement");
+                const detected = cameraSubjects(r);
                 const identity = animals.length
                   ? (ai ? "AI suggests " : "Confirmed ") +
                     animals.map((p) => p.name).join(", ")
                   : r.animalReview === "none"
                     ? "No animals"
-                    : "Unidentified";
+                    : eventKind(r) === "animal"
+                      ? "Unidentified"
+                      : detected || "Movement";
 
                 return (
                   <article key={r.id} className="pet-moment-tile">
@@ -126,14 +130,20 @@ export function MomentGrid({
                           <span>Confirmed</span>
                         ) : r.animalReview === "none" ? (
                           "No pets"
-                        ) : r.source === "animal-camera" ? (
+                        ) : eventKind(r) === "animal" ? (
                           "Unidentified"
                         ) : eventKind(r) === "feed" ? (
                           "Feed window"
                         ) : (
-                          "Movement"
+                          detected || "Movement"
                         )}
                       </div>
+                      {detected &&
+                        (animals.length > 0 ||
+                          eventKind(r) === "animal" ||
+                          r.animalReview === "none") && (
+                          <small>{detected}</small>
+                        )}
                       {camera && <small>{camera}</small>}
                       {!!animals.length && (
                         <div className="moment-names">

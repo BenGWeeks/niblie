@@ -12,12 +12,21 @@ import styles from "./activity-notifications.module.css";
 
 const activityPath = "/api/v1/notifications/activity";
 const recentPath = "/api/v1/notifications/recent";
-type Follows = { petIds: string[]; deviceIds: string[] };
+import {
+  cameraKinds,
+  selectedKinds,
+  cameraLabels,
+  sameKinds,
+  type ActivityChoices,
+  type CameraKind,
+} from "@/lib/camera-events";
+type Follows = ActivityChoices;
 type Activity = Follows & {
   pets: Pick<Pet, "id" | "name" | "photoFilename" | "species">[];
   devices: Pick<Device, "id" | "name" | "kind">[];
 };
 type Recent = {
+  cameraEvents?: CameraKind[];
   id: string;
   deviceName: string;
   startedAt: string;
@@ -53,10 +62,10 @@ async function activity(
   return result;
 }
 
-function RecentActivity({ petIds, deviceIds }: Follows) {
+function RecentActivity({ petIds, deviceIds, cameraTypes }: Follows) {
   const { dateTime } = useDates();
   const { data } = useSWR<Recent[]>(
-    [recentPath, petIds, deviceIds],
+    [recentPath, petIds, deviceIds, cameraTypes],
     async () => {
       const response = await fetch(recentPath);
       if (!response.ok) return [];
@@ -79,7 +88,11 @@ function RecentActivity({ petIds, deviceIds }: Follows) {
               <span>
                 <strong>
                   {event.suggested ? "AI suggests " : ""}
-                  {event.petNames.join(", ") || "New moment"}
+                  {event.petNames.join(", ") ||
+                    event.cameraEvents
+                      ?.map((k) => cameraLabels[k])
+                      .join(" · ") ||
+                    "New moment"}
                 </strong>
                 <small>
                   {event.deviceName} ·{" "}
@@ -142,12 +155,28 @@ export function ActivityNotifications() {
     },
   ] as const;
   const follows: Follows = { petIds: [], deviceIds: [] };
+  if (data.cameraTypes) follows.cameraTypes = {};
   let dirty = false;
   for (const { key, items } of groups) {
     for (const { id } of items) {
       const saved = data[key].includes(id);
       const checked = edits[key + id] ?? saved;
-      if (checked) follows[key].push(id);
+      if (checked && key === "deviceIds" && follows.cameraTypes) {
+        const types = cameraKinds.filter(
+          (k) =>
+            edits[id + ":" + k] ?? data.cameraTypes?.[id]?.includes(k) ?? true,
+        );
+        if (types.length) {
+          follows.cameraTypes[id] = types;
+          follows.deviceIds.push(id);
+        }
+        if (
+          saved &&
+          (types.length !== selectedKinds(data, id).length ||
+            types.some((k) => !selectedKinds(data, id).includes(k)))
+        )
+          dirty = true;
+      } else if (checked) follows[key].push(id);
       if (checked !== saved) dirty = true;
     }
   }
@@ -160,6 +189,7 @@ export function ActivityNotifications() {
       const updated = await activity(activityPath, follows);
       if (
         !updated ||
+        !sameKinds(follows, updated) ||
         groups.some(
           ({ key }) =>
             updated[key].length !== follows[key].length ||
@@ -190,9 +220,9 @@ export function ActivityNotifications() {
     >
       <h2 id="follow-activity">Follow activity</h2>
       <p>
-        Follow a pet for new confirmed sightings and AI suggestions, or a camera
-        for all new moments. You’ll get at most one alert per clip, even if you
-        follow both.
+        Follow a pet for confirmed sightings and AI suggestions, or choose
+        activity types for each camera. Muting alerts keeps recording on. Each
+        moment sends at most one alert.
       </p>
       <form onSubmit={save}>
         <div className={styles.groups}>
@@ -201,36 +231,74 @@ export function ActivityNotifications() {
               <legend>{title}</legend>
               {!items.length && <p>{empty}</p>}
               {items.map((item) => (
-                <label key={item.id}>
-                  <span className={styles.picture} aria-hidden>
-                    {"photoFilename" in item && item.photoFilename ? (
-                      <Image
-                        alt=""
-                        width={34}
-                        height={34}
-                        unoptimized
-                        src={`/api/v1/pets/${encodeURIComponent(item.id)}/photo`}
-                      />
-                    ) : key === "petIds" ? (
-                      <PawPrint size={18} />
-                    ) : (
-                      <Camera size={18} />
+                <div key={item.id}>
+                  <label>
+                    <span className={styles.picture} aria-hidden>
+                      {"photoFilename" in item && item.photoFilename ? (
+                        <Image
+                          alt=""
+                          width={34}
+                          height={34}
+                          unoptimized
+                          src={`/api/v1/pets/${encodeURIComponent(item.id)}/photo`}
+                        />
+                      ) : key === "petIds" ? (
+                        <PawPrint size={18} />
+                      ) : (
+                        <Camera size={18} />
+                      )}
+                    </span>
+                    <span>{item.name}</span>
+                    <input
+                      type="checkbox"
+                      aria-label={`Follow ${item.name}`}
+                      checked={follows[key].includes(item.id)}
+                      onChange={(e) => {
+                        const next = { ...edits };
+                        if (key === "deviceIds")
+                          for (const k of cameraKinds)
+                            delete next[item.id + ":" + k];
+                        if (data[key].includes(item.id) === e.target.checked)
+                          delete next[key + item.id];
+                        else next[key + item.id] = e.target.checked;
+                        edit(next);
+                      }}
+                    />
+                  </label>
+                  {key === "deviceIds" &&
+                    follows.cameraTypes &&
+                    follows.deviceIds.includes(item.id) && (
+                      <div className={styles.types}>
+                        {cameraKinds.map((k) => (
+                          <label key={k}>
+                            <input
+                              type="checkbox"
+                              aria-label={item.name + " · " + cameraLabels[k]}
+                              checked={selectedKinds(follows, item.id).includes(
+                                k,
+                              )}
+                              onChange={(e) => {
+                                const next = {
+                                  ...edits,
+                                  [item.id + ":" + k]: e.target.checked,
+                                };
+                                if (
+                                  !e.target.checked &&
+                                  selectedKinds(follows, item.id).length === 1
+                                ) {
+                                  for (const kind of cameraKinds)
+                                    delete next[item.id + ":" + kind];
+                                  next[key + item.id] = false;
+                                }
+                                edit(next);
+                              }}
+                            />
+                            {cameraLabels[k]}
+                          </label>
+                        ))}
+                      </div>
                     )}
-                  </span>
-                  <span>{item.name}</span>
-                  <input
-                    type="checkbox"
-                    aria-label={`Follow ${item.name}`}
-                    checked={follows[key].includes(item.id)}
-                    onChange={(e) => {
-                      const next = { ...edits };
-                      if (data[key].includes(item.id) === e.target.checked)
-                        delete next[key + item.id];
-                      else next[key + item.id] = e.target.checked;
-                      edit(next);
-                    }}
-                  />
-                </label>
+                </div>
               ))}
             </fieldset>
           ))}
@@ -261,7 +329,11 @@ export function ActivityNotifications() {
         )}
       </form>
       {(data.petIds.length > 0 || data.deviceIds.length > 0) && (
-        <RecentActivity petIds={data.petIds} deviceIds={data.deviceIds} />
+        <RecentActivity
+          petIds={data.petIds}
+          deviceIds={data.deviceIds}
+          cameraTypes={data.cameraTypes}
+        />
       )}
     </section>
   );

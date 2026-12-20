@@ -17,6 +17,9 @@ export async function GET(request: Request) {
     return Response.json(
       {
         motionSensitivity: settings?.motionSensitivity ?? "medium",
+        ...(settings?.protectedBefore
+          ? { protectedBefore: settings.protectedBefore.toISOString() }
+          : {}),
         retentionDays: settings?.retentionDays ?? defaultRetentionDays,
       },
       { headers: { "Cache-Control": "private, no-store" } },
@@ -30,17 +33,24 @@ export async function PUT(request: Request) {
     sameOrigin(request);
     const ctx = await household(request.headers);
     requireAdmin(ctx.role);
-    const data = z
+    const { includeOlder, ...data } = z
       .object({
         motionSensitivity: z.enum(["low", "medium", "high"]),
         retentionDays: z.number().int().min(1).max(maxRetentionDays).optional(),
+        includeOlder: z.literal(true).optional(),
       })
       .strict()
+      .refine(
+        (value) => !value.includeOlder || value.retentionDays !== undefined,
+      )
       .parse(await request.json());
     await db
       .insert(recordingSettings)
       .values({ householdId: ctx.householdId, ...data })
-      .onConflictDoUpdate({ target: recordingSettings.householdId, set: data });
+      .onConflictDoUpdate({
+        target: recordingSettings.householdId,
+        set: { ...data, ...(includeOlder ? { protectedBefore: null } : {}) },
+      });
     return Response.json({ saved: true });
   } catch (e) {
     return apiError(e);

@@ -63,6 +63,7 @@ export async function checkInvitation(
   ).toHaveValue("viewer");
   expect((await owner.delete(original, { headers })).status()).toBe(404);
   await page.goto(first.url);
+  await expect(page.getByRole("link", { name: "Open Niblie" })).toHaveCount(0);
   const register = (invitationId: string, address: string) =>
     page.request.post(origin + "/api/auth/sign-up/email", {
       headers: { ...headers, "x-niblie-invitation": invitationId },
@@ -104,6 +105,17 @@ export async function checkInvitation(
     (await register(id, `wrong-${randomUUID()}@example.test`)).status(),
   ).toBe(403);
   await page.goto(url);
+  const apps = page.getByRole("region", { name: "Niblie phone app" });
+  await expect(apps.getByRole("link", { name: "Open Niblie" })).toHaveAttribute(
+    "href",
+    "niblie:///",
+  );
+  await expect(apps.getByRole("link")).toHaveCount(3);
+  for (const link of await apps.getByRole("link").all()) {
+    await expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
+    expect(await link.getAttribute("href")).not.toContain(id);
+  }
+  await fitsPhone();
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Set up family access" }).click();
   await page.getByRole("link", { name: "Sign in" }).click();

@@ -38,7 +38,9 @@ function Profile({ id }: { id: string }) {
   const profile = useResource<{ pet: Pet; canEdit: boolean }>(base);
   const weights = useResource<{ weights: Weight[] }>(base + "/weights");
   const clips = useResource<{ recordings: Recording[] }>(
-    "/api/v1/recordings?petId=" + encodeURIComponent(id),
+    "/api/v1/recordings?petId=" +
+      encodeURIComponent(id) +
+      "&includeSuggested=1",
   );
   const pets = useResource<{ pets: Pet[] }>(
     profile.data?.canEdit ? "/api/v1/pets" : null,

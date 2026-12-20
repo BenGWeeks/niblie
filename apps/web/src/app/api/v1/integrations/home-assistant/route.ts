@@ -67,6 +67,7 @@ export async function PUT(request: Request) {
           recordSightings: false,
           recordMotion: false,
           lastDetectionCheck: null,
+          replayAfter: null,
         })
         .where(eq(devices.householdId, ctx.householdId));
     await db
@@ -92,6 +93,7 @@ export async function DELETE(request: Request) {
         recordSightings: false,
         recordMotion: false,
         lastDetectionCheck: null,
+        replayAfter: null,
       })
       .where(eq(devices.householdId, ctx.householdId));
     await db

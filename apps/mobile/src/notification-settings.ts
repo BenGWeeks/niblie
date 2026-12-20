@@ -1,9 +1,13 @@
 import type { NotificationPreferences } from "../../web/src/lib/notification-preferences";
 
-export type Following = { petIds: string[]; deviceIds: string[] };
+import {
+  sameKinds,
+  type ActivityChoices,
+} from "../../web/src/lib/camera-events";
+export type Following = ActivityChoices;
 export function follow(
   selection: Following,
-  field: keyof Following,
+  field: "petIds" | "deviceIds",
   id: string,
   on: boolean,
 ): Following {
@@ -14,17 +18,29 @@ export function follow(
     petIds: selection.petIds,
     deviceIds: selection.deviceIds,
     [field]: Array.from(ids),
+    ...(selection.cameraTypes
+      ? {
+          cameraTypes: Object.fromEntries(
+            Object.entries(selection.cameraTypes).filter(
+              ([key]) => field !== "deviceIds" || ids.has(key),
+            ),
+          ),
+        }
+      : {}),
   };
 }
 
 export function sameFollows(a: Following, b: Following) {
-  return (["petIds", "deviceIds"] as const).every((field) => {
-    const selected = new Set(a[field]);
-    return (
-      selected.size === b[field].length &&
-      b[field].every((id) => selected.has(id))
-    );
-  });
+  return (
+    sameKinds(a, b) &&
+    (["petIds", "deviceIds"] as const).every((field) => {
+      const selected = new Set(a[field]);
+      return (
+        selected.size === b[field].length &&
+        b[field].every((id) => selected.has(id))
+      );
+    })
+  );
 }
 
 export function clockInput(text: string) {

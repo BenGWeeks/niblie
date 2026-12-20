@@ -5,6 +5,7 @@ import {
   sameFollows,
   preferenceBody,
 } from "./notification-settings";
+import { selectedKinds, setKind } from "../../web/src/lib/camera-events";
 import { quietNow } from "../../web/src/lib/feed-alerts";
 
 const saved = {
@@ -19,6 +20,20 @@ const saved = {
   timeZone: "Europe/London",
 };
 
+test("camera follows keep filters while editing pets and uncheck when the final type is off", () => {
+  const options = {
+    deviceIds: ["porch"],
+    petIds: [],
+    cameraTypes: { porch: ["person", "animal"] },
+  };
+  const narrower = setKind(options, "porch", "animal", false);
+  expect(sameFollows(options, narrower)).toBe(false);
+  expect(selectedKinds(follow(narrower, "petIds", "a", true), "porch")).toEqual(
+    ["person"],
+  );
+  expect(setKind(narrower, "porch", "person", false).deviceIds).toEqual([]);
+  expect(selectedKinds(options, "porch")).toEqual(["person", "animal"]);
+});
 test("phone follows contain only unique pet and camera IDs, without changing the saved choices", () => {
   const snapshot = {
     petIds: ["a"],

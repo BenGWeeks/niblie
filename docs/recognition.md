@@ -21,12 +21,28 @@ therefore a shared candidate family; individual identity still requires visual
 similarity and an appearance check. This is an experimental matcher, not a
 validated feeding controller. Similarity values are not probabilities.
 
+## Photo review
+
+A suggestion can refer to a particular frame and bounding box. Niblie shows
+a close-up and can outline the same animal in the original frame. Each answer
+is checked against the current suggestion before saving. A correction to one
+animal leaves the other animals in the frame available for separate review.
+A rejected match can return later with a different candidate for that same
+region. Another pet elsewhere in the video is a separate question.
+
+On a phone, tap the suggested name to inspect the match score. It measures
+visual similarity. There is no calibrated percentage chance of a correct
+identification. Use the full image or the clip when the crop is unclear, or
+skip it without teaching the matcher a name.
+
 ## How corrections improve matching
 
 Up to 60 approved gallery photos per animal and the latest 12 human-confirmed,
 single-animal moment labels
 can supply references. Unconfirmed AI suggestions never supply references.
-Frames with multiple detections are excluded. Confirmed clips additionally need
+Photo-specific confirmations supply only the selected region. In the older
+whole-clip flow, frames with multiple detections are excluded. Confirmed clips
+additionally need
 a dominant, consistent appearance across several frames; ambiguous clips are
 excluded rather than assigning every passing animal to the clip's label.
 

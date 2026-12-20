@@ -332,6 +332,11 @@ export function Dashboard({
             <View style={ui.card}>
               <Text style={ui.title}>{home.name}</Text>
               <Text style={ui.muted}>Your role · {home.role}</Text>
+              <Text style={ui.link}>Two-factor authentication</Text>
+              <Text style={ui.muted}>
+                Required for everyone. Each member sets up their own
+                authenticator before they can access this household.
+              </Text>
               <WebLink
                 title="Household, sharing and food"
                 path="/app/settings"

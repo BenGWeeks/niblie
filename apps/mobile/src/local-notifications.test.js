@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   nextPhone,
+  freshCameraEvent,
   parseRegistration,
   startPhone,
 } from "./local-notifications-state";
@@ -62,6 +63,27 @@ test("one generic notification per refresh, including late arrivals, no duplicat
   expect(update({ now: 4000, events: fresh }, late.registration).notify).toBe(
     false,
   );
+});
+test("camera taps choose the newest unseen activity and respect feeding priority", () => {
+  const a = { ...event(11, 1200), tap: opaque(50) };
+  const b = { ...event(12, 1400), tap: opaque(51) };
+  const batch = update({ events: [a, b] });
+  expect(batch.tap).toBe(b.tap);
+  expect(update({ events: [b] }, batch.registration).tap).toBeUndefined();
+  expect(
+    update({ events: [a, event(13, 1300, "feeding")] }).tap,
+  ).toBeUndefined();
+  expect(update({ events: [b], quiet: true }).tap).toBeUndefined();
+  expect(() =>
+    update({ events: [{ ...a, tap: "https://invalid.test/" }] }),
+  ).toThrow();
+});
+test("only fresh camera alerts go live, with age measured by the server", () => {
+  const at = new Date(1000).toISOString();
+  expect(freshCameraEvent(at, 120999)).toBe(true);
+  expect(freshCameraEvent(at, 120999, 1)).toBe(false);
+  expect(freshCameraEvent(at, 999)).toBe(false);
+  expect(freshCameraEvent("invalid", 0)).toBe(false);
 });
 test("quiet time advances the lower bound even when server-side filtering hides all events", () => {
   const quiet = update({ quiet: true, events: [] });

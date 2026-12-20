@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cameraKinds } from "@/lib/camera-events";
 import { apiError, household, sameOrigin } from "@/lib/access";
 import {
   activitySettings,
@@ -6,7 +7,18 @@ import {
 } from "@/lib/activity-notifications";
 
 const selection = z.array(z.string().min(1).max(128)).max(500);
-const input = z.object({ petIds: selection, deviceIds: selection }).strict();
+const input = z
+  .object({
+    petIds: selection,
+    deviceIds: selection,
+    cameraTypes: z
+      .record(
+        z.string().min(1).max(128),
+        z.array(z.enum(cameraKinds)).min(1).max(cameraKinds.length),
+      )
+      .optional(),
+  })
+  .strict();
 
 export async function GET(request: Request) {
   try {

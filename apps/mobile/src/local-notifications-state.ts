@@ -3,7 +3,12 @@ export type PhoneSnapshot = {
   quiet: boolean;
   enabled: boolean;
   now: number;
-  events: { id: string; at: number; kind: "feeding" | "activity" }[];
+  events: {
+    id: string;
+    at: number;
+    kind: "feeding" | "activity";
+    tap?: string;
+  }[];
 };
 
 // Only opaque server identifiers are retained alongside the opt-in time.
@@ -15,7 +20,7 @@ export type PhoneRegistration = {
   seen: string[];
 };
 const limit = 24;
-function opaque(value: unknown): value is string {
+export function opaque(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{32}$/i.test(value);
 }
 function time(value: number) {
@@ -62,11 +67,23 @@ export function checkSnapshot(data: PhoneSnapshot) {
         e &&
         opaque(e.id) &&
         time(e.at) &&
+        (e.tap === undefined || (e.kind === "activity" && opaque(e.tap))) &&
         (e.kind === "activity" || e.kind === "feeding"),
     )
   )
     throw Error("Invalid notification response.");
   return data;
+}
+
+// Use the server clock so a phone with an inaccurate date cannot open an
+// old recording as though it were happening now.
+export function freshCameraEvent(
+  startedAt: string,
+  serverTime: number,
+  elapsed = 0,
+) {
+  const age = serverTime - Date.parse(startedAt);
+  return age >= 0 && elapsed >= 0 && age + elapsed < 120_000;
 }
 
 export function startPhone(
@@ -100,13 +117,22 @@ export function nextPhone(
   const after = snapshot.quiet
     ? Math.max(saved.after, snapshot.now)
     : saved.after;
-  const notify =
-    !snapshot.quiet &&
-    snapshot.events.some(
-      (event) => event.at > after && !saved.seen.includes(event.id),
-    );
+  const pending = snapshot.quiet
+    ? []
+    : snapshot.events.filter(
+        (event) => event.at > after && !saved.seen.includes(event.id),
+      );
+  const notify = pending.length > 0;
+  // Never hide a feeder warning behind an unrelated camera view.
+  const tap = pending.some((event) => event.kind === "feeding")
+    ? undefined
+    : pending.sort((a, b) => b.at - a.at)[0]?.tap;
   const seen = Array.from(
     new Set([...snapshot.events.map((e) => e.id), ...saved.seen]),
   ).slice(0, limit);
-  return { notify, registration: { server, scope: saved.scope, after, seen } };
+  return {
+    notify,
+    tap,
+    registration: { server, scope: saved.scope, after, seen },
+  };
 }

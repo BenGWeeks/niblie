@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { activityMatch } from "./activity-notifications";
+import { activityMatch, cameraFollowTimes } from "./activity-notifications";
 import type { IdentityRecognition, Recording } from "./types";
 
 const names = new Map([
@@ -24,6 +24,49 @@ const clip: Recording = {
   source: "animal-camera",
   recognition,
 };
+
+test("camera categories are separate, time-scoped and do not replay old alerts after enabling", () => {
+  const first = cameraFollowTimes({ porch: 2 }, {}, { porch: ["person"] }, 2);
+  const edit = cameraFollowTimes(
+    { porch: 2 },
+    first,
+    { porch: ["person", "vehicle"] },
+    70,
+  );
+  expect(edit).toEqual({ porch: { person: 2, vehicle: 70 } });
+  expect(cameraFollowTimes({ porch: 2 }, edit, undefined, 100)).toEqual(edit);
+  expect(() =>
+    cameraFollowTimes({ porch: 2 }, edit, { elsewhere: ["vehicle"] }, 100),
+  ).toThrow();
+  const saved = { pets: {}, devices: { porch: 2 }, cameraTypes: edit };
+  const motion = { ...clip, recognition: null, source: "motion-camera" };
+  expect(activityMatch(motion, saved, names)).toBeUndefined();
+  expect(activityMatch(clip, saved, names)).toBeUndefined();
+  expect(
+    activityMatch({ ...motion, cameraEvents: ["vehicle"] }, saved, names),
+  ).toBeUndefined();
+  expect(
+    activityMatch(
+      { ...motion, cameraEvents: ["person", "vehicle"] },
+      saved,
+      names,
+    ),
+  ).toBeDefined();
+  expect(
+    activityMatch(
+      {
+        ...motion,
+        startedAt: new Date(71).toISOString(),
+        cameraEvents: ["vehicle"],
+      },
+      saved,
+      names,
+    ),
+  ).toBeDefined();
+  expect(
+    activityMatch(clip, { ...saved, pets: { cat: 4 } }, names),
+  ).toBeDefined();
+});
 
 test("only a confident, current pet suggestion matches a pet follow", () => {
   expect(activityMatch(clip, follows, names)).toEqual({

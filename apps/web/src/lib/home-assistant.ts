@@ -166,6 +166,7 @@ function listCameras(states: Entity[]) {
     .filter((s) => cameraEntity.safeParse(s.entity_id).success)
     .map((s) => ({
       entityId: s.entity_id,
+      recordedPreview: "last_video_id" in s.attributes,
       name:
         typeof s.attributes.friendly_name === "string"
           ? s.attributes.friendly_name

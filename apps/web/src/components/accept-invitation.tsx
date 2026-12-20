@@ -9,7 +9,9 @@ import { Button } from "./ui/button";
 export function AcceptInvitation({
   id,
   allowSignup,
+  server,
 }: {
+  server?: string;
   id: string;
   allowSignup: boolean;
 }) {
@@ -29,7 +31,7 @@ export function AcceptInvitation({
         <p>
           Use the email address on your invitation.{" "}
           {allowSignup
-            ? "If you’re new to Niblie, you’ll need an authenticator app to set up your account."
+            ? "If you’re new, choose your own password and set up your authenticator. You can finish here in your browser."
             : "Account creation is closed. If you need an account, contact the person who invited you."}
         </p>
         {isPending ? (
@@ -90,6 +92,44 @@ export function AcceptInvitation({
             {error}
           </p>
         )}
+        <section className="invite-app" aria-label="Niblie phone app">
+          <h2>Use the phone app</h2>
+          <p>
+            Finish joining here first. Then open Niblie and sign in with the
+            same account.
+            {server && (
+              <>
+                {" "}
+                Your server is <strong>{server}</strong>.
+              </>
+            )}
+          </p>
+          <div className="actions invite-actions">
+            <a href="niblie:///" rel="noreferrer" referrerPolicy="no-referrer">
+              Open Niblie
+            </a>
+            <a
+              href="https://github.com/BenGWeeks/niblie/releases"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+              target="_blank"
+            >
+              Android APK
+            </a>
+            <a
+              href="https://testflight.apple.com/"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+              target="_blank"
+            >
+              iPhone · TestFlight
+            </a>
+          </div>
+          <p className="muted">
+            iPhone testing needs a separate TestFlight invite. If links don’t
+            open in WhatsApp, open this page in Safari or Chrome.
+          </p>
+        </section>
       </section>
     </main>
   );

@@ -210,6 +210,11 @@ export const devices = sqliteTable(
     recordMotion: integer("record_motion", { mode: "boolean" })
       .notNull()
       .default(false),
+    recordedPreview: integer("recorded_preview", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    // Events at or before this time predate consent or were already imported.
+    replayAfter: integer("replay_after", { mode: "timestamp_ms" }),
     lastDetectionCheck: integer("last_detection_check", {
       mode: "timestamp_ms",
     }),
@@ -312,6 +317,10 @@ export const recordings = sqliteTable(
     startedAt: timestamp("started_at"),
     durationSeconds: integer("duration_seconds").notNull(),
     source: text("source").notNull(),
+    cameraEvents: text("camera_events", { mode: "json" })
+      .$type<import("./camera-events").CameraKind[]>()
+      .notNull()
+      .default([]),
     recognition: text("recognition", { mode: "json" }).$type<
       import("./types").IdentityRecognition
     >(),
@@ -439,6 +448,7 @@ export const recordingSettings = sqliteTable("recording_settings", {
     .primaryKey()
     .references(() => organization.id, { onDelete: "cascade" }),
   retentionDays: integer("retention_days").notNull().default(30),
+  protectedBefore: integer("protected_before", { mode: "timestamp_ms" }),
   motionSensitivity: text("motion_sensitivity", {
     enum: ["low", "medium", "high"],
   })
@@ -492,6 +502,10 @@ export const feedAlertDismissals = sqliteTable(
 // A membership ends when someone leaves a home. Rejoining starts with no follows.
 // Keep the start time of each selection to avoid alerting on older recordings.
 export const activityFollows = sqliteTable("activity_follow", {
+  cameraTypes: text("camera_types", { mode: "json" })
+    .$type<import("./camera-events").CameraTimes>()
+    .notNull()
+    .default({}),
   memberId: text("member_id")
     .primaryKey()
     .references(() => member.id, { onDelete: "cascade" }),

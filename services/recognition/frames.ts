@@ -1,3 +1,4 @@
+import { sampleFilter } from "./frame-sample";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
@@ -17,13 +18,6 @@ export async function sampleFrames(
     throw Error("Invalid private recording.");
   const dir = await mkdtemp(join(tmpdir(), "niblie-recognition-"));
   try {
-    // fps normally chooses the middle of each interval. A half-interval
-    // pad samples its start instead, with the same bounded frame count.
-    const step = Math.max(0.5, duration / frameCount);
-    const offset =
-      phase === "start"
-        ? `tpad=start_duration=${step / 2}:start_mode=clone,`
-        : "";
     const child = Bun.spawn(
       [
         "ffmpeg",
@@ -37,7 +31,7 @@ export async function sampleFrames(
           filename,
         ),
         "-vf",
-        `${offset}fps=1/${step},scale=960:-2`,
+        sampleFilter(duration, frameCount, phase),
         "-frames:v",
         String(frameCount),
         join(dir, "%02d.jpg"),

@@ -100,6 +100,13 @@ export async function PATCH(
       .update(devices)
       .set({
         ...data,
+        ...(recordingChange &&
+        ((data.recordSightings !== undefined &&
+          data.recordSightings !== device.recordSightings) ||
+          (data.recordMotion !== undefined &&
+            data.recordMotion !== device.recordMotion))
+          ? { replayAfter: data.recordSightings === false ? null : new Date() }
+          : {}),
         ...(data.recordSightings === false
           ? { lastDetectionCheck: null, recordMotion: false }
           : {}),

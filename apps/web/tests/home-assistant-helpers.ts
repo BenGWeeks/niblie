@@ -23,7 +23,9 @@ export async function checkHomeAssistant(
     attributes: { device_class: "battery", unit_of_measurement: "%" },
     last_reported: "2026-01-15T12:34:00Z",
   };
-  const server = createServer((request, response) => {
+  let replay: { category: string; at: number } | undefined;
+  let motionAt = 0;
+  const server = createServer(async (request, response) => {
     if (request.headers.authorization !== "Bearer " + token) {
       response.writeHead(401);
       response.end();
@@ -31,6 +33,21 @@ export async function checkHomeAssistant(
     }
     if (request.url === "/api/template" && request.method === "POST") {
       response.setHeader("Content-Type", "application/json");
+      let template = "";
+      for await (const chunk of request) template += chunk;
+      if (template.includes("set cam = 'camera.fixture'")) {
+        response.end(
+          JSON.stringify({
+            sensors: ["binary_sensor.unusual_person"],
+            recorded: !!replay,
+            latest: replay ? "opaque-private-1" : null,
+            status: replay ? "ready" : null,
+            category: replay?.category,
+            activity: replay ? [new Date(replay.at).toISOString()] : [],
+          }),
+        );
+        return;
+      }
       response.end(
         JSON.stringify({
           areas: ["Porch", "Kitchen"],
@@ -38,6 +55,25 @@ export async function checkHomeAssistant(
           batteries: { "camera.fixture": battery.entity_id },
         }),
       );
+    } else if (request.url?.startsWith("/api/history/period/")) {
+      response.setHeader("Content-Type", "application/json");
+      response.end(
+        JSON.stringify([
+          [
+            {
+              entity_id: "binary_sensor.unusual_person",
+              state: "on",
+              last_changed: new Date(motionAt).toISOString(),
+            },
+          ],
+        ]),
+      );
+    } else if (request.url === "/api/camera_proxy_stream/camera.fixture") {
+      response.setHeader(
+        "Content-Type",
+        "multipart/x-mixed-replace; boundary=test",
+      );
+      response.end("--test--");
     } else if (request.url === "/api/states") {
       response.setHeader("Content-Type", "application/json");
       response.end(
@@ -103,6 +139,7 @@ export async function checkHomeAssistant(
     expect(listed.cameras).toEqual([
       {
         entityId: "camera.fixture",
+        recordedPreview: false,
         name: "Fixture HA camera",
         state: "idle",
         location: "Porch",
@@ -110,6 +147,7 @@ export async function checkHomeAssistant(
       },
       {
         entityId: "camera.mains",
+        recordedPreview: false,
         name: "Fixture HA camera",
         state: "idle",
         location: "Kitchen",
@@ -282,6 +320,60 @@ export async function checkHomeAssistant(
     expect(
       (await owner.get(`/api/v1/devices/${device.id}/snapshot`)).status(),
     ).toBe(200);
+    motionAt = Date.now() - 2000;
+    const poll = async () => await (await owner.get(monitor, worker)).json();
+    expect(
+      (
+        await (
+          await owner.post(monitor, {
+            ...worker,
+            data: {
+              deviceId: device.id,
+              startedAt: new Date(motionAt - 1000).toISOString(),
+              endedAt: new Date(motionAt + 1000).toISOString(),
+            },
+          })
+        ).json()
+      ).signal,
+    ).toEqual({ at: motionAt, kinds: ["person"] });
+    replay = { category: "motion", at: Date.now() - 30000 };
+    expect((await poll()).cameras).toContainEqual({
+      deviceId: device.id,
+      recorded: true,
+      motion: true,
+    });
+    replay = { category: "on_demand", at: Date.now() };
+    expect((await poll()).cameras).toContainEqual({
+      deviceId: device.id,
+      recorded: true,
+      motion: true,
+    });
+    replay.category = "motion";
+    const batch = await poll();
+    expect(JSON.stringify(batch)).not.toContain("opaque-private-1");
+    const { event } = batch.cameras.find(
+      (c: { deviceId: string }) => c.deviceId === device.id,
+    );
+    expect(event.at).toBe(replay.at);
+    const sampled = frame + "&replay=" + event.key + "&at=" + event.at;
+    expect((await owner.get(frame, worker)).status()).toBe(409);
+    expect((await visitor.get(sampled)).status()).toBe(401);
+    expect((await owner.get(sampled, worker)).status()).toBe(200);
+    expect(
+      (
+        await owner.post(monitor, {
+          ...worker,
+          data: {
+            deviceId: device.id,
+            startedAt: new Date(event.at).toISOString(),
+            replay: event.key,
+          },
+        })
+      ).status(),
+    ).toBe(200);
+    // A different activity timestamp invalidates an in-flight replay.
+    replay.at -= 1000;
+    expect((await owner.get(sampled, worker)).status()).toBe(409);
     expect((await owner.delete(path, { headers })).status()).toBe(200);
     expect(
       (await owner.get(`/api/v1/devices/${device.id}/snapshot`)).status(),

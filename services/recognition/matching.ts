@@ -4,11 +4,18 @@ export type Detection = {
   detectionScore: number;
   embedding: number[];
 };
+export type Preview = {
+  frame: number;
+  phase: "middle" | "start";
+  box: number[];
+  detectionScore: number;
+};
 export type Reference = {
   id: string;
   petId: string;
   species: string;
-  source: "gallery" | "confirmed-moment";
+  source: "gallery" | "confirmed-moment" | "confirmed-still";
+  preview?: Preview;
   version: string;
   filename?: string;
   durationSeconds?: number;
@@ -28,6 +35,7 @@ export type IdentityResult = {
     margin: number;
     support: number;
     frames: number;
+    preview?: Preview;
   }[];
   referenceCount: number;
   maxVisibleAnimals: number;
@@ -54,6 +62,7 @@ type MatchOptions = {
   minimumFrames?: number;
 };
 type Support = {
+  detectionScore: number;
   frameIndex: number;
   box: number[];
   similarity: number;
@@ -61,7 +70,7 @@ type Support = {
   references: { example: Example; score: number }[];
 };
 export type Evidence = {
-  observations: Pick<Support, "frameIndex" | "box">[];
+  observations: Pick<Support, "frameIndex" | "box" | "detectionScore">[];
   references: Example[];
 };
 
@@ -115,6 +124,7 @@ export function matchWithEvidence(
       votes.push({
         frameIndex,
         box: detection.box,
+        detectionScore: detection.detectionScore,
         similarity: winner.score,
         margin,
         references: independent,
@@ -163,7 +173,8 @@ export function matchWithEvidence(
       if (refs.length === 2) break;
     }
     evidence.set(petId, {
-      observations: selected.map(({ frameIndex, box }) => ({
+      observations: selected.map(({ frameIndex, box, detectionScore }) => ({
+        detectionScore,
         frameIndex,
         box,
       })),
@@ -192,7 +203,10 @@ export async function matchMoment(
   frames: Detection[][],
   references: Example[],
   between?: () => Promise<Detection[][]>,
+  excludedPetIds: string[] = [],
 ) {
+  if (excludedPetIds.length)
+    references = references.filter((r) => !excludedPetIds.includes(r.petId));
   const first = matchWithEvidence(frames, references);
   if (between && !first.result.matches.length && first.candidates.size) {
     const second = matchWithEvidence(await between(), references);
@@ -214,10 +228,27 @@ export async function matchMoment(
   }
   return { result: first.result, evidence: first.evidence, alternate: false };
 }
+// A different cat elsewhere in the clip cannot answer a rejected still.
+export function supportsTarget(
+  target: Preview,
+  observation: Evidence["observations"][number],
+) {
+  if (observation.frameIndex !== target.frame) return false;
+  const [x, y, r, b] = observation.box,
+    [l, t, right, bottom] = target.box;
+  const intersection =
+    Math.max(0, Math.min(right, r) - Math.max(l, x)) *
+    Math.max(0, Math.min(bottom, b) - Math.max(t, y));
+  const union = (r - x) * (b - y) + (right - l) * (bottom - t) - intersection;
+  return union > 0 && intersection / union >= 0.85;
+}
+
 /** A clip-level label must not label every passing animal frame automatically. */
 export function coherentReferences(examples: Example[]): Example[] {
   const groups = new Map<string, Example[]>(),
-    result = examples.filter((e) => e.source === "gallery");
+    result = examples.filter(
+      (e) => e.source === "gallery" || e.source === "confirmed-still",
+    );
   for (const e of examples.filter((e) => e.source === "confirmed-moment")) {
     const key = e.id + ":" + e.petId;
     groups.set(key, [...(groups.get(key) ?? []), e]);

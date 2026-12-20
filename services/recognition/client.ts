@@ -15,7 +15,18 @@ function endpoint() {
     throw Error("Recognition must use loopback or a private SSH tunnel.");
   return url;
 }
-export async function encode(
+// The local detector accepts just one request at a time. Serialise callers
+// here, where each camera already bounds its in-memory batches.
+let detectorReady = Promise.resolve();
+export async function encode(images: string[], detectionThreshold = 0.6) {
+  const job = detectorReady.then(() => encodeBatch(images, detectionThreshold));
+  detectorReady = job.then(
+    () => {},
+    () => {},
+  );
+  return job;
+}
+async function encodeBatch(
   images: string[],
   detectionThreshold = 0.6,
 ): Promise<Detection[][]> {

@@ -96,7 +96,9 @@ export function PetProfile({ id }: { id: string }) {
     mutate: reloadClips,
   } = useSWR<{
     recordings: Recording[];
-  }>(`/api/v1/recordings?petId=${id}`, read, { refreshInterval: 15000 });
+  }>(`/api/v1/recordings?petId=${id}&includeSuggested=1`, read, {
+    refreshInterval: 15000,
+  });
   const { data: animals } = useSWR<{ pets: Pet[] }>("/api/v1/pets", read);
   const [mediaTab, setMediaTab] = useState<"gallery" | "moments">("moments");
   const [photoId, setPhotoId] = useState<string | null>(null);

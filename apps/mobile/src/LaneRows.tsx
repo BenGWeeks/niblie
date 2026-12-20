@@ -3,6 +3,8 @@ import Svg, { Line } from "react-native-svg";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   Activity,
+  Car,
+  UserRound,
   Camera,
   Film,
   PawPrint,
@@ -153,7 +155,11 @@ export function LaneRows({
                         ? Utensils
                         : kind === "animal"
                           ? PawPrint
-                          : Activity;
+                          : kind === "person"
+                            ? UserRound
+                            : kind === "vehicle"
+                              ? Car
+                              : Activity;
                     const tint = guessed
                       ? "#7447a9"
                       : kind === "feed"
@@ -174,6 +180,8 @@ export function LaneRows({
                             ? " moment at "
                             : " moments from ") +
                           stamp +
+                          ", " +
+                          kind +
                           (guessed ? ", includes AI suggestion" : "")
                         }
                         style={({ pressed }) => [

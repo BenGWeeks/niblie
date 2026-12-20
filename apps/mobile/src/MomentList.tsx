@@ -13,6 +13,7 @@ import { Play, Sparkles } from "lucide-react-native";
 import type { Recording, Pet, Device } from "./api";
 import type { DateFormats } from "./dates";
 import { identity } from "./labels";
+import { cameraSubjects } from "../../web/src/lib/camera-events";
 import { eventKind } from "../../web/src/lib/moment-activity";
 import { Action, ui } from "./ui";
 import { AnimalPhoto } from "./AnimalPhoto";
@@ -55,14 +56,14 @@ export function MomentList({
           const { ids, status } = identity(clip);
           const ai = status === "AI suggestion";
           const kind = eventKind(clip);
+          const detected = cameraSubjects(clip);
           const label =
             kind === "feed"
               ? "Feed window"
-              : status === "Unidentified"
-                ? kind === "motion"
-                  ? "Movement"
-                  : "Unidentified"
+              : status === "Unidentified" && kind !== "animal"
+                ? detected || "Movement"
                 : status;
+          const showSubjects = !!detected && label !== detected;
           const title = ids
             .map((id) => names.get(id)?.name ?? "Unknown pet")
             .join(", ");
@@ -77,6 +78,7 @@ export function MomentList({
                 clock,
                 source,
                 label,
+                showSubjects && detected,
                 title,
                 clip.durationSeconds + " seconds",
               ]
@@ -118,6 +120,7 @@ export function MomentList({
                     {label}
                   </Text>
                 </View>
+                {showSubjects && <Text style={styles.meta}>{detected}</Text>}
                 {!!title && (
                   <View style={styles.line}>
                     {ids

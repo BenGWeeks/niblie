@@ -56,17 +56,21 @@ chosen time zone.
 ### Review and summaries
 
 Open **AI Training** on the web or in the phone app.
-Watch the whole clip if the still is unclear. Swipe right for **Yep** to confirm
-the suggested names. Swipe left for **Nope** to dismiss this guess. **Skip**
-moves on without saving. To correct a name or add another pet, choose
-**Tell me who’s in it** and save everyone who appeared.
+Identify just the animal shown in the photo. Switch to the full frame to see
+its outline or watch the video for context. A second pet in the video may have
+a separate suggestion. Swipe right to confirm the photo or left to reject the
+name. On a phone, tap **?** to bring the arrows back and tap an arrow instead
+of swiping. Tap the suggested name to see the visual match score. Choose
+**Different pet** to pick from profile photos, or **Skip** to move on.
+Older moments with no saved review photo use an explicit whole-clip review.
 The count includes suggestions beyond the first 100. Skipping leaves a
 suggestion waiting for review. If someone else updates a moment first, Niblie
 refreshes the labels so you can check them before saving again.
 
-Dismissing a guess leaves the moment unidentified. The worker can try again
-when the example library changes. Approved photos and clear, confirmed
-single-animal clips can become [recognition references](docs/recognition.md).
+After a rejection, the local worker can suggest another match for the same
+animal in the same frame. A rejected name stays excluded for that target.
+Approved photos and reviewed examples can become
+[recognition references](docs/recognition.md).
 On mobile, open a pet’s **Training photos** to approve a new photo or retry
 an upload. Select **View moment** to watch an individual sighting.
 
@@ -79,7 +83,10 @@ biscuit count. A feeder visit alone cannot establish how much a pet ate.
 
 Under **Settings → Household → Recording settings**, owners and admins can
 choose **1–365 days** of [camera retention](docs/bridge.md#camera-retention).
-The default is **30 days**. Expiry permanently removes registered clips,
+The default is **30 days**. When upgrading an existing installation to the default
+policy, older recordings are held until an administrator checks **Apply this
+limit to older moments too** and confirms the change in Settings.
+Expiry permanently removes registered clips,
 reviews, thumbnails and keyframes. Uploaded pet and food photos are separate.
 
 Home keeps feeding problems above the selected day. A paired PLAF103 can
@@ -98,7 +105,10 @@ bowl checks and phone notification preferences unchanged.
 In **Notifications**, choose individual pets or cameras to follow. Save your
 selection to see recent matching moments from the last day. A clip matching
 both a pet and a camera appears once. AI suggestions are marked for review.
-Following a camera leaves its recording mode unchanged.
+Choose motion, animal, person or vehicle alerts separately for each camera.
+Following a camera leaves its recording mode unchanged. When you tap a recent
+phone notification, Niblie can open the live camera. Older alerts and
+recorded-event cameras take you to the saved moment when available.
 
 [Phone alerts](docs/bridge.md#failed-feed-alerts) are off by default. Choose
 your follows or feeding problems, then enable alerts on each phone. Local
@@ -257,6 +267,10 @@ Turn it upright to bring back the camera name and controls.
 Tap **×** in landscape or **Close** in portrait to return to Devices. If the
 screen stays upright, check that your phone allows screen rotation.
 
+Saved videos use the full available width in portrait. Drag along the time
+bar to seek. **Zoom in** enlarges the centre of the frame and **Full frame**
+shows the edges again. Rotate during playback for a larger view.
+
 | Pets                                                                | Devices                                                                | Five moments in one group                                                       |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | ![Home with a lane for each pet](docs/screenshots/android-pets.png) | ![Device lanes for the same day](docs/screenshots/android-devices.png) | ![Five playable clips for the selected pet](docs/screenshots/android-group.png) |
@@ -308,6 +322,12 @@ See [Home Assistant setup](docs/home-assistant.md), the [roadmap](docs/ROADMAP.m
 [bridge setup](docs/bridge.md), [architecture](docs/architecture.md),
 [animal profiles](docs/animal-profiles.md) and [artwork](docs/niblie-artwork.md).
 Keep camera bridge ports and all private data off the public internet.
+
+If an upgrade left an existing account without any household, the server
+operator can run `bun run setup:owner --attach-existing "you@example.org" "Family home"`
+locally. Verify the intended account first. This grants it ownership of the
+first household, preserves its credentials and requires normal two-factor setup.
+The command refuses to run if any household already exists.
 
 ## Validation
 

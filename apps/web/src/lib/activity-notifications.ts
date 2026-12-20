@@ -6,9 +6,46 @@ import { activityFollows, devices, pets, recordings } from "./schema";
 import { momentAnimalIds, type Recording } from "./types";
 
 type Member = { memberId: string; householdId: string };
-type Selection = { petIds: string[]; deviceIds: string[] };
+import {
+  cameraKinds,
+  cameraKindsFor,
+  type CameraTimes,
+  type ActivityChoices,
+} from "./camera-events";
+type Selection = ActivityChoices;
 type Times = Record<string, number>;
-type Follows = Pick<typeof activityFollows.$inferSelect, "pets" | "devices">;
+type Follows = Pick<typeof activityFollows.$inferSelect, "pets" | "devices"> & {
+  cameraTypes?: CameraTimes;
+};
+
+export function cameraFollowTimes(
+  devices: Times,
+  previous: CameraTimes,
+  input: Selection["cameraTypes"],
+  now: number,
+): CameraTimes {
+  if (Object.keys(input ?? {}).some((id) => !Object.hasOwn(devices, id)))
+    throw new HttpError(400, "Select this camera before choosing alert types.");
+  return Object.fromEntries(
+    Object.entries(devices).map(([id, started]) => {
+      // Older clients send only the master switch. Preserve the user's filters.
+      const prior = previous[id];
+      const types =
+        input?.[id] ??
+        (prior
+          ? cameraKinds.filter((kind) => Object.hasOwn(prior, kind))
+          : cameraKinds);
+      if (!types.length)
+        throw new HttpError(400, "Select at least one activity type.");
+      return [
+        id,
+        Object.fromEntries(
+          types.map((kind) => [kind, prior ? (prior[kind] ?? now) : started]),
+        ),
+      ];
+    }),
+  );
+}
 export const privateResponse = {
   headers: { "Cache-Control": "private, no-store" },
 };
@@ -68,7 +105,7 @@ export async function activitySettings(
   const selected = (allowed: { id: string }[], times: Times) =>
     allowed.map((item) => item.id).filter((id) => Object.hasOwn(times, id));
   const now = Date.now();
-  const follows = {
+  const subscriptions = {
     pets: followTimes(
       input?.petIds ?? selected(animals, previous.pets),
       animals,
@@ -79,6 +116,15 @@ export async function activitySettings(
       input?.deviceIds ?? selected(cameras, previous.devices),
       cameras,
       previous.devices,
+      now,
+    ),
+  };
+  const follows = {
+    ...subscriptions,
+    cameraTypes: cameraFollowTimes(
+      subscriptions.devices,
+      saved?.cameraTypes ?? {},
+      input?.cameraTypes,
       now,
     ),
   };
@@ -98,6 +144,12 @@ export async function activitySettings(
       devices: cameras,
       petIds: Object.keys(follows.pets),
       deviceIds: Object.keys(follows.devices),
+      cameraTypes: Object.fromEntries(
+        Object.entries(follows.cameraTypes).map(([id, saved]) => [
+          id,
+          cameraKinds.filter((kind) => Object.hasOwn(saved, kind)),
+        ]),
+      ),
     },
   };
 }
@@ -118,11 +170,16 @@ export function activityMatch(
       : Array.from(new Set(momentAnimalIds(clip))).filter((id) =>
           allowed.has(id),
         );
-  if (
-    !after(follows.devices, clip.deviceId) &&
-    !ids.some((id) => after(follows.pets, id))
-  )
-    return;
+  const types = follows.cameraTypes?.[clip.deviceId];
+  const cameraMatch =
+    after(follows.devices, clip.deviceId) &&
+    (!types ||
+      cameraKindsFor(clip).some(
+        (kind) =>
+          types[kind] !== undefined &&
+          Date.parse(clip.startedAt) > types[kind]!,
+      ));
+  if (!cameraMatch && !ids.some((id) => after(follows.pets, id))) return;
   return {
     petNames: ids.map((id) => allowed.get(id)!),
     suggested: suggested && ids.length > 0,
@@ -155,6 +212,7 @@ export async function matchedActivity(
       recognition: recordings.recognition,
       startedAt: recordings.startedAt,
       source: recordings.source,
+      cameraEvents: recordings.cameraEvents,
       durationSeconds: recordings.durationSeconds,
       reviewed: recordings.reviewed,
     })
@@ -187,6 +245,10 @@ export async function matchedActivity(
             deviceId: row.deviceId,
             deviceName,
             startedAt,
+            ...(row.cameraEvents?.length
+              ? { cameraEvents: row.cameraEvents }
+              : {}),
+            durationSeconds: row.durationSeconds,
             ...match,
           },
         ]

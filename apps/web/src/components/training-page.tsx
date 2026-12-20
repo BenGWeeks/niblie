@@ -37,7 +37,8 @@ export function TrainingPage({ day }: { day?: string }) {
         <div>
           <h1>AI Training</h1>
           <p>
-            Check who appears in each moment before confirming.
+            Identify the animal in the photo. You can watch the clip for
+            context.
             {day ? ` · ${date(day)}` : ""}
           </p>
         </div>

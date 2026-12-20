@@ -7,11 +7,12 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 import * as schema from "./schema";
 import {
   beforeGuess,
+  firstGuess,
   pendingGuess,
   reviewFields,
   unchangedLabels,
 } from "./training-review";
-import { trainingQueue } from "./training-queue";
+import { trainingQueue, reviewEvidence } from "./training-queue";
 import type { IdentityRecognition, Recording } from "./types";
 
 const { recordings } = schema;
@@ -57,6 +58,57 @@ async function fixture() {
   }
   return { client, db };
 }
+
+test("reconsidered guesses come last across pages and evidence separates identity and detection", async () => {
+  const { db, client } = await fixture();
+  try {
+    const retry = {
+      ...row("newer"),
+      recognition: { ...recognition, excludedPetIds: ["b"] },
+    };
+    await db
+      .insert(recordings)
+      .values([retry, row("a"), { ...retry, id: "older" }]);
+    const page = async (cursor?: {
+      id: string;
+      time: number;
+      retry?: boolean;
+    }) =>
+      db
+        .select({ id: recordings.id })
+        .from(recordings)
+        .where(and(pendingGuess, cursor ? beforeGuess(cursor) : undefined))
+        .orderBy(
+          desc(firstGuess),
+          desc(recordings.startedAt),
+          desc(recordings.id),
+        );
+    expect((await page()).map((x) => x.id)).toEqual(["a", "older", "newer"]);
+    expect(await page({ id: "a", time: +now })).toHaveLength(2);
+    expect(await page({ id: "older", time: +now, retry: true })).toEqual([
+      { id: "newer" },
+    ]);
+    const items = [retry, row("a")].map((item) => ({
+      ...item,
+      startedAt: now.toISOString(),
+      reviewed: false,
+    })) as Recording[];
+    const queued = trainingQueue(items, [], 3);
+    expect(queued.shown[0].id).toBe("a");
+    expect(queued.older).toContain("beforeRetry=1");
+    expect(reviewEvidence(items[0])).toMatchObject({
+      score: "Visual match 0.80 / 1",
+      canCrop: false,
+      detection: "",
+      retry: true,
+    });
+    expect(
+      reviewEvidence({ ...items[0], identityReviewedAt: now.toISOString() }),
+    ).toBeUndefined();
+  } finally {
+    client.close();
+  }
+});
 
 test("the waiting total outlives a full page, while skipped records stay available", async () => {
   const { db, client } = await fixture();

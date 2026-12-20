@@ -69,6 +69,34 @@ export async function checkActivityNotifications(
     ).toBe(403);
     expect((await put([pet, pet], [camera])).status()).toBe(200);
     expect(await get("activity")).toMatchObject(selected);
+    const restrict = (data: object) =>
+      owner.put(path + "activity", { headers, data });
+    expect(
+      (
+        await restrict({
+          ...selected,
+          cameraTypes: { [camera]: ["person"], other: ["vehicle"] },
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await restrict({ ...selected, cameraTypes: { [camera]: ["unknown"] } })
+      ).status(),
+    ).toBe(400);
+    const people = { ...selected, cameraTypes: { [camera]: ["person"] } };
+    expect((await restrict(people)).status()).toBe(200);
+    // Older clients can edit pets without losing the selected camera categories.
+    expect((await put([pet], [camera])).status()).toBe(200);
+    expect((await get("activity")).cameraTypes).toEqual(people.cameraTypes);
+    expect(
+      (
+        await restrict({
+          ...selected,
+          cameraTypes: { [camera]: ["motion", "vehicle", "person", "animal"] },
+        })
+      ).status(),
+    ).toBe(200);
     expect(JSON.stringify(await get("activity", other))).not.toContain(camera);
     expect((await get("recent")).events).toEqual([]);
     // The follow must not notify for footage that predates selection.
@@ -99,6 +127,7 @@ export async function checkActivityNotifications(
       id: clip,
       deviceId: camera,
       deviceName: "Fixture porch",
+      durationSeconds: 5,
       startedAt: new Date(at).toISOString(),
       petNames: ["Pebble"],
       suggested: true,
@@ -114,6 +143,12 @@ export async function checkActivityNotifications(
         { id: expect.stringMatching(/^[a-f0-9]{32}$/), kind: "activity", at },
       ],
     });
+    expect(phone.events[0].tap).toMatch(/^[0-9a-f]{32}$/);
+    const open = "recent?tap=" + phone.events[0].tap;
+    expect((await get(open)).event).toEqual(event);
+    expect((await get(open, other)).event).toBeNull();
+    expect((await get("recent?tap=" + phone.events[0].id)).event).toBeNull();
+    expect((await owner.get(path + "recent?tap=invalid")).status()).toBe(400);
     expect(JSON.stringify(phone)).not.toContain("Pebble");
     expect(JSON.stringify(phone)).not.toContain(clip);
     expect((await get("phone", other)).scope).not.toBe(phone.scope);
@@ -142,6 +177,7 @@ export async function checkActivityNotifications(
     ]);
     expect((await put([pet], [])).status()).toBe(200);
     expect((await get("recent")).events).toEqual([]);
+    expect((await get(open)).event).toBeNull();
     await sqlite.execute({
       sql: "update recording set pet_id=?,animal_review='animals' where id=?",
       args: [pet, clip],

@@ -75,14 +75,19 @@ export async function POST(request: Request) {
         400,
         "Enable animal sightings before saving other motion.",
       );
+    let recordedPreview = false;
     if (data.homeAssistantEntityId) {
       if (data.streamKey || data.kind !== "camera")
         throw new HttpError(400, "Choose one camera connection.");
       const cameras = await homeAssistantCameras(
         await homeAssistantConnection(householdId),
       );
-      if (!cameras.some((c) => c.entityId === data.homeAssistantEntityId))
+      const selected = cameras.find(
+        (c) => c.entityId === data.homeAssistantEntityId,
+      );
+      if (!selected)
         throw new HttpError(404, "Home Assistant camera not found.");
+      recordedPreview = selected.recordedPreview;
       const all = await db
         .select({ id: devices.id, entity: devices.homeAssistantEntityId })
         .from(devices)
@@ -95,6 +100,8 @@ export async function POST(request: Request) {
     }
     const device = {
       ...data,
+      recordedPreview,
+      replayAfter: data.recordSightings ? new Date() : null,
       id: randomUUID(),
       householdId,
       enabled: true,

@@ -29,6 +29,30 @@ const example = (
   embedding: vector(index),
   detectedSpecies: "cat",
 });
+test("declined pets cannot win a new pass and the alternative still needs visual evidence", async () => {
+  const refs = [
+    example("a", "first", 0),
+    example("b", "first", 0),
+    example("c", "other", 1),
+    example("d", "other", 1),
+  ];
+  const d = { ...detection(0), embedding: [0.8, 0.6, ...Array(510).fill(0)] };
+  const frames = [[d], [d]];
+  const ids = async (excluded: string[]) =>
+    (await matchMoment(frames, refs, undefined, excluded)).result.matches.map(
+      (m) => m.petId,
+    );
+  expect(await ids([])).toEqual(["first"]);
+  expect(await ids(["first"])).toEqual(["other"]);
+  expect(await ids(["first", "other"])).toEqual([]);
+  expect(
+    (
+      await matchMoment([[detection(0)], [detection(0)]], refs, undefined, [
+        "first",
+      ])
+    ).result.matches,
+  ).toEqual([]);
+});
 describe("conservative individual matching", () => {
   test("a second set can support a brief sighting but must pass independently and agree", async () => {
     const refs = [
@@ -178,7 +202,11 @@ test("a weak vote cannot cancel two independently supported frames or leak into 
     { petId: "cat", similarity: 0.8, margin: 0.8, support: 2, frames: 2 },
   ]);
   expect(evidence.get("cat")?.observations).toEqual(
-    [2, 3].map((frameIndex) => ({ frameIndex, box: strong.box })),
+    [2, 3].map((frameIndex) => ({
+      frameIndex,
+      box: strong.box,
+      detectionScore: strong.detectionScore,
+    })),
   );
   expect(evidence.get("cat")?.references.map((r) => r.id)).toEqual(["a", "b"]);
   expect(JSON.stringify(result)).not.toContain("embedding");

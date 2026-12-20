@@ -1,12 +1,17 @@
-import { and, eq, getTableColumns, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, ne, or, sql } from "drizzle-orm";
 import { recordings } from "./schema";
 
 // Match needsIdentityReview, including manual "no animals" decisions.
 export const pendingGuess = and(
-  isNull(recordings.identityReviewedAt),
-  isNull(recordings.petId),
+  or(
+    and(
+      isNull(recordings.identityReviewedAt),
+      isNull(recordings.petId),
+      sql`json_array_length(${recordings.petIds}) = 0`,
+    ),
+    sql`json_array_length(json_extract(${recordings.recognition}, '$.stillLabels')) > 0`,
+  ),
   ne(recordings.animalReview, "none"),
-  sql`json_array_length(${recordings.petIds}) = 0`,
   sql`json_extract(${recordings.recognition}, '$.status') = 'matched'`,
   sql`json_array_length(${recordings.recognition}, '$.matches') > 0`,
 );
@@ -37,6 +42,11 @@ export function unchangedLabels(
   );
 }
 
-export function beforeGuess(cursor: { time: number; id: string }) {
-  return sql`(${recordings.startedAt}, ${recordings.id}) < (${cursor.time}, ${cursor.id})`;
+export const firstGuess = sql<number>`case when coalesce(json_array_length(json_extract(${recordings.recognition}, '$.excludedPetIds')),0)>0 then 0 else 1 end`;
+export function beforeGuess(cursor: {
+  time: number;
+  id: string;
+  retry?: boolean;
+}) {
+  return sql`(${firstGuess},${recordings.startedAt}, ${recordings.id}) < (${cursor.retry ? 0 : 1},${cursor.time}, ${cursor.id})`;
 }

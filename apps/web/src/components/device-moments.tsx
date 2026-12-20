@@ -1,5 +1,5 @@
 "use client";
-import { eventKind } from "@/lib/moment-activity";
+import { matchesEvent } from "@/lib/moment-activity";
 import { momentAnimalIds } from "@/lib/types";
 import { useState } from "react";
 import {
@@ -44,9 +44,9 @@ export function DeviceMoments({
         (animal === "no-animals"
           ? r.animalReview === "none"
           : animal === "unidentified"
-            ? !ids.length && r.animalReview !== "none"
+            ? !ids.length && matchesEvent(r, "animal")
             : ids.includes(animal))) &&
-      (!event || eventKind(r) === event) &&
+      (!event || matchesEvent(r, event)) &&
       (!review ||
         (review === "reviewed"
           ? !!r.identityReviewedAt
@@ -122,6 +122,8 @@ export function DeviceMoments({
           >
             <option value="">All events</option>
             <option value="animal">Animal detected</option>
+            <option value="person">People</option>
+            <option value="vehicle">Vehicles</option>
             <option value="motion">Other movement</option>
             <option value="feed">Scheduled feed windows</option>
           </select>

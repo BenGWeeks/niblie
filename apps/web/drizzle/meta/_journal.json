@@ -225,6 +225,20 @@
       "when": 1797731204280,
       "tag": "0031_activity_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797747540000,
+      "tag": "0032_preserve_legacy_moments",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797748550000,
+      "tag": "0033_camera_activity",
+      "breakpoints": true
     }
   ]
 }

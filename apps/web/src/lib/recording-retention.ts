@@ -111,6 +111,7 @@ export async function expireRecordings(
     )
     .where(
       sql`coalesce(${recordingSettings.retentionDays}, ${defaultRetentionDays}) between 1 and ${maxRetentionDays}
+      and (${recordingSettings.protectedBefore} is null or ${recordings.startedAt} >= ${recordingSettings.protectedBefore})
       and ${recordings.startedAt} <= ${now} - coalesce(${recordingSettings.retentionDays}, ${defaultRetentionDays}) * ${day}`,
     )
     .orderBy(asc(recordings.startedAt))
