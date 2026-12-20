@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { Camera } from "lucide-react";
@@ -12,6 +14,8 @@ export function PetPortrait({
   eager?: boolean;
   editable?: boolean;
 }) {
+  const tr = useTranslate();
+
   const input = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState("");
@@ -47,7 +51,7 @@ export function PetPortrait({
             type="file"
             accept="image/*"
             hidden
-            aria-label={`Choose a photo for ${pet.name}`}
+            aria-label={tr("Choose a photo for {0}", pet.name)}
             onChange={async (event) => {
               const file = event.target.files?.[0];
               if (!file) return;
@@ -62,12 +66,12 @@ export function PetPortrait({
                 });
                 if (!r.ok)
                   throw new Error(
-                    (await r.json()).error ?? "Could not save photo.",
+                    (await r.json()).error ?? tr("Could not save photo."),
                   );
                 setVersion(Date.now());
               } catch (e) {
                 setError(
-                  e instanceof Error ? e.message : "Could not save photo.",
+                  e instanceof Error ? e.message : tr("Could not save photo."),
                 );
               } finally {
                 setBusy(false);
@@ -79,10 +83,10 @@ export function PetPortrait({
             className="pet-photo-upload"
             onClick={() => input.current?.click()}
             disabled={busy}
-            aria-label={`Change photo for ${pet.name}`}
+            aria-label={tr("Change photo for {0}", pet.name)}
           >
             <Camera size={16} />
-            {busy ? "Saving…" : "Photo"}
+            {busy ? tr("Saving…") : tr("Photo")}
           </button>
         </>
       )}

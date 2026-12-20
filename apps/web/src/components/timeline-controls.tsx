@@ -1,3 +1,4 @@
+import { useTranslate } from "@/components/language";
 import {
   Wifi,
   ChartNoAxesGantt,
@@ -40,15 +41,17 @@ export function TimelineControls({
   suggested,
   grouped,
 }: Controls) {
+  const tr = useTranslate();
+
   return (
     <div className={`timeline-controls ${styles.controls}`}>
       <h2>
-        <ChartNoAxesGantt size={22} aria-hidden /> Activity timeline
+        <ChartNoAxesGantt size={22} aria-hidden /> {tr("Activity timeline")}
       </h2>
       {onMode && (
         <div
           role="group"
-          aria-label="Group activity by"
+          aria-label={tr("Group activity by")}
           className={styles.switcher}
         >
           <button
@@ -57,7 +60,7 @@ export function TimelineControls({
             onClick={() => onMode("pets")}
           >
             <PawPrint size={17} />
-            Pets
+            {tr("Pets")}
           </button>
           <button
             type="button"
@@ -65,25 +68,32 @@ export function TimelineControls({
             onClick={() => onMode("cameras")}
           >
             <Wifi size={17} />
-            Devices
+            {tr("Devices")}
           </button>
         </div>
       )}
-      <div role="group" aria-label="Timeline range" className={styles.ranges}>
-        {[rolling ? "24 hours" : "Full day", "6 hours", "1 hour", "15 min"].map(
-          (label, level) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={zoom === level}
-              onClick={() => {
-                if (level !== zoom) onZoom(level);
-              }}
-            >
-              {label}
-            </button>
-          ),
-        )}
+      <div
+        role="group"
+        aria-label={tr("Timeline range")}
+        className={styles.ranges}
+      >
+        {[
+          rolling ? tr("24 hours") : tr("Full day"),
+          tr("6 hours"),
+          tr("1 hour"),
+          tr("15 min"),
+        ].map((label, level) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={zoom === level}
+            onClick={() => {
+              if (level !== zoom) onZoom(level);
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       <div className={styles.meta}>
         {zoom > 0 ? (
@@ -91,7 +101,7 @@ export function TimelineControls({
             <Button
               variant="outline"
               size="icon"
-              aria-label="Earlier"
+              aria-label={tr("Earlier")}
               disabled={!earlier}
               onClick={() => onPan(-1)}
             >
@@ -101,7 +111,7 @@ export function TimelineControls({
             <Button
               variant="outline"
               size="icon"
-              aria-label="Later"
+              aria-label={tr("Later")}
               disabled={!later}
               onClick={() => onPan(1)}
             >
@@ -119,12 +129,12 @@ export function TimelineControls({
             {suggested && (
               <span>
                 <Sparkles size={14} />
-                AI suggestion
+                {tr("AI suggestion")}
               </span>
             )}
             {grouped && (
               <span>
-                <b>2</b> Grouped moments
+                <b>2</b> {tr("Grouped moments")}
               </span>
             )}
           </div>

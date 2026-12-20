@@ -7,7 +7,7 @@ import {
   sameOrigin,
   HttpError,
 } from "@/lib/access";
-import { db } from "@/lib/db";
+import { db, saveOnContention } from "@/lib/db";
 import { foods, foodCalibrations, foodPhotos } from "@/lib/schema";
 export async function GET(request: Request) {
   try {
@@ -87,10 +87,14 @@ export async function POST(request: Request) {
         : null;
     if (sample && sample.sampleMilligrams < 1)
       throw new HttpError(400, "Sample weight must be at least 0.001 g.");
-    await db.transaction(async (tx) => {
-      await tx.insert(foods).values(food);
-      if (sample) await tx.insert(foodCalibrations).values(sample);
-    });
+    // A cleanup worker can briefly hold the SQLite write lock. Keep both
+    // IDs stable and retry only the atomic write, never the HTTP request.
+    await saveOnContention((writer) =>
+      writer.transaction(async (tx) => {
+        await tx.insert(foods).values(food);
+        if (sample) await tx.insert(foodCalibrations).values(sample);
+      }),
+    );
     return Response.json(
       { foodId: food.id, calibrationId: sample?.id ?? null },
       { status: 201 },

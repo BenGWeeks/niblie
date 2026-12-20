@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { readingPeriod } from "@/lib/reading-time";
 import { useMinuteClock } from "./use-minute-clock";
 import { useDates } from "./date-preferences";
@@ -23,13 +25,15 @@ export function FountainReading({
   demo?: boolean;
   compact?: boolean;
 }) {
+  const tr = useTranslate();
+
   const { dateTime, preferences } = useDates();
   const now = useMinuteClock();
   const { data, error, isLoading } = useSWR<{ readings: Reading[] }>(
     demo || !householdId ? null : ["fountain-readings", householdId],
     async () => {
       const r = await fetch("/api/v1/telemetry");
-      if (!r.ok) throw new Error("Could not load fountain readings.");
+      if (!r.ok) throw new Error(tr("Could not load fountain readings."));
       return r.json();
     },
     { refreshInterval: 60000, shouldRetryOnError: false },
@@ -48,15 +52,19 @@ export function FountainReading({
   if (isLoading && !reading)
     return (
       <p className="telemetry-note" role="status">
-        Loading water readings…
+        {tr("Loading water readings…")}
       </p>
     );
   if (error && !reading)
-    return <p className="telemetry-note">Fountain readings are unavailable.</p>;
+    return (
+      <p className="telemetry-note">
+        {tr("Fountain readings are unavailable.")}
+      </p>
+    );
   if (!reading)
     return (
       <p className="telemetry-note">
-        Connect the fountain adapter to see water readings.
+        {tr("Connect the fountain adapter to see water readings.")}
       </p>
     );
   const period = readingPeriod(
@@ -71,12 +79,12 @@ export function FountainReading({
     <div className="fountain-reading">
       <small className="reading-time">
         {demo ? (
-          "Sample reading"
+          tr("Sample reading")
         ) : period === "unknown" ? (
-          "Reading time unknown"
+          tr("Reading time unknown")
         ) : (
           <>
-            {current ? "Updated" : "Recorded"}{" "}
+            {current ? tr("Updated") : tr("Recorded")}{" "}
             <time dateTime={reading.capturedAt}>
               {dateTime(reading.capturedAt)}
             </time>
@@ -89,25 +97,27 @@ export function FountainReading({
           {reading.todayWaterMl ?? "—"}
           {reading.todayWaterMl != null && <small> ml</small>}
         </strong>
-        <span>{current ? "drunk today" : "water drunk"}</span>
+        <span>{current ? tr("drunk today") : tr("water drunk")}</span>
       </div>
       <div>
         <strong>
           {reading.waterPercent ?? "—"}
           {reading.waterPercent != null && <small>%</small>}
         </strong>
-        <span>{current ? "water remaining" : "tank level"}</span>
+        <span>{current ? tr("water remaining") : tr("tank level")}</span>
       </div>
       {!demo && (!compact || !current) && (
         <small className="reading-status">
           {error
-            ? "Refresh failed"
+            ? tr("Refresh failed")
             : reading.online === false
-              ? "Offline"
+              ? tr("Offline")
               : current
-                ? "PETLIBRO cloud"
-                : "No current reading"}
-          {!compact && !current && " · Last saved values from PETLIBRO"}
+                ? tr("PETLIBRO cloud")
+                : tr("No current reading")}
+          {!compact &&
+            !current &&
+            " " + tr("· Last saved values from PETLIBRO")}
         </small>
       )}
     </div>

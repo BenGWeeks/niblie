@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
@@ -40,6 +41,8 @@ export function useLocalPhoneChecks(identity?: string) {
 type Status =
   Awaited<ReturnType<typeof localPhoneStatus>> | "unknown" | "loading";
 export function LocalPhoneDelivery() {
+  const tr = useTranslate();
+
   const [status, setStatus] = useState<Status>("loading");
   const [message, setMessage] = useState("");
   const { busy, begin, finish } = useSubmission();
@@ -74,14 +77,18 @@ export function LocalPhoneDelivery() {
           return;
         }
         if (result === "empty")
-          setMessage("Save at least one pet, camera or feeding alert first.");
+          setMessage(
+            tr("Save at least one pet, camera or feeding alert first."),
+          );
       } else await disableLocalPhone();
       await refresh();
     } catch {
       setMessage(
         enable
-          ? "Couldn’t start phone checks. Check the server connection and try again."
-          : "Couldn’t turn off phone checks. Try again.",
+          ? tr(
+              "Couldn’t start phone checks. Check the server connection and try again.",
+            )
+          : tr("Couldn’t turn off phone checks. Try again."),
       );
     } finally {
       finish();
@@ -91,51 +98,57 @@ export function LocalPhoneDelivery() {
   return (
     <View style={ui.card}>
       <Text accessibilityRole="header" style={ui.title}>
-        Alerts on this phone
+        {tr("Alerts on this phone")}
       </Text>
       <Text style={ui.muted}>
-        This phone can check your server every minute while Niblie is open.
-        Background checks depend on your phone and may be delayed or skipped.
+        {tr(
+          "This phone can check your server every minute while Niblie is open. Background checks depend on your phone and may be delayed or skipped.",
+        )}
       </Text>
       <Text style={ui.muted}>
-        Lock-screen alerts say only that you have updates. In-app alerts remain
-        available when phone checks are off.
+        {tr(
+          "Lock-screen alerts say only that you have updates. In-app alerts remain available when phone checks are off.",
+        )}
       </Text>
       <Text accessibilityLiveRegion="polite" style={ui.link}>
         {status === "loading"
-          ? "Checking phone settings…"
+          ? tr("Checking phone settings…")
           : status === "unknown"
-            ? "Couldn’t check phone settings."
+            ? tr("Couldn’t check phone settings.")
             : status === "blocked" || status === "denied"
-              ? "Notifications are blocked in phone settings."
+              ? tr("Notifications are blocked in phone settings.")
               : status === "on"
-                ? "On for this sign-in and household"
+                ? tr("On for this sign-in and household")
                 : status === "foreground"
-                  ? "On while Niblie is open. Background checks are unavailable."
-                  : "Off for this sign-in"}
+                  ? tr(
+                      "On while Niblie is open. Background checks are unavailable.",
+                    )
+                  : tr("Off for this sign-in")}
       </Text>
       {(status === "blocked" || status === "denied") && (
         <Action
-          title="Open phone settings"
+          title={tr("Open phone settings")}
           disabled={busy}
           onPress={() =>
             void Linking.openSettings().catch(() =>
-              setMessage("Open your phone’s notification settings for Niblie."),
+              setMessage(
+                tr("Open your phone’s notification settings for Niblie."),
+              ),
             )
           }
         />
       )}
       {status === "unknown" && (
-        <Action title="Check again" onPress={() => void refresh()} />
+        <Action title={tr("Check again")} onPress={() => void refresh()} />
       )}
       {status !== "loading" && status !== "unknown" && status !== "denied" && (
         <Action
           title={
             busy
-              ? "Updating…"
+              ? tr("Updating…")
               : enabled || status === "blocked"
-                ? "Turn off phone checks"
-                : "Enable phone checks"
+                ? tr("Turn off phone checks")
+                : tr("Enable phone checks")
           }
           disabled={busy}
           onPress={() => void toggle(!enabled && status !== "blocked")}

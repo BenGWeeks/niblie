@@ -106,11 +106,10 @@ export async function checkInvitation(
   ).toBe(403);
   await page.goto(url);
   const apps = page.getByRole("region", { name: "Niblie phone app" });
-  await expect(apps.getByRole("link", { name: "Open Niblie" })).toHaveAttribute(
-    "href",
-    "niblie:///",
-  );
-  await expect(apps.getByRole("link")).toHaveCount(3);
+  await expect(apps.getByRole("link", { name: "Open Niblie" })).toHaveCount(0);
+  await expect(apps.getByRole("link", { name: /Android APK/ })).toBeVisible();
+  await expect(apps.getByRole("link", { name: /TestFlight/ })).toBeVisible();
+  await expect(apps.getByRole("link")).toHaveCount(2);
   for (const link of await apps.getByRole("link").all()) {
     await expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(await link.getAttribute("href")).not.toContain(id);

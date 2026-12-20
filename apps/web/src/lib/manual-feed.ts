@@ -1,3 +1,4 @@
+import type { Translate } from "./language";
 // Wire format shared with the native client. No hardware identifiers leave the server.
 type FeederModel = { kind: string; model?: string | null };
 
@@ -76,16 +77,62 @@ export type FeedBanners = {
   dismissed?: ((FeedCheck | FeedReport) & { alertId: string })[];
 };
 
+// Only translate the application's own summary templates. Keep custom device
+// names and unknown reports unchanged, including reports from older servers.
+function translatedReport(summary: string, tr: Translate): string {
+  if (summary.startsWith("Supervised test · "))
+    return tr(
+      "Supervised test · {0}",
+      translatedReport(summary.slice("Supervised test · ".length), tr),
+    );
+  const match =
+    /^(Extra food reported · |Short scheduled feed · |Short feed · )(\d+) (?:portions instead of|of) (\d+)(?: portions?(?: reported)?)?$/.exec(
+      summary,
+    );
+  if (match) {
+    if (match[1].startsWith("Extra"))
+      return tr(
+        "Extra food reported · {0} portions instead of {1}",
+        match[2],
+        match[3],
+      );
+    if (match[1].startsWith("Short scheduled"))
+      return tr(
+        "Short scheduled feed · {0} of {1} portions",
+        match[2],
+        match[3],
+      );
+    return tr("Short feed · {0} of {1} portions reported", match[2], match[3]);
+  }
+  const amount = /^(Feeder reported |Scheduled · )(\d+) portions?$/.exec(
+    summary,
+  );
+  if (amount) {
+    const portions =
+      amount[2] === "1" ? tr("1 portion") : tr("{0} portions", amount[2]);
+    return amount[1].startsWith("Scheduled")
+      ? tr("Scheduled · {0}", portions)
+      : tr("Feeder reported {0}", portions);
+  }
+  return tr(summary);
+}
 export function feedAlertTitle(
   report: FeedCheck | Pick<FeedReport, "name" | "time" | "output">,
   wallTime: (value: string) => string = (time) => time,
+  tr?: Translate,
 ) {
   const summary =
-    "requestedAt" in report
-      ? report.summary
-      : (report.output?.summary ??
-        wallTime(report.time) + " feed reported failed");
-  return report.name + " · " + summary;
+    "requestedAt" in report ? report.summary : report.output?.summary;
+  if (summary)
+    return report.name + " · " + (tr ? translatedReport(summary, tr) : summary);
+  if ("requestedAt" in report) return report.name;
+  return (
+    report.name +
+    " · " +
+    wallTime(report.time) +
+    " " +
+    (tr ? tr("feed reported failed") : "feed reported failed")
+  );
 }
 
 // A privacy-safe reading of the paired output entity. checkedAt is when

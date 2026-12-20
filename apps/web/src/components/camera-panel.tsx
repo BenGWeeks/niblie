@@ -1,4 +1,5 @@
 "use client";
+import { useTranslate } from "@/components/language";
 
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -18,12 +19,14 @@ export function CameraPanel({
   onClose?: () => void;
   children: ReactNode;
 }) {
+  const tr = useTranslate();
+
   if (inline) {
     return (
       <div className="inline-camera">
         <section
           className="camera-modal inline-camera-panel"
-          aria-label={`Camera view of ${name}`}
+          aria-label={tr("Camera view of {0}", name)}
         >
           {children}
         </section>
@@ -46,7 +49,7 @@ export function CameraPanel({
           variant="ghost"
           size="icon"
           onClick={onClose}
-          aria-label="Close camera"
+          aria-label={tr("Close camera")}
         >
           <X />
         </Button>

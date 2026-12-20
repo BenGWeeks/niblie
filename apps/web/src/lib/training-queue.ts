@@ -1,3 +1,4 @@
+import type { Translate } from "./language";
 import { reviewTarget } from "./still-review";
 import { needsIdentityReview } from "./moment-activity";
 import { confirmedAnimalIds, momentAnimalIds, type Recording } from "./types";
@@ -26,7 +27,7 @@ export function trainingQueue(
 export function isRetry(clip: Recording) {
   return !!clip.recognition?.excludedPetIds?.length;
 }
-export function reviewEvidence(clip: Recording) {
+export function reviewEvidence(clip: Recording, tr?: Translate) {
   const result = clip.recognition;
   const target = reviewTarget(result);
   const match =
@@ -39,12 +40,14 @@ export function reviewEvidence(clip: Recording) {
     Number.isFinite(match.similarity) &&
     match.similarity >= 0 &&
     match.similarity <= 1
-      ? "Visual match " + match.similarity.toFixed(2) + " / 1"
+      ? (tr?.("Visual match {0} / 1", match.similarity.toFixed(2)) ??
+        "Visual match " + match.similarity.toFixed(2) + " / 1")
       : "";
   const detector = canCrop ? match.preview?.detectionScore : undefined;
   const detection =
     typeof detector === "number" && detector >= 0 && detector <= 1
-      ? "Animal detection " + Math.round(detector * 100) + "%"
+      ? (tr?.("Animal detection {0}%", Math.round(detector * 100)) ??
+        "Animal detection " + Math.round(detector * 100) + "%")
       : "";
   return {
     canCrop,

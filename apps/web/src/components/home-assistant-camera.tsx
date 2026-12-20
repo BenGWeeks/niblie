@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from "react";
 import { Camera, Maximize2, Pause, Play, Radio, RefreshCw } from "lucide-react";
@@ -16,8 +18,10 @@ export function HomeAssistantCamera({
   preview?: boolean;
   onClose?: () => void;
 }) {
+  const tr = useTranslate();
+
   const recorded = !!device.recordedPreview;
-  const label = recorded ? "Last recording" : "Live images";
+  const label = recorded ? tr("Last recording") : tr("Live images");
   const image = useRef<HTMLImageElement>(null);
   const [url, setUrl] = useState(""),
     [paused, setPaused] = useState(false),
@@ -44,10 +48,10 @@ export function HomeAssistantCamera({
         });
         if (!r.ok) {
           const d = await r.json();
-          throw Error(d.error ?? "Camera images unavailable.");
+          throw Error(d.error ?? tr("Camera images unavailable."));
         }
         if (!r.headers.get("content-type")?.startsWith("image/"))
-          throw Error("Camera returned an unsupported image.");
+          throw Error(tr("Camera returned an unsupported image."));
         const next = URL.createObjectURL(await r.blob());
         if (stopped) {
           URL.revokeObjectURL(next);
@@ -63,7 +67,7 @@ export function HomeAssistantCamera({
         delay = 30_000;
         if (!stopped)
           setError(
-            e instanceof Error ? e.message : "Camera images unavailable.",
+            e instanceof Error ? e.message : tr("Camera images unavailable."),
           );
       } finally {
         loading = false;
@@ -83,13 +87,13 @@ export function HomeAssistantCamera({
       controller.abort();
       if (previous) URL.revokeObjectURL(previous);
     };
-  }, [device.id, recorded, paused, attempt]);
+  }, [device.id, recorded, paused, attempt, tr]);
   const frame = url && (
     <img
       ref={image}
       src={url}
       alt={device.name}
-      onError={() => setError("Could not display this camera image.")}
+      onError={() => setError(tr("Could not display this camera image."))}
     />
   );
   if (preview)
@@ -98,7 +102,7 @@ export function HomeAssistantCamera({
         {frame}
         <span className="camera-time" data-live={!recorded && !!url && !error}>
           <Radio size={14} />
-          {error ? "Unavailable" : url ? label : "Connecting"}
+          {error ? tr("Unavailable") : url ? label : tr("Connecting")}
         </span>
       </>
     );
@@ -115,7 +119,7 @@ export function HomeAssistantCamera({
           <div className="camera-message">
             <Camera size={34} />
             <p role={error ? "alert" : "status"}>
-              {error || "Waiting for camera images…"}
+              {error || tr("Waiting for camera images…")}
             </p>
           </div>
         )}
@@ -127,12 +131,12 @@ export function HomeAssistantCamera({
         >
           <Radio size={16} />
           {error
-            ? "Unavailable"
+            ? tr("Unavailable")
             : paused
-              ? "Paused"
+              ? tr("Paused")
               : url
                 ? label
-                : "Connecting"}
+                : tr("Connecting")}
         </span>
         <div className="actions">
           <Button
@@ -142,7 +146,7 @@ export function HomeAssistantCamera({
               setPaused(false);
               setAttempt((n) => n + 1);
             }}
-            aria-label="Refresh camera"
+            aria-label={tr("Refresh camera")}
           >
             <RefreshCw size={16} />
           </Button>
@@ -152,25 +156,27 @@ export function HomeAssistantCamera({
               void image.current?.requestFullscreen().catch(() => {})
             }
           >
-            <Maximize2 size={16} /> Full screen
+            <Maximize2 size={16} /> {tr("Full screen")}
           </Button>
           <Button variant="outline" onClick={() => setPaused((p) => !p)}>
             {paused ? <Play size={16} /> : <Pause size={16} />}{" "}
-            {paused ? "Resume" : "Pause"}
+            {paused ? tr("Resume") : tr("Pause")}
           </Button>
         </div>
       </footer>
       <p className="camera-source-note">
         {recorded ? (
-          "Still from the latest Home Assistant recording. Niblie checks for a newer preview every 30 seconds."
+          tr(
+            "Still from the latest Home Assistant recording. Niblie checks for a newer preview every 30 seconds.",
+          )
         ) : (
           <>
-            Home Assistant images refresh every 2 seconds without audio.{" "}
+            {tr("Home Assistant images refresh every 2 seconds without audio.")}{" "}
             {device.recordMotion
-              ? "Pausing this preview keeps animal and motion recording on."
+              ? tr("Pausing this preview keeps animal and motion recording on.")
               : device.recordSightings
-                ? "Pausing this preview keeps animal detection on."
-                : "Live view only."}
+                ? tr("Pausing this preview keeps animal detection on.")
+                : tr("Live view only.")}
           </>
         )}
       </p>

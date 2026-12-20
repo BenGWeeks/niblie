@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -35,6 +37,8 @@ export function CameraPreview({
   device: Device;
   suspended: boolean;
 }) {
+  const tr = useTranslate();
+
   const tile = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -55,7 +59,7 @@ export function CameraPreview({
     <span className="camera-preview-stage" ref={tile}>
       {!device.enabled ||
       (!device.streamKey && !device.homeAssistantEntityId) ? (
-        <span className="camera-time">Camera unavailable</span>
+        <span className="camera-time">{tr("Camera unavailable")}</span>
       ) : (
         visible && !suspended && <LiveCamera device={device} preview />
       )}
@@ -68,6 +72,8 @@ function BridgeLiveCamera({
   inline = false,
   preview = false,
 }: CameraProps) {
+  const tr = useTranslate();
+
   const video = useRef<HTMLVideoElement>(null);
   const [https, setHttps] = useState(false);
   const [attempt, setAttempt] = useState(0),
@@ -96,7 +102,7 @@ function BridgeLiveCamera({
         setPlaying(false);
         setConnected(false);
         setError(
-          "Live video is unavailable. Reconnect the camera to try again.",
+          tr("Live video is unavailable. Reconnect the camera to try again."),
         );
       };
       const waiting = () => {
@@ -177,7 +183,7 @@ function BridgeLiveCamera({
         });
         if (!response.ok) {
           const body = await response.json();
-          throw new Error(body.error ?? "The camera is unavailable.");
+          throw new Error(body.error ?? tr("The camera is unavailable."));
         }
         await pc.setRemoteDescription({
           type: "answer",
@@ -211,17 +217,17 @@ function BridgeLiveCamera({
       player.srcObject = null;
       remote.getTracks().forEach((t) => t.stop());
     };
-  }, [device.id, attempt, preview, https]);
+  }, [device.id, attempt, preview, https, tr]);
   const live = connected && hasFrames && playing && !error;
   const status = error
-    ? "Video unavailable"
+    ? tr("Video unavailable")
     : hasFrames && !playing
-      ? "Paused"
+      ? tr("Paused")
       : live
-        ? "Live"
+        ? tr("Live")
         : attempt
-          ? "Reconnecting"
-          : "Connecting";
+          ? tr("Reconnecting")
+          : tr("Connecting");
   if (preview)
     return (
       <>
@@ -261,12 +267,12 @@ function BridgeLiveCamera({
             <p role={error ? "alert" : "status"}>
               {error ||
                 (attempt
-                  ? "Reconnecting to your camera…"
-                  : "Waiting for live video…")}
+                  ? tr("Reconnecting to your camera…")
+                  : tr("Waiting for live video…"))}
             </p>
             {error && (
               <Button variant="outline" onClick={retry}>
-                <RefreshCw size={16} /> Reconnect camera
+                <RefreshCw size={16} /> {tr("Reconnect camera")}
               </Button>
             )}
           </div>
@@ -286,11 +292,13 @@ function BridgeLiveCamera({
             disabled={!hasAudio}
             title={
               hasAudio
-                ? "Listen to camera audio. Talk-back is not available in Niblie yet."
-                : "This stream has no audio track."
+                ? tr(
+                    "Listen to camera audio. Talk-back is not available in Niblie yet.",
+                  )
+                : tr("This stream has no audio track.")
             }
             onClick={() => setMuted(!muted)}
-            aria-label={muted ? "Unmute camera" : "Mute camera"}
+            aria-label={muted ? tr("Unmute camera") : tr("Mute camera")}
           >
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
           </Button>
@@ -300,7 +308,7 @@ function BridgeLiveCamera({
               void video.current?.requestFullscreen().catch(() => {})
             }
           >
-            <Maximize2 size={16} /> Full screen
+            <Maximize2 size={16} /> {tr("Full screen")}
           </Button>
           <Button
             variant="outline"
@@ -311,12 +319,14 @@ function BridgeLiveCamera({
               if (player.paused)
                 void player
                   .play()
-                  .catch(() => setError("Press Play to resume the camera."));
+                  .catch(() =>
+                    setError(tr("Press Play to resume the camera.")),
+                  );
               else player.pause();
             }}
           >
             {playing ? <Pause size={16} /> : <Play size={16} />}{" "}
-            {playing ? "Pause" : "Play"}
+            {playing ? tr("Pause") : tr("Play")}
           </Button>
         </div>
       </footer>

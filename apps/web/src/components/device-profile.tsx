@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useDates } from "./date-preferences";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -41,6 +43,8 @@ type Details = ScheduleSnapshot & {
   online: boolean | null;
 };
 export function DeviceProfile({ id }: { id: string }) {
+  const tr = useTranslate();
+
   const { dateTime } = useDates();
   const { mutate: refresh } = useSWRConfig();
   const { data, error, mutate } = useSWR<{
@@ -70,7 +74,7 @@ export function DeviceProfile({ id }: { id: string }) {
     [saving, setSaving] = useState(false),
     [message, setMessage] = useState("");
   if (error) return <p role="alert">{error.message}</p>;
-  if (!data) return <p>Opening your device…</p>;
+  if (!data) return <p>{tr("Opening your device…")}</p>;
   const { device, details } = data;
   const isFeeder = device.kind.includes("feeder");
   const controlNote = feederControlNote(device);
@@ -80,13 +84,13 @@ export function DeviceProfile({ id }: { id: string }) {
     (clip) => clip.deviceId === device.id,
   );
   const schedule = isFeeder && (
-    <section className="device-schedule" aria-label="Feeding schedule">
+    <section className="device-schedule" aria-label={tr("Feeding schedule")}>
       <div className="schedule-heading">
         <span className="schedule-icon">
           <Clock3 size={19} />
         </span>
-        <h3>Feeding schedule</h3>
-        <span className="schedule-readonly">Read only</span>
+        <h3>{tr("Feeding schedule")}</h3>
+        <span className="schedule-readonly">{tr("Read only")}</span>
       </div>
       {details.feedingPlans?.length ? (
         <>
@@ -97,14 +101,14 @@ export function DeviceProfile({ id }: { id: string }) {
                   <span className="schedule-caption">
                     {plan.label} ·{" "}
                     {new Set(plan.days).size === 7
-                      ? "Every day"
+                      ? tr("Every day")
                       : plan.days.join(", ")}
                   </span>
                   <strong className="schedule-time">{plan.time}</strong>
                 </div>
                 <div>
                   <span className="schedule-caption">
-                    <Utensils size={13} /> Amount
+                    <Utensils size={13} /> {tr("Amount")}
                   </span>
                   <strong className="schedule-quantity">
                     {plan.amount}
@@ -115,14 +119,16 @@ export function DeviceProfile({ id }: { id: string }) {
             </div>
           ))}
           <p className="schedule-note">
-            Saved schedule. Check the feeder for any later changes.
+            {tr("Saved schedule. Check the feeder for any later changes.")}
           </p>
         </>
       ) : details.nextFeedingTime ? (
         <>
           <div className="schedule-values">
             <div>
-              <span className="schedule-caption">Last reported next feed</span>
+              <span className="schedule-caption">
+                {tr("Last reported next feed")}
+              </span>
               <strong className="schedule-time">
                 {details.nextFeedingTime}
               </strong>
@@ -130,11 +136,11 @@ export function DeviceProfile({ id }: { id: string }) {
             {details.nextFeedingQuantity != null && (
               <div>
                 <span className="schedule-caption">
-                  <Utensils size={13} /> Portion setting
+                  <Utensils size={13} /> {tr("Portion setting")}
                 </span>
                 <strong className="schedule-quantity">
                   {details.nextFeedingQuantity}
-                  <small> portions</small>
+                  <small> {tr("portions")}</small>
                 </strong>
               </div>
             )}
@@ -142,26 +148,28 @@ export function DeviceProfile({ id }: { id: string }) {
           {details.portionUnit && (
             <p className="schedule-unit">
               {details.portionUnit === "1/12-cup portions"
-                ? "1 portion = 1/12 cup"
+                ? tr("1 portion = 1/12 cup")
                 : details.portionUnit}
             </p>
           )}
           <p className="schedule-note">
-            Only the next planned feed was saved. Check the feeder for the full
-            schedule.
+            {tr(
+              "Only the next planned feed was saved. Check the feeder for the full schedule.",
+            )}
           </p>
         </>
       ) : (
         <p className="schedule-note">
-          No schedule is saved in Niblie. Check the feeder’s schedule before
-          adding a portion.
+          {tr(
+            "No schedule is saved in Niblie. Check the feeder’s schedule before adding a portion.",
+          )}
         </p>
       )}
       {(!!details.feedingPlans?.length || details.nextFeedingTime) &&
         details.capturedAt && (
           <p className="schedule-saved">
             <History size={14} />
-            Saved {dateTime(details.capturedAt)}
+            {tr("Saved")} {dateTime(details.capturedAt)}
           </p>
         )}
     </section>
@@ -180,7 +188,7 @@ export function DeviceProfile({ id }: { id: string }) {
   return (
     <div className="animal-profile device-profile">
       <Link href="/app/devices" className="section-link profile-back-link">
-        <ArrowLeft size={18} /> Devices
+        <ArrowLeft size={18} /> {tr("Devices")}
       </Link>
       <header className="device-profile-heading">
         <div>
@@ -234,7 +242,11 @@ export function DeviceProfile({ id }: { id: string }) {
               {canWatch ? (
                 <LiveCamera device={device} inline />
               ) : hasCamera ? (
-                <p>Live view is unavailable. No camera source is configured.</p>
+                <p>
+                  {tr(
+                    "Live view is unavailable. No camera source is configured.",
+                  )}
+                </p>
               ) : null}
               {!canWatch && schedule}
             </section>
@@ -242,10 +254,10 @@ export function DeviceProfile({ id }: { id: string }) {
         )}
         <aside
           className="profile-panel device-details-panel"
-          aria-label="Device details"
+          aria-label={tr("Device details")}
         >
           <div className="profile-section-heading">
-            <h2>Device details</h2>
+            <h2>{tr("Device details")}</h2>
             {data.canManage && !editing && (
               <Button
                 variant="outline"
@@ -255,7 +267,7 @@ export function DeviceProfile({ id }: { id: string }) {
                   editDialog.current?.showModal();
                 }}
               >
-                <Pencil size={15} /> Edit device
+                <Pencil size={15} /> {tr("Edit device")}
               </Button>
             )}
           </div>
@@ -263,46 +275,46 @@ export function DeviceProfile({ id }: { id: string }) {
           {!editing && message && <p role="status">{message}</p>}
           <dl className="device-facts">
             <div>
-              <dt>Model</dt>
-              <dd>{device.model ?? "Not specified"}</dd>
+              <dt>{tr("Model")}</dt>
+              <dd>{device.model ?? tr("Not specified")}</dd>
             </div>
             <div>
-              <dt>Camera</dt>
+              <dt>{tr("Camera")}</dt>
               <dd>
                 {canWatch
-                  ? "Configured"
+                  ? tr("Configured")
                   : hasCamera
-                    ? "Not configured"
-                    : "No camera"}
+                    ? tr("Not configured")
+                    : tr("No camera")}
               </dd>
             </div>
             {details.firmware && (
               <div>
-                <dt>Firmware</dt>
+                <dt>{tr("Firmware")}</dt>
                 <dd>{details.firmware}</dd>
               </div>
             )}
             {details.hardwareVersion && (
               <div>
-                <dt>Hardware</dt>
+                <dt>{tr("Hardware")}</dt>
                 <dd>{details.hardwareVersion}</dd>
               </div>
             )}
             {details.ip && (
               <div>
-                <dt>IP address · admins only</dt>
+                <dt>{tr("IP address · admins only")}</dt>
                 <dd>{details.ip}</dd>
               </div>
             )}
             {(device.model !== "PLAF103" || details.online != null) && (
               <div>
-                <dt>Saved status</dt>
+                <dt>{tr("Saved status")}</dt>
                 <dd>
                   {details.online == null
-                    ? "Live status not connected"
+                    ? tr("Live status not connected")
                     : details.online
-                      ? "Online at last check"
-                      : "Offline at last check"}
+                      ? tr("Online at last check")
+                      : tr("Offline at last check")}
                 </dd>
               </div>
             )}
@@ -314,19 +326,22 @@ export function DeviceProfile({ id }: { id: string }) {
             <p className="device-last-checked">
               {!device.recordSightings
                 ? device.recordedPreview
-                  ? "Last recording only"
-                  : "Live view only"
+                  ? tr("Last recording only")
+                  : tr("Live view only")
                 : (device.recordMotion
-                    ? "Animal and motion clips"
-                    : "Animal clips only") +
+                    ? tr("Animal and motion clips")
+                    : tr("Animal clips only")) +
                   (device.lastDetectionCheck
-                    ? " · Last checked " + dateTime(device.lastDetectionCheck)
-                    : " · Waiting for the first check")}
+                    ? " " +
+                      tr("· Last checked") +
+                      " " +
+                      dateTime(device.lastDetectionCheck)
+                    : " " + tr("· Waiting for the first check"))}
             </p>
           )}
           {details.capturedAt && (
             <p className="device-last-checked">
-              Saved device details · {dateTime(details.capturedAt)}.
+              {tr("Saved device details ·")} {dateTime(details.capturedAt)}.
             </p>
           )}
           {controlNote && <p className="device-last-checked">{controlNote}</p>}
@@ -346,9 +361,9 @@ export function DeviceProfile({ id }: { id: string }) {
       </div>
       {clipsError && (
         <p role="alert">
-          Could not refresh saved moments.{" "}
+          {tr("Could not refresh saved moments.")}{" "}
           <button className="section-link" onClick={() => void reloadClips()}>
-            Try again
+            {tr("Try again")}
           </button>
         </p>
       )}
@@ -376,10 +391,10 @@ export function DeviceProfile({ id }: { id: string }) {
       <dialog
         ref={editDialog}
         className="move-photo-dialog device-edit-dialog"
-        aria-label="Edit device"
+        aria-label={tr("Edit device")}
         onClose={() => setEditing(false)}
       >
-        <h2>Edit device</h2>
+        <h2>{tr("Edit device")}</h2>
         <form
           key={editing ? "open" : "closed"}
           className="device-settings-form"
@@ -405,15 +420,15 @@ export function DeviceProfile({ id }: { id: string }) {
               });
               if (!r.ok)
                 throw new Error(
-                  (await r.json()).error ?? "Could not save device.",
+                  (await r.json()).error ?? tr("Could not save device."),
                 );
               await mutate();
               editDialog.current?.close();
               setEditing(false);
-              setMessage("Device details saved.");
+              setMessage(tr("Device details saved."));
             } catch (e) {
               setMessage(
-                e instanceof Error ? e.message : "Could not save device.",
+                e instanceof Error ? e.message : tr("Could not save device."),
               );
             } finally {
               setSaving(false);
@@ -421,7 +436,7 @@ export function DeviceProfile({ id }: { id: string }) {
           }}
         >
           <label>
-            Name
+            {tr("Name")}
             <input
               name="name"
               defaultValue={device.name}
@@ -453,10 +468,10 @@ export function DeviceProfile({ id }: { id: string }) {
               disabled={saving}
               onClick={() => editDialog.current?.close()}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button disabled={saving}>
-              {saving ? "Saving…" : "Save device"}
+              {saving ? tr("Saving…") : tr("Save device")}
             </Button>
           </div>
         </form>

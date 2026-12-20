@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import Image from "next/image";
 import { Sparkles, Play } from "lucide-react";
@@ -32,6 +34,8 @@ export function MomentGrid({
   onSaved: () => Promise<unknown>;
   mode?: "days" | "timeline" | "day-cards";
 }) {
+  const tr = useTranslate();
+
   const { preferences, date } = useDates(),
     [open, setOpen] = useState<Recording | null>(null),
     groups = new Map<string, Recording[]>();
@@ -78,19 +82,19 @@ export function MomentGrid({
                 const source =
                   camera ??
                   (eventKind(r) === "feed"
-                    ? "Feed window"
+                    ? tr("Feed window")
                     : eventKind(r) === "animal"
-                      ? "Animal camera"
-                      : "Movement");
-                const detected = cameraSubjects(r);
+                      ? tr("Animal camera")
+                      : tr("Movement"));
+                const detected = cameraSubjects(r, tr);
                 const identity = animals.length
-                  ? (ai ? "AI suggests " : "Confirmed ") +
+                  ? (ai ? tr("AI suggests") + " " : tr("Confirmed") + " ") +
                     animals.map((p) => p.name).join(", ")
                   : r.animalReview === "none"
-                    ? "No animals"
+                    ? tr("No animals")
                     : eventKind(r) === "animal"
-                      ? "Unidentified"
-                      : detected || "Movement";
+                      ? tr("Unidentified")
+                      : detected || tr("Movement");
 
                 return (
                   <article key={r.id} className="pet-moment-tile">
@@ -98,14 +102,23 @@ export function MomentGrid({
                       className="pet-moment-image"
                       disabled={demo}
                       onClick={() => setOpen(r)}
-                      aria-label={`Open moment at ${started} on ${date(day)}, ${source}, ${r.durationSeconds} seconds, ${identity}, ${index + 1} of ${items.length}`}
+                      aria-label={tr(
+                        "Open moment at {0} on {1}, {2}, {3} seconds, {4}, {5} of {6}",
+                        started,
+                        date(day),
+                        source,
+                        r.durationSeconds,
+                        identity,
+                        index + 1,
+                        items.length,
+                      )}
                     >
                       {demo ? (
                         <span className="demo-moment-thumb">🐈</span>
                       ) : (
                         <Image
                           src={`/api/v1/recordings/${r.id}/thumbnail`}
-                          alt="Saved moment"
+                          alt={tr("Saved moment")}
                           width={480}
                           height={270}
                           unoptimized
@@ -124,18 +137,18 @@ export function MomentGrid({
                         {ai ? (
                           <span className="moment-ai">
                             <Sparkles size={13} />
-                            AI guess
+                            {tr("AI guess")}
                           </span>
                         ) : animals.length ? (
-                          <span>Confirmed</span>
+                          <span>{tr("Confirmed")}</span>
                         ) : r.animalReview === "none" ? (
-                          "No pets"
+                          tr("No pets")
                         ) : eventKind(r) === "animal" ? (
-                          "Unidentified"
+                          tr("Unidentified")
                         ) : eventKind(r) === "feed" ? (
-                          "Feed window"
+                          tr("Feed window")
                         ) : (
-                          detected || "Movement"
+                          detected || tr("Movement")
                         )}
                       </div>
                       {detected &&

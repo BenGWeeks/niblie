@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { matchesEvent } from "@/lib/moment-activity";
 import { momentAnimalIds } from "@/lib/types";
 import { useState } from "react";
@@ -27,6 +29,8 @@ export function DeviceMoments({
   editable: boolean;
   onSaved: () => Promise<unknown>;
 }) {
+  const tr = useTranslate();
+
   const { preferences } = useDates();
   const [mode, setMode] = useState<Mode>("days"),
     [animal, setAnimal] = useState(""),
@@ -59,24 +63,24 @@ export function DeviceMoments({
     <section className="profile-panel device-moments-panel">
       <div className="moments-section-heading">
         <div>
-          <h2>Saved moments</h2>
+          <h2>{tr("Saved moments")}</h2>
           <p role="status">
-            Showing {Math.min(visible, filtered.length)} of {filtered.length}{" "}
-            matching moments · {preferences.timeZone}
+            {tr("Showing")} {Math.min(visible, filtered.length)} {tr("of")}{" "}
+            {filtered.length} {tr("matching moments ·")} {preferences.timeZone}
           </p>
         </div>
         <div
           className="moment-layout-options"
           role="group"
-          aria-label="Moment grouping options"
+          aria-label={tr("Moment grouping options")}
         >
           {(
             [
-              { value: "days", label: "By day", icon: CalendarDays },
-              { value: "timeline", label: "Timeline", icon: List },
+              { value: "days", label: tr("By day"), icon: CalendarDays },
+              { value: "timeline", label: tr("Timeline"), icon: List },
               {
                 value: "day-cards",
-                label: "Day cards",
+                label: tr("Day cards"),
                 icon: GalleryHorizontalEnd,
               },
             ] as const
@@ -94,18 +98,18 @@ export function DeviceMoments({
       </div>
       <div className="device-moment-filters" onChange={() => setVisible(24)}>
         <span className="moment-filter-label">
-          <Filter size={16} /> Filter
+          <Filter size={16} /> {tr("Filter")}
         </span>
         <label>
-          Animal
+          {tr("Animal")}
           <select
-            aria-label="Filter device moments by animal"
+            aria-label={tr("Filter device moments by animal")}
             value={animal}
             onChange={(e) => setAnimal(e.target.value)}
           >
-            <option value="">All animals</option>
-            <option value="unidentified">Unidentified</option>
-            <option value="no-animals">No animals</option>
+            <option value="">{tr("All animals")}</option>
+            <option value="unidentified">{tr("Unidentified")}</option>
+            <option value="no-animals">{tr("No animals")}</option>
             {pets.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -114,47 +118,47 @@ export function DeviceMoments({
           </select>
         </label>
         <label>
-          Event
+          {tr("Event")}
           <select
-            aria-label="Filter device moments by event"
+            aria-label={tr("Filter device moments by event")}
             value={event}
             onChange={(e) => setEvent(e.target.value)}
           >
-            <option value="">All events</option>
-            <option value="animal">Animal detected</option>
-            <option value="person">People</option>
-            <option value="vehicle">Vehicles</option>
-            <option value="motion">Other movement</option>
-            <option value="feed">Scheduled feed windows</option>
+            <option value="">{tr("All events")}</option>
+            <option value="animal">{tr("Animal detected")}</option>
+            <option value="person">{tr("People")}</option>
+            <option value="vehicle">{tr("Vehicles")}</option>
+            <option value="motion">{tr("Other movement")}</option>
+            <option value="feed">{tr("Scheduled feed windows")}</option>
           </select>
         </label>
         <label>
-          Review
+          {tr("Review")}
           <select
-            aria-label="Filter device moments by review"
+            aria-label={tr("Filter device moments by review")}
             value={review}
             onChange={(e) => setReview(e.target.value)}
           >
-            <option value="">All moments</option>
-            <option value="needs-review">Needs review</option>
-            <option value="reviewed">Reviewed</option>
+            <option value="">{tr("All moments")}</option>
+            <option value="needs-review">{tr("Needs review")}</option>
+            <option value="reviewed">{tr("Reviewed")}</option>
           </select>
         </label>
         <label>
-          From
+          {tr("From")}
           <input
             type="date"
-            aria-label="Device moments from date"
+            aria-label={tr("Device moments from date")}
             value={from}
             max={to || undefined}
             onChange={(e) => setFrom(e.target.value)}
           />
         </label>
         <label>
-          To
+          {tr("To")}
           <input
             type="date"
-            aria-label="Device moments to date"
+            aria-label={tr("Device moments to date")}
             value={to}
             min={from || undefined}
             onChange={(e) => setTo(e.target.value)}
@@ -172,7 +176,7 @@ export function DeviceMoments({
               setTo("");
             }}
           >
-            Clear filters
+            {tr("Clear filters")}
           </button>
         )}
       </div>
@@ -189,17 +193,20 @@ export function DeviceMoments({
           className="button button-outline"
           onClick={() => setVisible((count) => count + 24)}
         >
-          Show more moments ({filtered.length - visible} left)
+          {tr("Show more moments (")}
+          {filtered.length - visible} {tr("left)")}
         </button>
       )}
       {!filtered.length && (
         <div className="moment-filter-empty">
           <Film size={30} />
-          <h3>No matching moments</h3>
+          <h3>{tr("No matching moments")}</h3>
           <p>
             {event === "feed"
-              ? "No recordings match these scheduled feed windows. Check the feeding schedule separately."
-              : "Try changing or clearing the filters."}
+              ? tr(
+                  "No recordings match these scheduled feed windows. Check the feeding schedule separately.",
+                )
+              : tr("Try changing or clearing the filters.")}
           </p>
         </div>
       )}

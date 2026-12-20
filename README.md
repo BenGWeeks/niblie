@@ -176,6 +176,27 @@ in a browser and can then sign in on mobile. Native builds need separate
 platform validation. An app download alone does not configure the server,
 camera UID, bridge or device binding.
 
+### Languages and phone installation
+
+Choose **English**, **Français**, **Español** or **Magyar** on the web sign-in
+page or in Settings. The mobile app offers the same choice before connecting
+to a server and in Settings. The preference stays on that browser or device.
+Names, notes and existing AI-generated text are kept as written.
+
+Open the sign-in page on a phone to download the signed Android APK or open
+TestFlight on an iPhone. The **Open Niblie** link launches the installed app.
+For the first connection, tap the server address to copy it and paste it into
+Niblie. New members first finish their invitation and authenticator setup in
+the browser. Giving someone the app does not grant household access.
+
+The Android link targets a verified GitHub release. To pin a different signed
+APK, set `NIBLIE_ANDROID_RELEASE` to its existing tag. Until a public iOS beta
+is available, iPhone users need a separate invitation from TestFlight.
+Operators with an approved public beta can set `TESTFLIGHT_JOIN_URL` to its
+public Apple join URL. Restart the web service to pick up either change. Keep
+personal tester links private.
+The web sign-in and invitation flows remain available on both platforms.
+
 ## Start locally
 
 Use Bun 1.4+ and Node.js 24 LTS.

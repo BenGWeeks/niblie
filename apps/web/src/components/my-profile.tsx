@@ -1,4 +1,6 @@
 "use client";
+import { LanguagePicker, useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import Image from "next/image";
 import { ExternalLink } from "lucide-react";
@@ -16,9 +18,11 @@ type Profile = {
 const path = "/api/v1/profile";
 
 export function MyProfile() {
+  const tr = useTranslate();
+
   const { data, error, mutate } = useSWR<Profile>(path, async (url: string) => {
     const r = await fetch(url);
-    if (!r.ok) throw new Error("Could not load profile.");
+    if (!r.ok) throw new Error(tr("Could not load profile."));
     return r.json();
   });
   const { mutate: refresh } = useSWRConfig();
@@ -27,21 +31,21 @@ export function MyProfile() {
   if (error)
     return (
       <p role="alert">
-        Could not load your profile.{" "}
+        {tr("Could not load your profile.")}{" "}
         <Button variant="outline" onClick={() => void mutate()}>
-          Try again
+          {tr("Try again")}
         </Button>
       </p>
     );
-  if (!data) return <p role="status">Opening your profile…</p>;
+  if (!data) return <p role="status">{tr("Opening your profile…")}</p>;
   return (
     <section className="profile-panel my-profile">
-      <h1>My profile</h1>
+      <h1>{tr("My profile")}</h1>
       <div className="personal-profile-intro">
         {data.image && data.image !== failedPhoto && (
           <Image
             src={data.image}
-            alt="Your profile"
+            alt={tr("Your profile")}
             onError={() => setFailedPhoto(data.image)}
             width={96}
             height={96}
@@ -54,7 +58,7 @@ export function MyProfile() {
           <strong>{data.name}</strong>
           <p>{data.email}</p>
           {data.image && data.image === failedPhoto && (
-            <p>Profile photo unavailable.</p>
+            <p>{tr("Profile photo unavailable.")}</p>
           )}
         </div>
       </div>
@@ -67,10 +71,11 @@ export function MyProfile() {
           if (updated?.id)
             await refresh(["account-profile", updated.id], updated, false);
           setFailedPhoto(null);
-          setMessage("Profile saved.");
+          setMessage(tr("Profile saved."));
         }}
       />
       <p role="status">{message}</p>
+      <LanguagePicker />
       <DisplaySettings />
     </section>
   );
@@ -85,6 +90,8 @@ function ProfileForm({
   onSave: () => Promise<void>;
   onEdit: () => void;
 }) {
+  const tr = useTranslate();
+
   const linked = data.nostrUrl?.match(/npub1[a-z0-9]+/)?.[0] ?? "";
   const [identifier, setIdentifier] = useState(linked);
   const [removeImage, setRemoveImage] = useState(false);
@@ -112,10 +119,10 @@ function ProfileForm({
           (unlink || removeImage) &&
           !window.confirm(
             unlink && removeImage
-              ? "Unlink Nostr and remove your Niblie profile photo?"
+              ? tr("Unlink Nostr and remove your Niblie profile photo?")
               : unlink
-                ? "Remove the Nostr link from your Niblie account?"
-                : "Remove your Niblie profile photo?",
+                ? tr("Remove the Nostr link from your Niblie account?")
+                : tr("Remove your Niblie profile photo?"),
           )
         )
           return;
@@ -136,18 +143,20 @@ function ProfileForm({
           });
           if (!response.ok)
             throw new Error(
-              (await response.json()).error ?? "Could not save profile.",
+              (await response.json()).error ?? tr("Could not save profile."),
             );
           await onSave();
         } catch (e) {
-          setError(e instanceof Error ? e.message : "Could not save profile.");
+          setError(
+            e instanceof Error ? e.message : tr("Could not save profile."),
+          );
         } finally {
           setBusy(false);
         }
       }}
     >
       <label>
-        Name
+        {tr("Name")}
         <input
           name="name"
           disabled={busy}
@@ -157,7 +166,7 @@ function ProfileForm({
         />
       </label>
       <label>
-        Public Nostr profile
+        {tr("Public Nostr profile")}
         <input
           name="npub"
           placeholder="npub1…"
@@ -170,13 +179,14 @@ function ProfileForm({
         />
       </label>
       <p id="nostr-help">
-        Optional. Use only your public npub identifier. Linking or refreshing
-        looks up the profile on public Nostr relays.
+        {tr(
+          "Optional. Use only your public npub identifier. Linking or refreshing looks up the profile on public Nostr relays.",
+        )}
       </p>
       {changed && entered && !removeImage && (
         <label className="photo-reference-choice">
-          <input type="checkbox" name="useNostrImage" disabled={busy} /> Import
-          this profile’s photo
+          <input type="checkbox" name="useNostrImage" disabled={busy} />{" "}
+          {tr("Import this profile’s photo")}
         </label>
       )}
       {data.nostrUrl && !changed && (
@@ -187,7 +197,8 @@ function ProfileForm({
             target="_blank"
             rel="noreferrer"
           >
-            Open my Nostr profile <ExternalLink size={15} aria-hidden="true" />
+            {tr("Open my Nostr profile")}{" "}
+            <ExternalLink size={15} aria-hidden="true" />
           </a>
         </p>
       )}
@@ -203,7 +214,7 @@ function ProfileForm({
                 setIdentifier(unlink ? linked : "");
               }}
             >
-              {unlink ? "Undo unlink" : "Unlink Nostr"}
+              {unlink ? tr("Undo unlink") : tr("Unlink Nostr")}
             </Button>
           )}
           {data.image && (
@@ -216,23 +227,27 @@ function ProfileForm({
                 setRemoveImage(!removeImage);
               }}
             >
-              {removeImage ? "Keep profile photo" : "Remove profile photo"}
+              {removeImage
+                ? tr("Keep profile photo")
+                : tr("Remove profile photo")}
             </Button>
           )}
         </div>
       )}
       {(unlink || removeImage) && (
         <p role="status">
-          When you save,{" "}
+          {tr("When you save,")}{" "}
           {unlink && removeImage
-            ? "Niblie will unlink Nostr and remove your profile photo."
+            ? tr("Niblie will unlink Nostr and remove your profile photo.")
             : unlink
-              ? "Niblie will remove the Nostr link only."
-              : "Niblie will remove your profile photo."}
+              ? tr("Niblie will remove the Nostr link only.")
+              : tr("Niblie will remove your profile photo.")}
         </p>
       )}
       <div className="dialog-actions">
-        <Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button>
+        <Button disabled={busy}>
+          {busy ? tr("Saving…") : tr("Save profile")}
+        </Button>
         {linked && !changed && !removeImage && (
           <Button
             name="refreshNostr"
@@ -240,7 +255,7 @@ function ProfileForm({
             variant="outline"
             disabled={busy}
           >
-            Refresh Nostr photo
+            {tr("Refresh Nostr photo")}
           </Button>
         )}
       </div>

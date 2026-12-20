@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { ModalDialog } from "./modal-dialog";
 import { WeighedFoodSample, type FoodSample } from "./weighed-food-sample";
 import { useState } from "react";
@@ -14,6 +16,8 @@ export function FoodCalibration({
   name: string;
   editable: boolean;
 }) {
+  const tr = useTranslate();
+
   const path = `/api/v1/foods/${id}/calibrations`;
   const { data, error, mutate } = useSWR<{ calibrations: FoodSample[] }>(
     path,
@@ -34,23 +38,25 @@ export function FoodCalibration({
       tabIndex={-1}
     >
       <h3>
-        <Scale size={18} /> Food calibration
+        <Scale size={18} /> {tr("Food calibration")}
       </h3>
       {error ? (
-        <p role="alert">Could not load food calibration.</p>
+        <p role="alert">{tr("Could not load food calibration.")}</p>
       ) : !data ? (
-        <p role="status">Loading calibration…</p>
+        <p role="status">{tr("Loading calibration…")}</p>
       ) : current ? (
         <p>
-          {current.sampleGrams} g = {current.samplePieces} biscuits ·
-          approximately {current.gramsPerPiece.toFixed(3)} g each.
+          {current.sampleGrams} g = {current.samplePieces}{" "}
+          {tr("biscuits · approximately")} {current.gramsPerPiece.toFixed(3)}{" "}
+          {tr("g each.")}
         </p>
       ) : (
-        <p>No weighed and counted sample recorded yet.</p>
+        <p>{tr("No weighed and counted sample recorded yet.")}</p>
       )}
       <p className="muted">
-        Weigh and count the same sample. Portion sizes are calibrated separately
-        on each feeder.
+        {tr(
+          "Weigh and count the same sample. Portion sizes are calibrated separately on each feeder.",
+        )}
       </p>
       {editable && (
         <Button
@@ -61,7 +67,7 @@ export function FoodCalibration({
             setOpen(true);
           }}
         >
-          <Scale size={16} /> Calibrate food
+          <Scale size={16} /> {tr("Calibrate food")}
         </Button>
       )}
       {open && (
@@ -69,11 +75,11 @@ export function FoodCalibration({
           busy={busy}
           onClose={() => setOpen(false)}
           className="move-photo-dialog food-calibration-dialog"
-          aria-label="Calibrate food"
+          aria-label={tr("Calibrate food")}
         >
-          <h2>Calibrate food</h2>
+          <h2>{tr("Calibrate food")}</h2>
           <div className="calibration-context">
-            <span>Food being calibrated</span>
+            <span>{tr("Food being calibrated")}</span>
             <strong>{name}</strong>
           </div>
           <form
@@ -93,7 +99,7 @@ export function FoodCalibration({
                 });
                 if (!r.ok)
                   throw Error(
-                    (await r.json()).error ?? "Could not save calibration.",
+                    (await r.json()).error ?? tr("Could not save calibration."),
                   );
                 await mutate();
                 setOpen(false);
@@ -101,7 +107,7 @@ export function FoodCalibration({
                 setMessage(
                   e instanceof Error
                     ? e.message
-                    : "Could not save calibration.",
+                    : tr("Could not save calibration."),
                 );
               } finally {
                 setBusy(false);
@@ -110,9 +116,9 @@ export function FoodCalibration({
           >
             <WeighedFoodSample sample={current} />
             <p>
-              This sample applies to this food in every feeder currently using
-              it. Previous measurements are retained. Saving does not dispense
-              food.
+              {tr(
+                "This sample applies to this food in every feeder currently using it. Previous measurements are retained. Saving does not dispense food.",
+              )}
             </p>
             {message && (
               <div role="alert" className="inline-error">
@@ -127,10 +133,10 @@ export function FoodCalibration({
                 disabled={busy}
                 onClick={() => setOpen(false)}
               >
-                Cancel
+                {tr("Cancel")}
               </Button>
               <Button disabled={busy}>
-                {busy ? "Saving…" : "Save calibration"}
+                {busy ? tr("Saving…") : tr("Save calibration")}
               </Button>
             </div>
           </form>

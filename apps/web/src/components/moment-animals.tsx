@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { MomentShare } from "./moment-share";
 import { MomentKeyframes } from "./moment-keyframes";
 import { useDates } from "./date-preferences";
@@ -45,6 +47,8 @@ export function MomentAnimals({
   editable: boolean;
   onSaved: () => Promise<unknown>;
 }) {
+  const tr = useTranslate();
+
   const [open, setOpen] = useState(false);
   const animals = pets.filter((p) => identities(recording).includes(p.id));
   const hasExplicitIdentity = !!(recording.petId || recording.petIds?.length);
@@ -65,15 +69,19 @@ export function MomentAnimals({
             className="ai-detection-badge"
             title={
               suggested
-                ? "Visual identity match from approved photos and confirmed moments; needs your confirmation"
+                ? tr(
+                    "Visual identity match from approved photos and confirmed moments; needs your confirmation",
+                  )
                 : (recording.recognition?.reason ??
-                  "AI detected an animal; identity has not been determined")
+                  tr("AI detected an animal; identity has not been determined"))
             }
             aria-label={
-              suggested ? "AI suggested identity" : "AI detected an animal"
+              suggested
+                ? tr("AI suggested identity")
+                : tr("AI detected an animal")
             }
           >
-            <Sparkles size={13} /> {suggested ? "AI match" : "AI"}
+            <Sparkles size={13} /> {suggested ? tr("AI match") : tr("AI")}
           </span>
         )}
       <div className="moment-pet-links">
@@ -84,10 +92,10 @@ export function MomentAnimals({
             className={`moment-pet-chip ${suggested ? "is-ai-suggestion" : ""}`}
             title={
               suggested
-                ? "AI suggestion — please confirm"
-                : "Confirmed identity"
+                ? tr("AI suggestion — please confirm")
+                : tr("Confirmed identity")
             }
-            aria-label={`View ${p.name}'s profile`}
+            aria-label={tr("View {0}'s profile", p.name)}
           >
             <Portrait pet={p} />
             <span>{p.name}</span>
@@ -96,7 +104,7 @@ export function MomentAnimals({
       </div>
       {recording.animalReview === "none" && (
         <span className="moment-pet-chip">
-          <EyeOff size={18} /> No animals
+          <EyeOff size={18} /> {tr("No animals")}
         </span>
       )}
       {editable ? (
@@ -105,17 +113,21 @@ export function MomentAnimals({
           onClick={() => setOpen(true)}
           aria-label={
             reviewed
-              ? "Review animals in this moment"
+              ? tr("Review animals in this moment")
               : suggested
-                ? "Confirm suggested animals"
-                : "Who’s visiting?"
+                ? tr("Confirm suggested animals")
+                : tr("Who’s visiting?")
           }
         >
           {reviewed ? <Pencil size={14} /> : <Sparkles size={16} />}{" "}
-          {reviewed ? "Review" : suggested ? "Confirm" : "Who’s visiting?"}
+          {reviewed
+            ? tr("Review")
+            : suggested
+              ? tr("Confirm")
+              : tr("Who’s visiting?")}
         </button>
       ) : (
-        !reviewed && <span className="muted">Unidentified visitor</span>
+        !reviewed && <span className="muted">{tr("Unidentified visitor")}</span>
       )}
       {open && (
         <MomentDialog
@@ -144,6 +156,8 @@ export function MomentDialog({
   onClose: () => void;
   initialSelection?: string[];
 }) {
+  const tr = useTranslate();
+
   const { dateTime } = useDates();
   // A background refresh must not change the labels this reviewer opened.
   const [recording] = useState(initialRecording);
@@ -176,7 +190,7 @@ export function MomentDialog({
       if (!response.ok)
         throw new Error(
           (await response.json()).error ??
-            "Please try saving your correction again.",
+            tr("Please try saving your correction again."),
         );
       await onSaved();
       dialog.current?.close();
@@ -184,7 +198,7 @@ export function MomentDialog({
       setError(
         e instanceof Error
           ? e.message
-          : "Please try saving your correction again.",
+          : tr("Please try saving your correction again."),
       );
     } finally {
       setBusy(false);
@@ -194,12 +208,12 @@ export function MomentDialog({
     <dialog
       ref={dialog}
       className="animal-review-dialog moment-dialog"
-      aria-label="A little moment"
+      aria-label={tr("A little moment")}
       onClose={onClose}
     >
       <header className="animal-review-heading">
         <div>
-          <h2>A little moment</h2>
+          <h2>{tr("A little moment")}</h2>
           <p className="moment-date">
             {dateTime(recording.startedAt)} · {recording.durationSeconds}s
           </p>
@@ -207,7 +221,7 @@ export function MomentDialog({
         <div className="moment-header-actions">
           <MomentShare id={recording.id} />
           <button
-            aria-label="Close moment"
+            aria-label={tr("Close moment")}
             onClick={() => dialog.current?.close()}
           >
             <X size={22} />
@@ -215,7 +229,7 @@ export function MomentDialog({
         </div>
       </header>
       <video
-        aria-label="Moment playback"
+        aria-label={tr("Moment playback")}
         key={recording.id}
         ref={video}
         controls
@@ -232,17 +246,21 @@ export function MomentDialog({
       <div
         className="moment-review-body"
         role="region"
-        aria-label="Keyframes and animals"
+        aria-label={tr("Keyframes and animals")}
         tabIndex={0}
       >
-        {!ready && !mediaError && <p role="status">Loading your moment…</p>}
+        {!ready && !mediaError && (
+          <p role="status">{tr("Loading your moment…")}</p>
+        )}
         {mediaError && (
           <div className="inline-error" role="alert">
             <AlertCircle size={22} />
             <div>
-              <strong>We couldn’t play this moment.</strong>
+              <strong>{tr("We couldn’t play this moment.")}</strong>
               <p>
-                The video may be temporarily unavailable. Try loading it again.
+                {tr(
+                  "The video may be temporarily unavailable. Try loading it again.",
+                )}
               </p>
               <Button
                 variant="outline"
@@ -252,39 +270,42 @@ export function MomentDialog({
                   video.current?.load();
                 }}
               >
-                <RefreshCw size={16} /> Retry playback
+                <RefreshCw size={16} /> {tr("Retry playback")}
               </Button>
             </div>
           </div>
         )}
-        <h3 className="moment-review-title">Who’s visiting?</h3>
+        <h3 className="moment-review-title">{tr("Who’s visiting?")}</h3>
         {!recording.identityReviewedAt &&
         !recording.petId &&
         !recording.petIds?.length &&
         recording.recognition?.matches.length ? (
           <p className="identity-suggestion-info">
-            <Sparkles size={16} /> AI suggests{" "}
-            {pets
-              .filter((p) =>
-                recording.recognition!.matches.some((m) => m.petId === p.id),
-              )
-              .map((p) => p.name)
-              .join(" and ")}
-            . Check before saving.
+            <Sparkles size={16} />{" "}
+            {tr(
+              "AI suggests {0}. Check before saving.",
+              pets
+                .filter((p) =>
+                  recording.recognition!.matches.some((m) => m.petId === p.id),
+                )
+                .map((p) => p.name)
+                .join(" " + tr("and") + " "),
+            )}
           </p>
         ) : null}
         <p>
           {editable
-            ? "Choose everyone you can see."
-            : "The animals currently identified in this moment."}
+            ? tr("Choose everyone you can see.")
+            : tr("The animals currently identified in this moment.")}
         </p>
         {!recording.identityReviewedAt &&
         !recording.petId &&
         !recording.petIds?.length &&
         recording.recognition?.status === "uncertain" ? (
           <p className="muted">
-            AI could not make a reliable identity match. Confirming who is here
-            helps future matching.
+            {tr(
+              "AI could not make a reliable identity match. Confirming who is here helps future matching.",
+            )}
           </p>
         ) : null}
         {editable ? (
@@ -319,7 +340,7 @@ export function MomentDialog({
                   setNoAnimals(true);
                 }}
               >
-                <EyeOff size={18} /> No animals
+                <EyeOff size={18} /> {tr("No animals")}
               </button>
               <button
                 type="button"
@@ -329,7 +350,7 @@ export function MomentDialog({
                   setNoAnimals(false);
                 }}
               >
-                <CircleHelp size={18} /> I’m not sure
+                <CircleHelp size={18} /> {tr("I’m not sure")}
               </button>
             </div>
           </>
@@ -348,13 +369,13 @@ export function MomentDialog({
                 </Link>
               ))}
             {noAnimals
-              ? "No animals"
+              ? tr("No animals")
               : !selected.length
-                ? "Unidentified visitor"
+                ? tr("Unidentified visitor")
                 : null}
           </div>
         )}
-        <h3 className="moment-frames-title">Jump to a frame</h3>
+        <h3 className="moment-frames-title">{tr("Jump to a frame")}</h3>
         <MomentKeyframes
           key={`frames-${recording.id}`}
           id={recording.id}
@@ -372,10 +393,12 @@ export function MomentDialog({
             <div className="inline-error" role="alert">
               <AlertCircle size={22} />
               <div>
-                <strong>Your correction wasn’t saved.</strong>
+                <strong>{tr("Your correction wasn’t saved.")}</strong>
                 <p>
                   {error === "The request could not be completed."
-                    ? "Something went wrong while saving. Your selection is still here—please try again."
+                    ? tr(
+                        "Something went wrong while saving. Your selection is still here—please try again.",
+                      )
                     : error}
                 </p>
               </div>
@@ -383,16 +406,16 @@ export function MomentDialog({
           )}
           <footer className="animal-review-actions">
             <Button variant="outline" onClick={() => dialog.current?.close()}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button disabled={busy} onClick={() => void save()}>
               {busy
-                ? "Saving…"
+                ? tr("Saving…")
                 : noAnimals
-                  ? "Confirm no animals"
+                  ? tr("Confirm no animals")
                   : selected.length
-                    ? "Save familiar faces"
-                    : "Leave unidentified"}
+                    ? tr("Save familiar faces")
+                    : tr("Leave unidentified")}
             </Button>
           </footer>
         </>

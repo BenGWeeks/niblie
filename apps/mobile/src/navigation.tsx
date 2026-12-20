@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useRouter } from "expo-router";
 import { Heart, House, Settings, Sparkles, Wifi } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -12,6 +13,7 @@ export const tabs = [
 export type Tab = (typeof tabs)[number]["key"] | "moments";
 
 export function Navigation({ view }: { view: Tab }) {
+  const tr = useTranslate();
   const router = useRouter();
   return (
     <View accessibilityRole="tablist" style={styles.tabs}>
@@ -24,7 +26,7 @@ export function Navigation({ view }: { view: Tab }) {
               if (key !== view) router.replace(path);
             }}
             accessibilityRole="tab"
-            accessibilityLabel={label}
+            accessibilityLabel={tr(label)}
             accessibilityState={{ selected }}
             style={({ pressed }) => [styles.tab, pressed && { opacity: 0.65 }]}
           >
@@ -35,8 +37,13 @@ export function Navigation({ view }: { view: Tab }) {
                 strokeWidth={selected ? 2.3 : 1.8}
               />
             </View>
-            <Text style={[styles.label, selected && styles.selected]}>
-              {label}
+            <Text
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={[styles.label, selected && styles.selected]}
+            >
+              {tr(label)}
             </Text>
           </Pressable>
         );
