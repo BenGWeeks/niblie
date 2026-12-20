@@ -169,6 +169,7 @@ test("public registration fails even with the legacy signup flag enabled", async
 test("private endpoints require authentication", async ({ request }) => {
   for (const path of [
     "/api/v1/preferences",
+    "/api/v1/household",
     "/api/v1/households",
     "/api/v1/integrations/home-assistant",
     "/api/v1/integrations/home-assistant/cameras",

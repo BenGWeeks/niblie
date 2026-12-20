@@ -177,6 +177,22 @@ in a browser and can then sign in on mobile. Native builds need separate
 platform validation. An app download alone does not configure the server,
 camera UID, bridge or device binding.
 
+### Versions and settings
+
+Open **Settings** to see the web app version. On Android and iPhone the same
+page shows the installed app version and build number, plus the connected web
+app version when the server provides it. These versions can differ. To include
+the short Git revision in a self-hosted build, run
+`NIBLIE_REVISION=$(git rev-parse HEAD) docker compose build web` from a clean
+checkout. You can also find the phone build on the server connection screen
+before you sign in.
+
+On the web, open **Settings → Notifications** for feeding alerts, quiet hours
+and pet or camera activity. **Profile, dates and time zone** opens your personal
+preferences. Both apply to your account. Choose the server and enable background
+checks or notification permissions on each phone. On the web, the address you
+open selects the server.
+
 ### Languages and phone installation
 
 Choose **English**, **Français**, **Español** or **Magyar** on the web sign-in

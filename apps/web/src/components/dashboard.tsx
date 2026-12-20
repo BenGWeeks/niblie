@@ -14,7 +14,10 @@ import { signOutAndReset } from "@/lib/sign-out";
 import {
   ArrowDownToLine,
   ArrowRight,
+  Bell,
   Camera,
+  ChevronRight,
+  CircleUserRound,
   CircleHelp,
   Clock3,
   Droplets,
@@ -480,6 +483,30 @@ export function Dashboard({
                   <div className="settings-column">
                     <section className="panel">
                       <LanguagePicker />
+                      {!demo && (
+                        <nav
+                          className="personal-settings"
+                          aria-label={tr("Personal settings")}
+                        >
+                          <Link href="/app/notifications">
+                            <Bell size={18} aria-hidden />
+                            {tr("Notifications")}
+                            <ChevronRight size={16} aria-hidden />
+                          </Link>
+                          <Link href="/app/profile">
+                            <CircleUserRound size={18} aria-hidden />
+                            {tr("Profile, dates and time zone")}
+                            <ChevronRight size={16} aria-hidden />
+                          </Link>
+                        </nav>
+                      )}
+                      {typeof home.serverVersion === "string" &&
+                        !!home.serverVersion.trim() && (
+                          <dl className="settings-version">
+                            <dt>{tr("Web app version")}</dt>
+                            <dd>{home.serverVersion}</dd>
+                          </dl>
+                        )}
                     </section>
                     <section className="panel">
                       <div className="section-title">

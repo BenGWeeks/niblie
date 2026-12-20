@@ -7,6 +7,7 @@ import {
   sameOrigin,
 } from "@/lib/access";
 import { auth } from "@/lib/auth";
+import { serverVersion } from "@/lib/server-version";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
       id: ctx.householdId,
       name: await householdName(ctx.householdId),
       role: ctx.role,
+      serverVersion: serverVersion(),
     });
   } catch (e) {
     return apiError(e);

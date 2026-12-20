@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { version } from "../package.json";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 import {
@@ -39,6 +40,10 @@ export async function checkInvitation(
     ).status(),
   ).toBe(403);
   await settings.goto(origin + "/app/settings");
+  await expect(
+    settings.getByRole("definition").filter({ hasText: version }),
+  ).toBeVisible();
+  await expect(settings.getByLabel("Motion sensitivity")).toBeEnabled();
   const trash = settings.getByRole("button", {
     name: "Cancel invitation for " + email,
   });
@@ -238,6 +243,7 @@ export async function checkInvitation(
   expect(await household.json()).toMatchObject({
     id: householdId,
     role: "viewer",
+    serverVersion: expect.stringContaining(version),
   });
   expect(
     (await owner.delete(`/api/v1/family/${id}`, { headers })).status(),
@@ -272,6 +278,25 @@ export async function checkInvitation(
     ).status(),
   ).toBe(403);
   expect((await owner.delete(pending, { headers })).status()).toBe(204);
+  // A viewer can change personal preferences, but household controls stay read-only.
+  await page.goto(publicOrigin + "/app/settings");
+  await expect(
+    page.getByText("Web app version", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Motion sensitivity")).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Save recording settings" }),
+  ).toHaveCount(0);
+  const personal = page.getByRole("navigation", { name: "Personal settings" });
+  await personal.getByRole("link", { name: "Notifications" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Notifications", exact: true }),
+  ).toBeVisible();
+  await page.goBack();
+  await personal
+    .getByRole("link", { name: "Profile, dates and time zone" })
+    .click();
+  await expect(page.getByRole("heading", { name: "My profile" })).toBeVisible();
   await page.context().clearCookies();
   await page.goto(publicOrigin + "/login");
   await page.getByLabel("Email address").fill(email);
