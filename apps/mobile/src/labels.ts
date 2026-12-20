@@ -60,3 +60,29 @@ export function canScrub(status: string, loadedSeconds: number, width: number) {
     width > 0
   );
 }
+
+// Seek on touch-down, then coalesce rapid moves. Always deliver the last
+// preview if the finger stops between updates. Release owns the final seek.
+export function scrubPreview(seek: (seconds: number) => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let latest: number | undefined;
+  function flush() {
+    timer = undefined;
+    if (latest === undefined) return;
+    const target = latest;
+    latest = undefined;
+    timer = setTimeout(flush, 125);
+    seek(target);
+  }
+  return {
+    move(seconds: number) {
+      latest = seconds;
+      if (timer === undefined) flush();
+    },
+    cancel() {
+      clearTimeout(timer);
+      timer = undefined;
+      latest = undefined;
+    },
+  };
+}

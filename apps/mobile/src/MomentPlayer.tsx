@@ -20,7 +20,13 @@ import {
   ZoomOut,
 } from "lucide-react-native";
 import { API_URL, type Recording } from "./api";
-import { playbackTime, canScrub, scrubAt, type ScrubTrack } from "./labels";
+import {
+  playbackTime,
+  canScrub,
+  scrubAt,
+  scrubPreview,
+  type ScrubTrack,
+} from "./labels";
 
 // Expo exposes absolute seeking through its native player’s time setter.
 function seekPlayer(player: VideoPlayer, seconds: number) {
@@ -114,10 +120,17 @@ export function MomentPlayer({
     | (ScrubTrack & {
         resume: boolean;
         original: number;
-        previewAt: number;
+        preview: ReturnType<typeof scrubPreview>;
       })
     | null
   >(null);
+  useEffect(
+    () => () => {
+      gesture.current?.preview.cancel();
+      gesture.current = null;
+    },
+    [player],
+  );
   const seeking = useRef<{ target: number; at: number } | null>(null);
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
     if (gesture.current || !Number.isFinite(currentTime)) return;
@@ -140,6 +153,7 @@ export function MomentPlayer({
   function finishScrub(pageX?: number) {
     const drag = gesture.current;
     if (!drag) return;
+    drag.preview.cancel();
     gesture.current = null;
     const target = pageX === undefined ? drag.original : scrubAt(drag, pageX);
     seek(target);
@@ -359,12 +373,16 @@ export function MomentPlayer({
                   duration,
                   resume: player.playing,
                   original: player.currentTime,
-                  previewAt: 0,
+                  preview: scrubPreview((seconds) =>
+                    seekPlayer(player, seconds),
+                  ),
                 };
                 gesture.current = drag;
                 setHidden(false);
                 player.pause();
-                setScrub(scrubAt(drag, e.pageX));
+                const target = scrubAt(drag, e.pageX);
+                setScrub(target);
+                drag.preview.move(target);
                 return true;
               }}
               onResponderStart={(e) => {
@@ -375,15 +393,7 @@ export function MomentPlayer({
                 if (!drag) return;
                 const target = scrubAt(drag, e.pageX);
                 setScrub(target);
-                // Move the thumb continuously, limiting decode work over a slow connection.
-                const now = performance.now();
-                if (
-                  now - drag.previewAt >= 125 &&
-                  canScrub(player.status, player.duration, drag.width)
-                ) {
-                  drag.previewAt = now;
-                  seekPlayer(player, target);
-                }
+                drag.preview.move(target);
               }}
               onResponderRelease={({ nativeEvent: e }) => finishScrub(e.pageX)}
               onResponderTerminate={() => finishScrub()}
