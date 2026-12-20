@@ -84,6 +84,13 @@ export async function POST(request: Request) {
             "Sighting capture is disabled for this camera or event type.",
           );
       }
+      if (
+        homeAssistantSighting &&
+        !device.recorded &&
+        device.after &&
+        Date.parse(data.startedAt) < +device.after
+      )
+        throw new HttpError(409, "Camera recording preferences changed.");
       if (device.recorded || replay) {
         const at = new Date(data.startedAt);
         if (

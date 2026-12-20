@@ -229,6 +229,9 @@ export async function checkHomeAssistant(
       headers: { Authorization: "Bearer isolated-test-only-bridge-token-2026" },
     };
     expect((await owner.get(monitor)).status()).toBe(401);
+    const video = frame + "&video=1&after=" + Date.now();
+    expect((await owner.get(video)).status()).toBe(401);
+    expect((await owner.get(video, worker)).status()).toBe(404);
     expect((await owner.get(frame, worker)).status()).toBe(404);
     const enable = {
       headers,
@@ -243,6 +246,8 @@ export async function checkHomeAssistant(
     expect(
       (await (await owner.get(monitor, worker)).json()).cameras,
     ).toContainEqual({ deviceId: device.id });
+    // A live image source without streaming support must keep snapshot capture.
+    expect((await owner.get(video, worker)).status()).toBe(409);
     const monitored = await owner.get(frame, worker);
     expect(monitored.headers()["content-type"]).toBe("image/jpeg");
     expect(monitored.headers()["x-niblie-motion"]).toBeUndefined();
@@ -288,6 +293,19 @@ export async function checkHomeAssistant(
       lastDetectionCheck: null,
     });
     expect((await owner.patch(devicePath, motion)).status()).toBe(200);
+    const oldWindow = new Date(Date.now() - 60000).toISOString();
+    expect(
+      (
+        await owner.post(monitor, {
+          ...worker,
+          data: {
+            deviceId: device.id,
+            startedAt: oldWindow,
+            endedAt: new Date().toISOString(),
+          },
+        })
+      ).status(),
+    ).toBe(409);
     const snapshot = await owner.get(`/api/v1/devices/${device.id}/snapshot`);
     expect(snapshot.status()).toBe(200);
     expect(await snapshot.body()).toEqual(image);
@@ -320,7 +338,9 @@ export async function checkHomeAssistant(
     expect(
       (await owner.get(`/api/v1/devices/${device.id}/snapshot`)).status(),
     ).toBe(200);
-    motionAt = Date.now() - 2000;
+    // This event belongs to the current capture window. The earlier
+    // pre-consent interval is separately checked above.
+    motionAt = Date.now();
     const poll = async () => await (await owner.get(monitor, worker)).json();
     expect(
       (
@@ -329,7 +349,7 @@ export async function checkHomeAssistant(
             ...worker,
             data: {
               deviceId: device.id,
-              startedAt: new Date(motionAt - 1000).toISOString(),
+              startedAt: new Date(motionAt).toISOString(),
               endedAt: new Date(motionAt + 1000).toISOString(),
             },
           })

@@ -5,6 +5,7 @@ import {
   parseCameraSource,
   motionDuring,
 } from "./camera-signals";
+import { cameraVideo, nextSegment, videoAfter } from "./camera-stream";
 import { eventKind, matchesEvent } from "./moment-activity";
 import { cameraKindsFor, cameraSubjects } from "./camera-events";
 import type { Recording } from "./types";
@@ -179,4 +180,230 @@ test("a human correction clears an animal suggestion without losing a vehicle or
   expect(
     cameraKindsFor({ ...clip, animalReview: "animals", petId: "a" }),
   ).toEqual(["animal", "vehicle"]);
+});
+
+test("recorded-only cameras never opt into a live stream", () => {
+  const payload = { recorded: false, sensors: [], activity: [], latest: null };
+  expect(parseCameraSource(payload).streaming).toBe(false);
+  expect(parseCameraSource({ ...payload, streaming: true }).streaming).toBe(
+    true,
+  );
+  expect(
+    parseCameraSource({ ...payload, streaming: true, recorded: true })
+      .streaming,
+  ).toBe(false);
+  expect(
+    parseCameraSource({ ...payload, streaming: true, latest: "completed" })
+      .streaming,
+  ).toBe(false);
+});
+
+test("use only complete, timely local video segments after consent, in order", () => {
+  const start = Date.parse("2026-01-25T20:00:00Z");
+  const media = [
+    "#EXTM3U",
+    '#EXT-X-MAP:URI="init.mp4"',
+    "#EXT-X-PROGRAM-DATE-TIME:2026-01-25T20:00:00Z",
+    '#EXT-X-PART:DURATION=1.1,URI="./segment/0.0.m4s"',
+    "#EXTINF:7.998,",
+    "./segment/0.m4s",
+    "#EXTINF:8.020,",
+    "./segment/1.m4s",
+    '#EXT-X-PART:DURATION=0.6,URI="./segment/2.0.m4s"',
+  ].join("\r\n");
+  expect(nextSegment(media, start, start + 17000)).toEqual({
+    start,
+    duration: 7998,
+    name: "./segment/0.m4s",
+  });
+  expect(nextSegment(media, start + 1, start + 17000)).toEqual({
+    start: start + 7998,
+    duration: 8020,
+    name: "./segment/1.m4s",
+  });
+  expect(videoAfter(null)).toBe(0);
+  const boundary = videoAfter(new Date(start - 1000));
+  expect(boundary).toBe(start + 11000);
+  expect(nextSegment(media, boundary, start + 17000)).toBeUndefined();
+  expect(() =>
+    nextSegment(
+      media.replace("#EXTINF:8.020", "#EXT-X-DISCONTINUITY\n#EXTINF:8.020"),
+      start + 1,
+      start + 17000,
+    ),
+  ).toThrow();
+  expect(
+    nextSegment(media.replace("7.998", "3"), start, start + 17000),
+  ).toEqual({
+    start: start + 3000,
+    name: "./segment/1.m4s",
+    duration: 8020,
+  });
+  expect(
+    nextSegment(
+      media
+        .replace("7.998", "2")
+        .replace("8.020", "3")
+        .replace(/^#EXT-X-PART:.*$/gm, ""),
+      start,
+      start + 17000,
+    ),
+  ).toBeUndefined();
+  expect(nextSegment(media, start + 8000, start + 17000)).toBeUndefined();
+  expect(nextSegment(media, start, start + 40000)).toBeUndefined();
+  expect(nextSegment(media, start, start - 10000)).toBeUndefined();
+  for (const path of [
+    "https://external.invalid/0.mp4",
+    "/segment/0.m4s",
+    "../segment/0.m4s",
+    "segment/0.m4s?x=1",
+  ]) {
+    expect(() =>
+      nextSegment(media.replace("./segment/0.m4s", path), start, start + 17000),
+    ).toThrow();
+  }
+  expect(() =>
+    nextSegment(
+      media.replace("init.mp4", "https://external.invalid/"),
+      start,
+      start + 17000,
+    ),
+  ).toThrow();
+  expect(() =>
+    nextSegment(media.replace("7.998", "30"), start, start + 17000),
+  ).toThrow();
+  expect(() =>
+    nextSegment(
+      media.replace("2026-01-25T20:00:00Z", "unknown"),
+      start,
+      start + 17000,
+    ),
+  ).toThrow();
+});
+
+test("the bridge uses the configured HA origin and keeps temporary streaming paths private", async () => {
+  const start = Date.now() - 8000;
+  const prefix = "/api/hls/" + "a".repeat(32) + "/";
+  const sent: string[] = [];
+  const downloads: string[] = [];
+  let mode: "ok" | "invalid" | "redirect" | "skew" | "warming" = "ok";
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req, listener) {
+      const path = new URL(req.url).pathname;
+      if (path === "/api/websocket" && listener.upgrade(req)) return;
+      if (req.headers.has("authorization"))
+        return new Response(null, { status: 400 });
+      downloads.push(path);
+      switch (path.slice(prefix.length)) {
+        case "master_playlist.m3u8":
+          return new Response("#EXTM3U\nplaylist.m3u8");
+        case "playlist.m3u8":
+          if (mode === "warming") {
+            mode = "ok";
+            return new Response(
+              '#EXTM3U\n#EXT-X-PART:DURATION=1.1,URI="./segment/0.0.m4s"',
+              { headers: { Date: new Date().toUTCString() } },
+            );
+          }
+          return new Response(
+            [
+              "#EXTM3U",
+              '#EXT-X-MAP:URI="init.mp4"',
+              "#EXT-X-PROGRAM-DATE-TIME:" + new Date(start).toISOString(),
+              "#EXTINF:8.0,",
+              "segment/1.m4s",
+            ].join("\n"),
+            {
+              headers: {
+                Date: new Date(
+                  Date.now() + (mode === "skew" ? 10000 : 0),
+                ).toUTCString(),
+              },
+            },
+          );
+        case "init.mp4":
+          return new Response("init");
+        case "segment/1.m4s":
+          return mode === "redirect"
+            ? Response.redirect(new URL("/unexpected", req.url))
+            : new Response("data");
+        default:
+          return new Response(null, { status: 404 });
+      }
+    },
+    websocket: {
+      open(socket) {
+        socket.send(JSON.stringify({ type: "auth_required" }));
+      },
+      message(socket, text) {
+        const message = JSON.parse(String(text));
+        sent.push(message.type);
+        if (message.type === "auth" && message.access_token === "test")
+          socket.send(JSON.stringify({ type: "auth_ok" }));
+        else if (
+          message.entity_id === "camera.fixture" &&
+          message.format === "hls"
+        )
+          socket.send(
+            JSON.stringify({
+              type: "result",
+              id: message.id,
+              success: true,
+              result: {
+                url:
+                  mode === "invalid"
+                    ? "/wrong/master_playlist.m3u8"
+                    : prefix + "master_playlist.m3u8",
+              },
+            }),
+          );
+        else socket.close();
+      },
+    },
+  });
+  const read = (after = start, wait = false) =>
+    cameraVideo(
+      { url: server.url.origin, token: "test" },
+      "camera.fixture",
+      after,
+      AbortSignal.timeout(4500),
+      wait,
+    );
+  try {
+    const video = await read();
+    expect(sent).toEqual(["auth", "camera/stream"]);
+    expect(video).toEqual({
+      start,
+      duration: 8000,
+      video: Buffer.from("initdata"),
+    });
+    expect(downloads).toHaveLength(4);
+    expect(await read(start + 1)).toBeUndefined();
+    expect(downloads).toHaveLength(6);
+    mode = "invalid";
+    await expect(read()).rejects.toThrow();
+    expect(downloads).toHaveLength(6);
+    mode = "skew";
+    // An ahead-of-time HA host can make an old recording look newly captured.
+    await expect(read(start - 1000)).rejects.toThrow();
+    expect(downloads.slice(6)).toEqual([
+      prefix + "master_playlist.m3u8",
+      prefix + "playlist.m3u8",
+    ]);
+    mode = "redirect";
+    await expect(read()).rejects.toThrow();
+    expect(downloads).not.toContain("/unexpected");
+    mode = "warming";
+    sent.length = 0;
+    downloads.length = 0;
+    expect(await read(start, true)).toEqual(video);
+    expect(sent).toEqual(["auth", "camera/stream"]);
+    expect(
+      downloads.filter((name) => name === prefix + "playlist.m3u8"),
+    ).toHaveLength(2);
+  } finally {
+    server.stop(true);
+  }
 });

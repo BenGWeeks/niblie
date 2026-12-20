@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { replayFrames, nextReplay } from "./replays";
-import { checkFrames } from "./sightings";
+import { checkFrames, videoBatch, streamOrSnapshots } from "./sightings";
 
 function colourFrame(colour: string) {
   const jpeg = Bun.spawnSync([
@@ -316,4 +316,185 @@ test("revoking capture after detection or before registration leaves no media", 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+function testMovie() {
+  const video = Bun.spawnSync([
+    "ffmpeg",
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "testsrc2=s=320x180:r=10:d=8",
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=d=8",
+    "-c:v",
+    "libx264",
+    "-threads",
+    "1",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "empty_moov+frag_keyframe+default_base_moof",
+    "-f",
+    "mp4",
+    "pipe:1",
+  ]);
+  expect(video.exitCode).toBe(0);
+  return (start: number) =>
+    new Response(new Uint8Array(video.stdout), {
+      headers: {
+        "content-type": "video/mp4",
+        "X-Niblie-Motion": "1",
+        "X-Niblie-Start": String(start),
+        "X-Niblie-Duration": "8000",
+      },
+    });
+}
+test("a full snapshot batch during warm-up does not displace the first eligible video", async () => {
+  const movie = testMovie();
+  const start = Date.now();
+  let count = 0;
+  const ready = Promise.withResolvers<Response>();
+  const request = async (path: string) => {
+    if (path.includes("video=1")) return ready.promise;
+    if (++count === 11) ready.resolve(movie(start + 3000));
+    return new Response("image", { headers: { "Content-Type": "image/jpeg" } });
+  };
+  const batches = await streamOrSnapshots("demo", start, request, () => true);
+  expect(count).toBeGreaterThan(10);
+  expect(batches).toHaveLength(1);
+  expect(batches?.[0].movie).toBeDefined();
+  expect(batches?.[0].frames).toHaveLength(8);
+}, 25000);
+
+test("motion saves all 80 camera frames, discards audio and respects opt-outs", async () => {
+  const movie = testMovie();
+  const dir = await mkdtemp(join(tmpdir(), "niblie-hls-"));
+  const start = Date.now() - 8000;
+  const next = async () => movie(start);
+  const saved: {
+    filename: string;
+    durationSeconds: number;
+    cameraEvents: string[];
+  }[] = [];
+  try {
+    expect(
+      await videoBatch(
+        "demo",
+        start,
+        async () => new Response(null, { status: 204 }),
+      ),
+    ).toBeUndefined();
+    await expect(videoBatch("demo", start + 1, next)).rejects.toThrow(
+      "Invalid live camera segment.",
+    );
+    await expect(
+      videoBatch("demo", start, async () => new Response("broken")),
+    ).rejects.toThrow("Invalid live camera segment.");
+    const batch = await videoBatch("demo", start, next);
+    if (!batch) throw Error("Missing segment.");
+    expect(batch.frames).toHaveLength(8);
+    expect(batch.motionAllowed).toBe(true);
+    expect(+batch.endedAt - +batch.startedAt).toBe(8000);
+    let allowed = false;
+    const run = () =>
+      checkFrames(
+        "demo",
+        batch.startedAt,
+        batch.frames,
+        async (url, options) => {
+          if (url.endsWith("sightings"))
+            return Response.json({
+              saved: true,
+              motion: allowed
+                ? { threshold: 0.01, minimumFrames: 2 }
+                : undefined,
+              signal: { at: start + 1000, kinds: ["vehicle"] },
+            });
+          saved.push(JSON.parse(options?.body as string));
+          return Response.json({ id: "test" });
+        },
+        async () => [],
+        dir,
+        batch.motionAllowed,
+        batch.endedAt,
+        undefined,
+        batch.movie,
+      );
+    await run();
+    expect(saved).toHaveLength(0);
+    expect(await readdir(dir)).toHaveLength(0);
+    allowed = true;
+    await run();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      durationSeconds: 8,
+      cameraEvents: ["vehicle"],
+    });
+    const file = join(dir, saved[0].filename);
+    const probe = Bun.spawnSync([
+      "ffprobe",
+      "-v",
+      "error",
+      "-count_frames",
+      "-show_entries",
+      "stream=codec_type,nb_read_frames",
+      "-of",
+      "json",
+      file,
+    ]);
+    expect(JSON.parse(probe.stdout.toString()).streams).toEqual([
+      { codec_type: "video", nb_read_frames: "80" },
+    ]);
+    const hashes = Bun.spawnSync([
+      "ffmpeg",
+      "-v",
+      "error",
+      "-i",
+      file,
+      "-f",
+      "framemd5",
+      "pipe:1",
+    ])
+      .stdout.toString()
+      .trim()
+      .split("\n")
+      .filter((l) => !l.startsWith("#"))
+      .map((l) => l.split(",").at(-1));
+    expect(new Set(hashes).size).toBe(80);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 15000);
+
+test("snapshot capture continues during a stalled stream and cancels on opt-out", async () => {
+  let enabled = true;
+  let pending: AbortSignal | null | undefined;
+  let snapshots = 0;
+  const request = async (path: string, init?: RequestInit) => {
+    if (path.includes("video=1")) {
+      pending = init?.signal;
+      return new Promise<Response>((_resolve, reject) =>
+        pending?.addEventListener("abort", () => reject(Error("stopped"))),
+      );
+    }
+    snapshots++;
+    enabled = false;
+    return new Response("image", { headers: { "Content-Type": "image/jpeg" } });
+  };
+  expect(
+    await streamOrSnapshots("demo", Date.now(), request, () => enabled),
+  ).toBeUndefined();
+  expect(snapshots).toBe(1);
+  expect(pending?.aborted).toBe(true);
+  expect(
+    await streamOrSnapshots("demo", Date.now(), request, () => enabled),
+  ).toBeUndefined();
+  expect(snapshots).toBe(1);
 });
