@@ -9,8 +9,8 @@ import {
   View,
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { useEvent } from "expo";
-import { VideoView, useVideoPlayer } from "expo-video";
+import { useEvent, useEventListener } from "expo";
+import { VideoView, useVideoPlayer, type VideoPlayer } from "expo-video";
 import {
   ArrowLeft,
   Maximize,
@@ -20,7 +20,12 @@ import {
   ZoomOut,
 } from "lucide-react-native";
 import { API_URL, type Recording } from "./api";
-import { playbackTime, scrubTime } from "./labels";
+import { playbackTime, canScrub, scrubAt, type ScrubTrack } from "./labels";
+
+// Expo exposes absolute seeking through its native player’s time setter.
+function seekPlayer(player: VideoPlayer, seconds: number) {
+  player.currentTime = seconds;
+}
 
 export function PlaybackMessage({
   message,
@@ -103,8 +108,44 @@ export function MomentPlayer({
     if (size && size.width > 0 && size.height > 0)
       onAspect?.(size.width / size.height);
   }, [size, onAspect]);
-  const progress = useEvent(player, "timeUpdate");
   const [scrub, setScrub] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const gesture = useRef<
+    | (ScrubTrack & {
+        resume: boolean;
+        original: number;
+        previewAt: number;
+      })
+    | null
+  >(null);
+  const seeking = useRef<{ target: number; at: number } | null>(null);
+  useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    if (gesture.current || !Number.isFinite(currentTime)) return;
+    const pending = seeking.current;
+    // A queued time update from before the seek can arrive after release.
+    if (
+      pending &&
+      Math.abs(currentTime - pending.target) > 0.5 &&
+      performance.now() - pending.at < 1500
+    )
+      return;
+    seeking.current = null;
+    setElapsed(currentTime);
+  });
+  function seek(target: number) {
+    seeking.current = { target, at: performance.now() };
+    setElapsed(target);
+    seekPlayer(player, target);
+  }
+  function finishScrub(pageX?: number) {
+    const drag = gesture.current;
+    if (!drag) return;
+    gesture.current = null;
+    const target = pageX === undefined ? drag.original : scrubAt(drag, pageX);
+    seek(target);
+    setScrub(null);
+    if (drag.resume && target < drag.duration) player.play();
+  }
   const [width, setWidth] = useState(0);
   const [bar, setBar] = useState({ width: 0, height: 0 });
   // Keep all actions available to people using screen readers. Wait for
@@ -144,11 +185,11 @@ export function MomentPlayer({
     Number.isFinite(player.duration) && player.duration > 0
       ? player.duration
       : clip.durationSeconds;
-  const current =
-    scrub ?? Math.min(duration, progress?.currentTime ?? player.currentTime);
+  const bounded = Math.min(duration, Math.max(0, scrub ?? elapsed));
+  const current = duration - bounded < 0.02 ? duration : bounded;
   const position = duration > 0 ? Math.max(0, current / duration) : 0;
   const time = playbackTime(current) + " / " + playbackTime(duration);
-  const enabled = status === "readyToPlay" && duration > 0 && width > 0;
+  const enabled = canScrub(status, player.duration, width);
   const control = {
     height: 44,
     width: 44,
@@ -265,9 +306,11 @@ export function MomentPlayer({
                 setHidden(false);
                 if (isPlaying) player.pause();
                 else {
-                  if (duration > 0 && player.currentTime >= duration - 0.05)
+                  if (duration > 0 && player.currentTime >= duration - 0.05) {
+                    seeking.current = null;
+                    setElapsed(0);
                     player.replay();
-                  else player.play();
+                  } else player.play();
                 }
               }}
             >
@@ -294,26 +337,56 @@ export function MomentPlayer({
               ]}
               onAccessibilityAction={({ nativeEvent }) => {
                 if (enabled)
-                  player.seekBy(
-                    nativeEvent.actionName === "increment" ? 1 : -1,
+                  seek(
+                    Math.min(
+                      duration,
+                      Math.max(
+                        0,
+                        current +
+                          (nativeEvent.actionName === "increment" ? 1 : -1),
+                      ),
+                    ),
                   );
               }}
               onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-              onStartShouldSetResponder={() => enabled}
-              onResponderGrant={(e) =>
-                setScrub(scrubTime(e.nativeEvent.locationX, width, duration))
+              onStartShouldSetResponder={(e) =>
+                enabled && e.nativeEvent.touches.length === 1
               }
-              onResponderMove={(e) =>
-                setScrub(scrubTime(e.nativeEvent.locationX, width, duration))
-              }
-              onResponderRelease={(e) => {
-                player.seekBy(
-                  scrubTime(e.nativeEvent.locationX, width, duration) -
-                    player.currentTime,
-                );
-                setScrub(null);
+              onResponderGrant={({ nativeEvent: e }) => {
+                const drag = {
+                  left: e.pageX - e.locationX,
+                  width,
+                  duration,
+                  resume: player.playing,
+                  original: player.currentTime,
+                  previewAt: 0,
+                };
+                gesture.current = drag;
+                setHidden(false);
+                player.pause();
+                setScrub(scrubAt(drag, e.pageX));
+                return true;
               }}
-              onResponderTerminate={() => setScrub(null)}
+              onResponderStart={(e) => {
+                if (e.nativeEvent.touches.length > 1) finishScrub();
+              }}
+              onResponderMove={({ nativeEvent: e }) => {
+                const drag = gesture.current;
+                if (!drag) return;
+                const target = scrubAt(drag, e.pageX);
+                setScrub(target);
+                // Move the thumb continuously, limiting decode work over a slow connection.
+                const now = performance.now();
+                if (
+                  now - drag.previewAt >= 125 &&
+                  canScrub(player.status, player.duration, drag.width)
+                ) {
+                  drag.previewAt = now;
+                  seekPlayer(player, target);
+                }
+              }}
+              onResponderRelease={({ nativeEvent: e }) => finishScrub(e.pageX)}
+              onResponderTerminate={() => finishScrub()}
               onResponderTerminationRequest={() => false}
               style={{
                 height: 44,

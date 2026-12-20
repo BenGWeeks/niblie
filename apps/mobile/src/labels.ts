@@ -35,10 +35,28 @@ export function playbackTime(seconds: number) {
 export function scrubTime(x: number, width: number, duration: number) {
   if (
     !Number.isFinite(x) ||
+    !Number.isFinite(width) ||
     !Number.isFinite(duration) ||
     width <= 0 ||
     duration <= 0
   )
     return 0;
   return Math.max(0, Math.min(duration, (x / width) * duration));
+}
+
+// Keep the drag anchored to the track that received the first touch.
+// Descendant positions and the thumb itself change during the gesture.
+export type ScrubTrack = { left: number; width: number; duration: number };
+export function scrubAt(track: ScrubTrack, pageX: number) {
+  return scrubTime(pageX - track.left, track.width, track.duration);
+}
+
+// Android returns to idle when the loaded clip reaches its last frame.
+export function canScrub(status: string, loadedSeconds: number, width: number) {
+  return (
+    (status === "readyToPlay" || status === "idle") &&
+    Number.isFinite(loadedSeconds) &&
+    loadedSeconds > 0 &&
+    width > 0
+  );
 }

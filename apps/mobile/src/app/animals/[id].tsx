@@ -1,15 +1,9 @@
+import { MediaScrollView } from "../../ZoomSurface";
 import { speciesLabel } from "../../../../web/src/lib/language";
 import { useTranslate } from "../../language";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import App from "../../../App";
 import { useDateFormats, type DateFormats } from "../../dates";
 import { validDay } from "../../calendar";
@@ -66,7 +60,7 @@ function Profile({ id }: { id: string }) {
   const confirmed = (visible?.length ?? 0) - suggestions;
   const details = profile.data;
   return (
-    <ScrollView
+    <MediaScrollView
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
@@ -206,7 +200,7 @@ function Profile({ id }: { id: string }) {
           />
         </>
       )}
-    </ScrollView>
+    </MediaScrollView>
   );
 }
 
