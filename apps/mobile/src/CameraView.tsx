@@ -10,6 +10,7 @@ import {
 import {
   AppState,
   BackHandler,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -83,7 +84,10 @@ export function CameraHost({
         }}
       />
       <SafeAreaView
-        style={ui.page}
+        style={[
+          ui.page,
+          !!camera && Platform.OS === "android" && styles.hidden,
+        ]}
         accessibilityElementsHidden={!!camera}
         importantForAccessibility={camera ? "no-hide-descendants" : "auto"}
         pointerEvents={camera ? "none" : "auto"}
@@ -491,6 +495,9 @@ function PreviewStatus({
 }
 
 const styles = StyleSheet.create({
+  // Keep the list mounted for Back, but remove its native controls while
+  // the player covers it. Android can still expose obscured tabs otherwise.
+  hidden: { display: "none" },
   preview: {
     width: "100%",
     aspectRatio: 16 / 9,
