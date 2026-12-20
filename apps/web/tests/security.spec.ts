@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
@@ -70,6 +71,25 @@ async function signInOwner(request: APIRequestContext, household: string) {
   expect(response.status(), await response.text()).toBe(200);
   return email;
 }
+// Hold an independent SQLite writer past the 250 ms busy timeout. The
+// caller verifies that one POST produces exactly one food and one sample.
+async function createFoodDuringCleanup(request: APIRequestContext) {
+  const cleanup = createClient({ url: "file:./data/test.db", timeout: 2000 });
+  try {
+    const lock = await cleanup.transaction("write");
+    const [response] = await Promise.all([
+      request.post("/api/v1/foods", {
+        headers: { Origin: origin },
+        data: { name: "Test biscuits", sampleGrams: 30, samplePieces: 133 },
+      }),
+      delay(400).then(() => lock.rollback()),
+    ]);
+    return response;
+  } finally {
+    cleanup.close();
+  }
+}
+
 async function enroll(request: APIRequestContext) {
   const response = await request.post("/api/auth/two-factor/enable", {
     headers: { Origin: origin },
@@ -406,10 +426,7 @@ test("2FA enrollment is required, households are isolated and sign-in requires t
     expect((await (await alice.get(petPath + "/notes")).json()).notes).toEqual(
       [],
     );
-    const foodResponse = await alice.post("/api/v1/foods", {
-      headers: { Origin: origin },
-      data: { name: "Test biscuits", sampleGrams: 30, samplePieces: 133 },
-    });
+    const foodResponse = await createFoodDuringCleanup(alice);
     expect(foodResponse.status()).toBe(201);
     const food = await foodResponse.json();
     expect(food.calibrationId).toBeTruthy();
@@ -634,10 +651,15 @@ test("2FA enrollment is required, households are isolated and sign-in requires t
       ).toBe(400);
     }
 
-    expect(
-      (await (await alice.get("/api/v1/foods")).json()).foods[0]
-        .calibrations[0],
-    ).toMatchObject({ sampleGrams: 30, samplePieces: 133 });
+    const savedFoods = (await (await alice.get("/api/v1/foods")).json()).foods;
+    expect(savedFoods).toHaveLength(1);
+    expect(savedFoods[0].id).toBe(food.foodId);
+    expect(savedFoods[0].calibrations).toHaveLength(1);
+    expect(savedFoods[0].calibrations[0]).toMatchObject({
+      id: food.calibrationId,
+      sampleGrams: 30,
+      samplePieces: 133,
+    });
     expect((await (await bob.get("/api/v1/foods")).json()).foods).toEqual([]);
     expect(
       (
