@@ -5,6 +5,10 @@ feeder's Currently feeding selector records a timestamped assignment to a food
 and its biscuit calibration. Foods can have different formulas and calibrations;
 changing one does not copy its measurements to another.
 
+Niblie saves a new food and its optional first biscuit sample together. If
+photo cleanup briefly holds the database lock, the server retries the same
+transaction with the same IDs. This never sends a feeder command.
+
 Upload front and label photos from desktop or mobile web. The server validates
 file bytes and size, keeps originals in private storage, and creates display
 previews without EXIF metadata. Packaging photos are served only to authenticated,
