@@ -306,9 +306,11 @@ export function MomentPlayer({
                 setHidden(false);
                 if (isPlaying) player.pause();
                 else {
-                  if (duration > 0 && player.currentTime >= duration - 0.05)
+                  if (duration > 0 && player.currentTime >= duration - 0.05) {
+                    seeking.current = null;
+                    setElapsed(0);
                     player.replay();
-                  else player.play();
+                  } else player.play();
                 }
               }}
             >
@@ -377,7 +379,7 @@ export function MomentPlayer({
                 const now = performance.now();
                 if (
                   now - drag.previewAt >= 125 &&
-                  player.status === "readyToPlay"
+                  canScrub(player.status, player.duration, drag.width)
                 ) {
                   drag.previewAt = now;
                   seekPlayer(player, target);

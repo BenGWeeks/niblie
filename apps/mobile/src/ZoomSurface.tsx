@@ -120,44 +120,53 @@ export function ZoomSurface({
         accessibilityRole="button"
         accessibilityLabel={label}
         onAccessibilityTap={toggle}
+        // Observe taps without taking one-finger drags from a scrolling page.
+        onTouchStart={({ nativeEvent: e }) => {
+          start.current =
+            e.touches.length === 1 ? { x: e.pageX, y: e.pageY } : null;
+        }}
+        onTouchMove={({ nativeEvent: e }) => {
+          const p = start.current;
+          if (
+            e.touches.length > 1 ||
+            (p && Math.hypot(e.pageX - p.x, e.pageY - p.y) > 8)
+          )
+            start.current = null;
+        }}
+        onTouchEnd={({ nativeEvent: e }) => {
+          const p = start.current;
+          start.current = null;
+          if (
+            p &&
+            !e.touches.length &&
+            Math.hypot(e.pageX - p.x, e.pageY - p.y) <= 8
+          )
+            toggle?.();
+        }}
+        onTouchCancel={() => {
+          start.current = null;
+        }}
         onStartShouldSetResponder={(e) =>
-          !!toggle || pinch.zoomed || e.nativeEvent.touches.length >= 2
+          pinch.zoomed || e.nativeEvent.touches.length >= 2
         }
         onMoveShouldSetResponder={(e) => e.nativeEvent.touches.length >= 2}
         onResponderGrant={(e) => {
-          const { pageX: x, pageY: y } = e.nativeEvent;
-          start.current = { x, y };
           pinch.touch(e, true);
-          // Android's parent ScrollView can otherwise take the first
-          // vertical move before JS gets a chance to reject termination.
+          // Hold the native scroll view still only for a pinch or zoomed pan.
           return true;
         }}
         onResponderStart={(e) => {
-          if (e.nativeEvent.touches.length > 1) start.current = null;
           pinch.touch(e);
         }}
-        // A modal parent can claim the responder as the second finger lands.
-        onResponderTerminationRequest={(e) =>
-          e.nativeEvent.touches.length < 2 && !pinch.owned()
-        }
         onResponderMove={(e) => {
-          const p = start.current;
           pinch.touch(e);
-          if (
-            e.nativeEvent.touches.length > 1 ||
-            (p &&
-              Math.hypot(e.nativeEvent.pageX - p.x, e.nativeEvent.pageY - p.y) >
-                8)
-          )
-            start.current = null;
         }}
         onResponderEnd={(e) => {
           pinch.touch(e);
         }}
-        onResponderRelease={() => {
-          if (start.current) toggle?.();
-          start.current = null;
-        }}
+        onResponderTerminationRequest={(e) =>
+          e.nativeEvent.touches.length < 2 && !pinch.owned()
+        }
         onResponderTerminate={() => {
           start.current = null;
         }}
