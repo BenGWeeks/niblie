@@ -399,13 +399,12 @@ export function NotificationSettings() {
           alignSelf: "center",
         }}
         refreshControl={
-          dirty || saving ? undefined : (
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void refresh()}
-              tintColor="#346550"
-            />
-          )
+          <RefreshControl
+            enabled={!dirty && !saving}
+            refreshing={refreshing}
+            onRefresh={() => void refresh()}
+            tintColor="#346550"
+          />
         }
       >
         <Text accessibilityRole="header" style={[ui.title, { fontSize: 26 }]}>

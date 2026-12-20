@@ -192,6 +192,7 @@ export function checkLocalPhone() {
       content: {
         title: "Niblie",
         body: "You have new updates. Open Niblie to review them.",
+        data: { screen: "notifications" },
         sound: "default",
       },
       trigger: Platform.OS === "android" ? { channelId: channel } : null,

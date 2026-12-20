@@ -213,7 +213,10 @@ export function AITraining({
       ) : (
         <>
           <p className="training-queue-count" role="status">
-            {remaining} {remaining === 1 ? "guess" : "guesses"} waiting
+            {remaining} {remaining === 1 ? "guess" : "guesses"}{" "}
+            {skipped.length || before
+              ? "left this session. Skipped clips stay in the queue."
+              : "waiting"}
           </p>
           <div className="training-review">
             <div

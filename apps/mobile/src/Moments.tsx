@@ -226,7 +226,15 @@ function ReviewQueue({
             gap: 10,
           }}
         >
-          <Text style={[ui.title, { flex: 1 }]}>{remaining} waiting</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={ui.title} accessibilityLiveRegion="polite">
+              {remaining}{" "}
+              {skipped.length || before ? "left this session" : "waiting"}
+            </Text>
+            {!!(skipped.length || before) && (
+              <Text style={ui.muted}>Skipped clips stay in the queue.</Text>
+            )}
+          </View>
           <Action title="Close" disabled={busy} onPress={close} />
         </View>
         {!!notice && (

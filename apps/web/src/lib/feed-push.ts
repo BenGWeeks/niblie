@@ -130,6 +130,7 @@ export async function checkFeedAlerts(now = new Date(), send = fetch) {
             ? "Check the feeder and food supply. Open Niblie for details."
             : "A new moment matches your alerts. Open Niblie to review it.",
           channelId: "feeding",
+          data: { screen: "notifications" },
           ttl: 3600,
         }),
       });
