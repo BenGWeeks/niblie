@@ -7,7 +7,7 @@
     "icon": "./assets/niblie-cat-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "buildNumber": "4",
+      "buildNumber": "5",
       "supportsTablet": true,
       "bundleIdentifier": "org.niblie.app",
       "infoPlist": {
@@ -21,7 +21,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "org.niblie.app",
-      "versionCode": 4
+      "versionCode": 5
     },
     "web": {
       "favicon": "./assets/niblie-cat-icon.png"

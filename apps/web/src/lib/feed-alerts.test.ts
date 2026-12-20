@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { nextFailures, quietNow } from "./feed-alerts";
+import { feedAlertId } from "./feed-banners";
 import { notificationInput } from "./notification-preferences";
 const now = new Date("2026-01-28T08:05:00Z");
 const since = new Date("2026-01-28T07:00:00Z");
@@ -73,6 +74,33 @@ test("two genuine scheduled failures at the same hour on different days each ale
     nextFailures([next], first.seen, since, new Date("2026-01-29T08:05:00Z"))
       .failures,
   ).toEqual([next]);
+});
+
+test("dismissals follow one receipt and new evidence brings an alert back", () => {
+  const check = {
+    deviceId: report.deviceId,
+    name: report.name,
+    id: "first",
+    requestedAt: report.capturedAt,
+    summary: "Empty hopper test · cycle unconfirmed",
+  };
+  const id = feedAlertId(check);
+  expect(feedAlertId({ ...check, name: "Renamed" })).toBe(id);
+  expect(feedAlertId({ ...check, id: "second" })).not.toBe(id);
+  expect(
+    feedAlertId({
+      ...check,
+      summary: "Empty hopper test · 1 cycle reported late",
+    }),
+  ).not.toBe(id);
+  expect(feedAlertId(report)).not.toBe(id);
+  expect(feedAlertId({ ...report, name: "Renamed" })).toBe(feedAlertId(report));
+  expect(feedAlertId({ ...report, deviceId: "two" })).not.toBe(
+    feedAlertId(report),
+  );
+  expect(
+    feedAlertId({ ...report, capturedAt: "2026-01-29T08:01:00Z" }),
+  ).not.toBe(feedAlertId(report));
 });
 
 test("quiet hours respect local time overnight", () => {

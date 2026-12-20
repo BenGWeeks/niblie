@@ -1,6 +1,13 @@
 import { useSubmission } from "./resource";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, Platform, Text, View } from "react-native";
+import {
+  AppState,
+  Linking,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import Constants from "expo-constants";
 import {
   AndroidImportance,
@@ -11,8 +18,11 @@ import {
   setNotificationChannelAsync,
   setNotificationHandler,
 } from "expo-notifications";
-import { request } from "./api";
-import type { FeedCheck, FeedReport } from "../../web/src/lib/manual-feed";
+import { ApiError, request } from "./api";
+import {
+  feedAlertTitle,
+  type FeedBanners,
+} from "../../web/src/lib/manual-feed";
 import type { DateFormats } from "./dates";
 import { Action, ui, WebLink } from "./ui";
 
@@ -25,9 +35,7 @@ setNotificationHandler({
   }),
 });
 
-type State = {
-  checks?: FeedCheck[];
-  alerts: FeedReport[];
+type State = FeedBanners & {
   ready: boolean;
   subscribed: boolean;
 };
@@ -44,6 +52,44 @@ const alertStyle = [
   { backgroundColor: "#fff1ed", borderLeftWidth: 4, borderColor: "#b93830" },
 ];
 const alertTitle = [ui.title, { color: "#902b25" }];
+const actions = [ui.row, { justifyContent: "space-between" as const }];
+
+function AlertAction({
+  title,
+  name,
+  disabled,
+  onPress,
+}: {
+  title: "Dismiss" | "Undo" | "Restore";
+  name: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        title === "Undo" ? "Undo dismissal" : title + " alert for " + name
+      }
+      accessibilityHint={
+        title === "Dismiss"
+          ? "Hides this alert for your account only"
+          : undefined
+      }
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        minWidth: 44,
+        justifyContent: "center",
+        paddingHorizontal: 6,
+        opacity: pressed || disabled ? 0.55 : 1,
+      })}
+    >
+      <Text style={ui.link}>{title}</Text>
+    </Pressable>
+  );
+}
 
 async function permission(): Promise<Permission> {
   const status = await getPermissionsAsync();
@@ -94,6 +140,8 @@ export function FeedingAlerts({
   const [quiet, setQuiet] = useState<Quiet>();
   const [access, setAccess] = useState<Permission>("unknown");
   const [message, setMessage] = useState("");
+  const [bannerError, setBannerError] = useState("");
+  const [undo, setUndo] = useState<string>();
   const [failed, setFailed] = useState(false);
   const { busy, begin, finish } = useSubmission();
   const generation = useRef(0);
@@ -101,17 +149,21 @@ export function FeedingAlerts({
     const id = ++generation.current;
     const [state, prefs, phone] = await Promise.all([
       request<State>(path).catch(() => null),
-      request<{ preferences: Quiet }>(
-        "/api/v1/notifications/preferences",
-      ).catch(() => null),
-      permission().catch(() => "unknown" as const),
+      settings
+        ? request<{ preferences: Quiet }>(
+            "/api/v1/notifications/preferences",
+          ).catch(() => null)
+        : null,
+      settings
+        ? permission().catch(() => "unknown" as const)
+        : ("unknown" as const),
     ]);
     if (id !== generation.current) return;
     setFailed(!state);
     setData(state ?? undefined);
     setAccess(phone);
     setQuiet(prefs?.preferences);
-  }, []);
+  }, [settings]);
   useEffect(() => {
     const first = setTimeout(() => void refresh(), 0);
     const listener = AppState.addEventListener("change", (state) => {
@@ -126,6 +178,37 @@ export function FeedingAlerts({
       listener.remove();
     };
   }, [refresh, revision]);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(undefined), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+
+  async function changeBanner(alertId: string, dismissed: boolean) {
+    if (!begin()) return;
+    setBannerError("");
+    try {
+      const banners = await request<FeedBanners>(path, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alertId, dismissed }),
+      });
+      // A poll started before the change must not put the old banner back.
+      generation.current++;
+      setData((previous) => previous && { ...previous, ...banners });
+      setFailed(false);
+      setUndo(dismissed ? alertId : undefined);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setBannerError("The report has changed. Check the latest alerts.");
+        await refresh();
+      } else {
+        setBannerError("Couldn’t update this alert. Try again.");
+      }
+    } finally {
+      finish();
+    }
+  }
   async function toggle(remove: boolean) {
     if (!begin()) return;
     setMessage("");
@@ -153,49 +236,74 @@ export function FeedingAlerts({
       <Text style={ui.muted}>Checking feeding reports…</Text>
     );
   const enabled = data.ready && data.subscribed && access === "allowed";
+  const lastDismissed = data.dismissed?.find((r) => r.alertId === undo);
   return (
     <>
-      {data.checks?.map((check) => (
-        <View key={check.id} accessibilityRole="alert" style={alertStyle}>
-          <Text style={alertTitle}>
-            {check.name} · {check.summary}
+      {!!bannerError && (
+        <Text accessibilityRole="alert" style={ui.error}>
+          {bannerError}
+        </Text>
+      )}
+      {lastDismissed && (
+        <View style={actions}>
+          <Text accessibilityLiveRegion="polite" style={ui.muted}>
+            Alert dismissed for you.
           </Text>
-          <Text>
-            Manual feed requested {formats.dateTime(check.requestedAt)}. Check
-            the feeder and bowl before sending more.
-          </Text>
-          <WebLink
-            path={"/app/devices/" + check.deviceId}
-            title="View feeder"
+          <AlertAction
+            title="Undo"
+            name={lastDismissed.name}
+            disabled={busy}
+            onPress={() => void changeBanner(lastDismissed.alertId, false)}
           />
         </View>
-      ))}
-      {data.alerts.map((alert) => (
-        <View key={alert.deviceId} accessibilityRole="alert" style={alertStyle}>
-          <Text style={alertTitle}>
-            {alert.output
-              ? alert.name + " · " + alert.output.summary
-              : alert.name + " reported a failed feed"}
-          </Text>
-          <Text>
-            {alert.output
-              ? "Check the bowl and feeder."
-              : "Scheduled feed · " +
-                formats.wallTime(alert.time) +
-                ". Check the feeder and food supply."}
-          </Text>
-          <Text style={ui.muted}>
-            {alert.capturedAt
-              ? (alert.output ? "Reported locally " : "Saved report from ") +
-                formats.dateTime(alert.capturedAt)
-              : "Last report time unknown"}
-          </Text>
-          <WebLink
-            path={"/app/devices/" + alert.deviceId}
-            title="View feeder"
-          />
-        </View>
-      ))}
+      )}
+      {[...(data.checks ?? []), ...data.alerts].map((report) => {
+        const { alertId, deviceId, name } = report;
+        return (
+          <View
+            key={alertId ?? ("id" in report ? report.id : deviceId)}
+            accessibilityRole="alert"
+            style={alertStyle}
+          >
+            <Text style={alertTitle}>
+              {feedAlertTitle(report, formats.wallTime)}
+            </Text>
+            {"requestedAt" in report ? (
+              <Text>
+                Manual feed requested {formats.dateTime(report.requestedAt)}.
+                Check the feeder and bowl before sending more.
+              </Text>
+            ) : (
+              <>
+                <Text>
+                  {report.output
+                    ? "Check the bowl and feeder."
+                    : "Check the feeder and food supply."}
+                </Text>
+                <Text style={ui.muted}>
+                  {report.capturedAt
+                    ? (report.output
+                        ? "Reported locally "
+                        : "Saved report from ") +
+                      formats.dateTime(report.capturedAt)
+                    : "Last report time unknown"}
+                </Text>
+              </>
+            )}
+            <View style={actions}>
+              <WebLink path={"/app/devices/" + deviceId} title="View feeder" />
+              {alertId && (
+                <AlertAction
+                  title="Dismiss"
+                  name={name}
+                  disabled={busy}
+                  onPress={() => void changeBanner(alertId, true)}
+                />
+              )}
+            </View>
+          </View>
+        );
+      })}
       {settings && (
         <View style={ui.card}>
           <Text style={ui.title}>Feeding alerts</Text>
@@ -266,6 +374,36 @@ export function FeedingAlerts({
             </Text>
           )}
           <WebLink title="Notification settings" path="/app/notifications" />
+        </View>
+      )}
+      {settings && !!data.dismissed?.length && (
+        <View style={ui.card}>
+          <Text style={ui.title}>Dismissed alerts</Text>
+          <Text style={ui.muted}>
+            Hidden for you only. Any required bowl checks still apply.
+          </Text>
+          {data.dismissed.map((report) => {
+            const at =
+              "requestedAt" in report ? report.requestedAt : report.capturedAt;
+            return (
+              <View key={report.alertId}>
+                <Text style={[ui.actionText, { textAlign: "left" }]}>
+                  {feedAlertTitle(report, formats.wallTime)}
+                </Text>
+                <View style={actions}>
+                  <Text style={ui.muted}>
+                    {at ? formats.dateTime(at) : "Time unknown"}
+                  </Text>
+                  <AlertAction
+                    title="Restore"
+                    name={report.name}
+                    disabled={busy}
+                    onPress={() => void changeBanner(report.alertId, false)}
+                  />
+                </View>
+              </View>
+            );
+          })}
         </View>
       )}
     </>

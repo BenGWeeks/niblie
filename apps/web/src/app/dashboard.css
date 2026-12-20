@@ -75,6 +75,32 @@
 .household-alerts .feed-warning {
   margin: 0;
 }
+.feed-warning-actions,
+.dismissed-feed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 14px;
+}
+.feed-warning-actions > .button {
+  margin: 0;
+  min-height: 44px;
+}
+.feed-warning-actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dismissed-feed {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.dismissed-feed p {
+  margin: 4px 0 0;
+}
 .reading-time time {
   font-variant-numeric: tabular-nums;
 }

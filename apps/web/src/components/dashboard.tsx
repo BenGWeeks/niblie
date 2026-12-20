@@ -47,6 +47,7 @@ import { DeviceHelp } from "./device-help";
 import { AccountMenu } from "./account-menu";
 import { SettingsTabs } from "./settings-tabs";
 import { TodayDashboard } from "./today-dashboard";
+import { FeedingWarnings } from "./feeding-warnings";
 import { HomeAssistantSettings } from "./home-assistant-settings";
 import {
   CameraBattery,
@@ -529,6 +530,7 @@ export function Dashboard({
                 <>
                   {(view === "devices" || view === "cameras") && (
                     <section className="device-section" aria-label={title}>
+                      {!demo && view === "devices" && <FeedingWarnings />}
                       <div className="devices-grid">
                         {shownDevices.map((d, index) => (
                           <article

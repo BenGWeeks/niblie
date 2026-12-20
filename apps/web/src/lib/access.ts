@@ -28,6 +28,7 @@ export async function household(headers: Headers) {
   return {
     ...current,
     householdId: membership.organizationId,
+    memberId: membership.id,
     role: membership.role,
   };
 }

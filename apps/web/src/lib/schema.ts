@@ -1,5 +1,6 @@
 import {
   index,
+  primaryKey,
   sqliteTable,
   text,
   integer,
@@ -318,6 +319,19 @@ export const foodPhotoCleanup = sqliteTable("food_photo_cleanup", {
  attempts:integer("attempts").notNull().default(0),
  lastAttemptAt:integer("last_attempt_at",{mode:"timestamp_ms"}),
 });
+
+// Each device has one current scheduled report and can have one pending
+// manual check. Dismissal belongs to a membership, never to the feeder.
+export const feedAlertDismissals = sqliteTable(
+  "feed_alert_dismissal",
+  {
+    memberId: text("member_id").notNull().references(() => member.id, { onDelete: "cascade" }),
+    deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["manual", "scheduled"] }).notNull(),
+    alertId: text("alert_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.deviceId, t.kind] })],
+);
 
 export const feedSubscriptions = sqliteTable("feed_subscription", {
   sessionId: text("session_id").primaryKey().references(() => session.id, {onDelete:"cascade"}),

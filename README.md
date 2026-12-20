@@ -79,6 +79,13 @@ A dated local report can replace an older saved failure. A manual feed or
 a lost connection cannot clear a scheduled warning. Old water readings show
 their date so you can tell when the fountain last reported.
 
+Choose **Dismiss** on Home or Devices to hide a single feeding alert across
+your signed-in devices. Use **Undo** straight away, or **Restore** under
+**Settings → Dismissed alerts** on mobile or **Notifications → Dismissed alerts**
+on the web while the report is current. Other household members still see it.
+New reports can alert you again. Dismissing leaves the feed history, required
+bowl checks and phone notification preferences unchanged.
+
 [Phone alerts](docs/bridge.md#failed-feed-alerts) require a push-enabled mobile
 build and server configuration. Delivery is off by default. Enable feeding
 alerts on each phone and grant notification permission. Quiet hours use your

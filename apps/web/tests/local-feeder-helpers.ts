@@ -301,15 +301,21 @@ export async function checkLocalFeeder(
     });
     for (const secret of [target, token, url, "sensitive-event-id"])
       expect(await monitored.text()).not.toContain(secret);
-    const scheduleAlerts = async (user = owner) => {
-      const response = await user.get("/api/v1/notifications/feeding");
+    const alertsPath = "/api/v1/notifications/feeding";
+    const readBanners = async (user = owner) => {
+      const response = await user.get(alertsPath);
       expect(response.status()).toBe(200);
+      expect(response.headers()["cache-control"]).toContain("no-store");
       for (const secret of [target, token, url, "sensitive-event-id"])
         expect(await response.text()).not.toContain(secret);
-      return (await response.json()).alerts.filter(
+      return response.json();
+    };
+    const changeBanner = (alertId: string, dismissed: boolean, user = owner) =>
+      user.patch(alertsPath, { headers, data: { alertId, dismissed } });
+    const scheduleAlerts = async (user = owner) =>
+      (await readBanners(user)).alerts.filter(
         (a: { deviceId: string }) => a.deviceId === deviceId,
       );
-    };
     const shortFeed = {
       name: "Meadow feeder",
       capturedAt: row.state,
@@ -322,6 +328,31 @@ export async function checkLocalFeeder(
     };
     expect(await scheduleAlerts()).toMatchObject([shortFeed]);
     expect(await scheduleAlerts(visitor)).toEqual([]);
+    const [{ alertId }] = await scheduleAlerts();
+    expect(alertId).toMatch(/^[a-f0-9]{64}$/);
+    expect((await changeBanner(alertId, true, visitor)).status()).toBe(409);
+    expect(
+      (
+        await owner.patch(alertsPath, {
+          headers: { Origin: "https://untrusted.example" },
+          data: { alertId, dismissed: true },
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await owner.patch(alertsPath, {
+          headers,
+          data: { alertId, dismissed: true, memberId: "another" },
+        })
+      ).status(),
+    ).toBe(400);
+    expect((await changeBanner(alertId, true)).status()).toBe(200);
+    expect((await changeBanner(alertId, true)).status()).toBe(200);
+    expect(await scheduleAlerts()).toEqual([]);
+    expect((await readBanners()).dismissed).toMatchObject([shortFeed]);
+    expect((await readBanners(visitor)).dismissed).toEqual([]);
+    // A hidden banner must leave the feeder's actual status visible.
     const firstFeed = { ...row };
     await page.goto(origin + "/app/devices/" + deviceId);
     await expect(
@@ -365,6 +396,8 @@ export async function checkLocalFeeder(
     await lockedPanel.getByRole("button", { name: "Refresh status" }).click();
     await expect(detail.locator("summary")).toContainText("Offline");
     await expect(detail).not.toContainText("Scheduled");
+    expect(await scheduleAlerts()).toEqual([]);
+    expect((await changeBanner(alertId, false)).status()).toBe(200);
     expect(await scheduleAlerts()).toMatchObject([shortFeed]);
     // An unrelated feed, a retransmission, a delayed result and an
     // incomplete result must not clear a previously observed failure.
@@ -385,6 +418,17 @@ export async function checkLocalFeeder(
       row = { ...later, ...patch };
       expect(await scheduleAlerts()).toMatchObject([shortFeed]);
     }
+    expect((await changeBanner(alertId, true)).status()).toBe(200);
+    row = {
+      ...firstFeed,
+      state: new Date(now - 10000).toISOString(),
+      message: "distinct-failure",
+    };
+    expect(await scheduleAlerts()).toMatchObject([
+      { ...shortFeed, capturedAt: row.state },
+    ]);
+    expect((await readBanners()).dismissed).toEqual([]);
+    expect((await changeBanner(alertId, true)).status()).toBe(409);
     await write({ homeAssistantDeviceId: "c".repeat(32) });
     expect(await scheduleAlerts()).toEqual([]);
     await write();
@@ -591,8 +635,7 @@ export async function checkLocalFeeder(
       status: "short",
     });
     expect(commands).toHaveLength(2);
-    const pending = async () =>
-      (await (await owner.get("/api/v1/notifications/feeding")).json()).checks;
+    const pending = async () => (await readBanners()).checks;
     expect(await pending()).toMatchObject([
       {
         id: partial.id,
@@ -600,14 +643,50 @@ export async function checkLocalFeeder(
         summary: "Short feed · 1 of 2 portions reported",
       },
     ]);
-    // A partial report remains visible on Home and on the device until an
-    // adult explicitly acknowledges the physical check.
+    // Hide, undo and restore the same check on different surfaces. None
+    // of these actions can clear the safety hold or affect another member.
     await page.goto(origin + "/app");
     const warnings = page.getByRole("region", { name: "Household alerts" });
     await expect(warnings).toContainText(
       "Short feed · 1 of 2 portions reported",
     );
+    const dismiss = warnings.getByRole("button", {
+      name: "Dismiss alert for Meadow feeder",
+    });
+    await dismiss.click();
+    await expect(warnings.getByRole("alert")).toHaveCount(0);
+    await warnings.getByRole("button", { name: "Undo" }).click();
+    await expect(dismiss).toBeVisible();
+    await dismiss.click();
+    await expect(warnings.getByRole("button", { name: "Undo" })).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".day-navigation")).toBeVisible();
+    await expect(warnings).toHaveCount(0);
+    expect(await pending()).toEqual([]);
+    expect((await readBanners(visitor)).checks).toMatchObject([
+      { id: partial.id },
+    ]);
+    const [{ alertId: manualId }] = (await readBanners()).dismissed;
+    expect((await (await owner.get(path)).json()).history[0]).toMatchObject({
+      id: partial.id,
+      needsCheck: true,
+      checkedAt: null,
+    });
+    expect((await post({ action: "review", portions: 1 })).status()).toBe(409);
+    expect(commands).toHaveLength(2);
+    await page.goto(origin + "/app/notifications");
+    const restore = page.getByRole("button", {
+      name: "Restore alert for Meadow feeder",
+    });
+    await restore.click();
+    await expect(restore).toHaveCount(0);
+    await page.goto(origin + "/app/devices");
+    await expect(dismiss).toBeVisible();
+    await dismiss.click();
+    await expect(warnings.getByRole("button", { name: "Undo" })).toBeVisible();
+    await warnings.getByRole("button", { name: "Undo" }).click();
     await warnings.getByRole("link", { name: "View feeder" }).click();
+    expect((await changeBanner(manualId, true)).status()).toBe(200);
     await expect(
       control.getByRole("button", { name: "Review feed" }),
     ).toHaveCount(0);
@@ -629,6 +708,8 @@ export async function checkLocalFeeder(
     expect(commands).toHaveLength(2);
     await page.close();
     expect(await pending()).toEqual([]);
+    expect((await readBanners()).dismissed).toEqual([]);
+    expect((await changeBanner(manualId, false)).status()).toBe(409);
     scenario = "disconnect";
     const lost = await review();
     const unknown = await post(lost);
@@ -637,6 +718,7 @@ export async function checkLocalFeeder(
       needsCheck: true,
       reportedPortions: null,
     });
+    expect(await pending()).toMatchObject([{ id: lost.id }]);
     await advance();
     expect((await post({ action: "review", portions: 1 })).status()).toBe(409);
     expect((await post(lost)).status()).toBe(200);

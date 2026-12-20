@@ -68,6 +68,24 @@ export type FeedCheck = Pick<
   "deviceId" | "id" | "requestedAt" | "summary"
 > & { name: string };
 
+// Older servers return visible reports without an alert ID. Only offer
+// dismissal for a specific report identified by the server.
+export type FeedBanners = {
+  checks?: (FeedCheck & { alertId?: string })[];
+  alerts: (FeedReport & { alertId?: string })[];
+  dismissed?: ((FeedCheck | FeedReport) & { alertId: string })[];
+};
+
+export function feedAlertTitle(
+  report: FeedCheck | Pick<FeedReport, "name" | "time" | "output">,
+  wallTime: (value: string) => string = (time) => time,
+) {
+  const summary = "requestedAt" in report
+    ? report.summary
+    : report.output?.summary ?? wallTime(report.time) + " feed reported failed";
+  return report.name + " · " + summary;
+}
+
 // A privacy-safe reading of the paired output entity. checkedAt is when
 // Home Assistant was queried, never a fabricated device heartbeat.
 export type FeedLink = {

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Bell, BellOff, Clock3, Utensils } from "lucide-react";
 import useSWR from "swr";
 import { Button } from "./ui/button";
+import { FeedingWarnings } from "./feeding-warnings";
 import type { NotificationPreferences } from "@/lib/notification-preferences";
 
 const path = "/api/v1/notifications/preferences";
@@ -252,6 +253,7 @@ function PreferencesForm({
           </Button>
         </div>
       </form>
+      <FeedingWarnings showDismissed />
     </section>
   );
 }

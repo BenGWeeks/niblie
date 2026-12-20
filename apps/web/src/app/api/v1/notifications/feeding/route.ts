@@ -4,16 +4,15 @@ import { apiError, household, HttpError, sameOrigin } from "@/lib/access";
 import { db } from "@/lib/db";
 import { feedSubscriptions, userPreferences } from "@/lib/schema";
 import { householdReports } from "@/lib/feed-history";
+import { feedBanners } from "@/lib/feed-banners";
 import { nextFailures } from "@/lib/feed-alerts";
 import { notificationInput } from "@/lib/notification-preferences";
-
+const privateResponse = { headers: { "Cache-Control": "private, no-store" } };
 
 export async function GET(request: Request) {
   try {
     const ctx = await household(request.headers);
-    const reports = await householdReports(ctx.householdId);
-    const alerts = reports.filter(r => "status" in r && r.status === "failed");
-    const checks = reports.filter(r => "requestedAt" in r);
+    const banners = await feedBanners(ctx);
     const ready = process.env.NIBLIE_PUSH_CONFIGURED === "true";
     let subscribed = false;
     if (ready) {
@@ -22,7 +21,21 @@ export async function GET(request: Request) {
         .where(and(eq(feedSubscriptions.sessionId, ctx.session.id), eq(feedSubscriptions.householdId, ctx.householdId)));
       subscribed = !!row?.settings && notificationInput.parse(JSON.parse(row.settings)).feedingProblem;
     }
-    return Response.json({ alerts, checks, ready, subscribed }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ ...banners, ready, subscribed }, privateResponse);
+  } catch (error) { return apiError(error); }
+}
+
+// Hiding an in-app banner never acknowledges a physical bowl check or
+// changes anyone's phone notification subscription.
+export async function PATCH(request: Request) {
+  try {
+    sameOrigin(request);
+    const ctx = await household(request.headers);
+    const change = z.object({
+      alertId: z.string().regex(/^[a-f0-9]{64}$/),
+      dismissed: z.boolean(),
+    }).strict().parse(await request.json().catch(() => null));
+    return Response.json(await feedBanners(ctx, change), privateResponse);
   } catch (error) { return apiError(error); }
 }
 
