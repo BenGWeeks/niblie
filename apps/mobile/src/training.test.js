@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   canScrub,
   playbackTime,
   reviewExpectation,
   scrubAt,
+  scrubPreview,
   scrubTime,
 } from "./labels";
 
@@ -73,4 +75,28 @@ test("an ended Android clip can seek back, unlike a player without media", () =>
   expect(canScrub("error", 12, 180)).toBe(false);
   expect(canScrub("loading", 12, 180)).toBe(false);
   expect(canScrub("readyToPlay", 12, 0)).toBe(false);
+});
+
+test("a stationary press seeks immediately and a paused drag shows its latest frame", async () => {
+  const seeks = [];
+  const preview = scrubPreview((target) => seeks.push(target));
+  preview.move(11);
+  expect(seeks).toEqual([11]);
+  preview.move(7);
+  preview.move(0);
+  expect(seeks).toEqual([11]);
+  await delay(170);
+  expect(seeks).toEqual([11, 0]);
+  preview.cancel();
+});
+
+test("a delayed preview cannot overwrite a release or a cancelled drag", async () => {
+  const seeks = [];
+  const preview = scrubPreview((target) => seeks.push(target));
+  preview.move(3);
+  preview.move(6);
+  preview.cancel();
+  seeks.push(10);
+  await delay(170);
+  expect(seeks).toEqual([3, 10]);
 });
