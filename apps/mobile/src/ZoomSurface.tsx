@@ -93,12 +93,14 @@ export function ZoomSurface({
   children,
   toggle,
   label,
-  topInset = 0,
+  topRight,
+  rightInset = 10,
 }: {
   children: ReactNode;
   toggle?: () => void;
   label?: string;
-  topInset?: number;
+  topRight?: ReactNode;
+  rightInset?: number;
 }) {
   const pinch = usePinchZoom();
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -128,13 +130,18 @@ export function ZoomSurface({
           pinch.touch(e, true);
         }}
         onResponderStart={(e) => {
+          if (e.nativeEvent.touches.length > 1) start.current = null;
           pinch.touch(e);
         }}
-        onResponderTerminationRequest={() => !pinch.owned()}
+        // A modal parent can claim the responder as the second finger lands.
+        onResponderTerminationRequest={(e) =>
+          e.nativeEvent.touches.length < 2 && !pinch.owned()
+        }
         onResponderMove={(e) => {
           const p = start.current;
+          pinch.touch(e);
           if (
-            pinch.touch(e) ||
+            e.nativeEvent.touches.length > 1 ||
             (p &&
               Math.hypot(e.nativeEvent.pageX - p.x, e.nativeEvent.pageY - p.y) >
                 8)
@@ -145,16 +152,20 @@ export function ZoomSurface({
           pinch.touch(e);
         }}
         onResponderRelease={() => {
-          if (start.current && !pinch.owned()) toggle?.();
+          if (start.current) toggle?.();
           start.current = null;
         }}
         onResponderTerminate={() => {
           start.current = null;
         }}
       />
-      {pinch.zoomed && (
-        <View style={[s.badge, { top: 8 + topInset }]}>
-          <ZoomReset zoom={pinch.zoom} reset={pinch.reset} />
+      {(pinch.zoomed || topRight) && (
+        <View style={{ position: "absolute", top: 8, right: rightInset }}>
+          {pinch.zoomed ? (
+            <ZoomReset zoom={pinch.zoom} reset={pinch.reset} />
+          ) : (
+            topRight
+          )}
         </View>
       )}
     </View>
@@ -164,7 +175,6 @@ export function ZoomSurface({
 const s = StyleSheet.create({
   area: { width: "100%", height: "100%", overflow: "hidden" },
   layer: { position: "absolute" },
-  badge: { position: "absolute", alignSelf: "center" },
   reset: {
     flexDirection: "row",
     alignItems: "center",

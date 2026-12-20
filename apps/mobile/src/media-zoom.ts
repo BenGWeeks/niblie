@@ -44,3 +44,23 @@ export function zoomBox(rect: Box, zoom: Zoom): Box {
     height: axis(rect.height),
   };
 }
+
+// Draw the visible part of the subject even if a pinch takes the boundaries
+// beyond the screen. Do not suggest a pet in a completely unrelated region.
+export function visibleOutline(rect: Box, zoom: Zoom): Box | undefined {
+  if (zoom.scale === 1) return rect;
+  const frame = zoomBox(rect, zoom);
+  const x = parseFloat(frame.left),
+    y = parseFloat(frame.top);
+  const left = Math.max(0, x),
+    top = Math.max(0, y);
+  const width = Math.min(100, x + parseFloat(frame.width)) - left;
+  const height = Math.min(100, y + parseFloat(frame.height)) - top;
+  if (width <= 0 || height <= 0) return;
+  return {
+    left: `${left}%`,
+    top: `${top}%`,
+    width: `${width}%`,
+    height: `${height}%`,
+  };
+}

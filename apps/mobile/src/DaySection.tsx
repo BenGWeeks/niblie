@@ -141,12 +141,9 @@ export function DaySection({
     />
   );
   const scope = pet || device;
-  // Never interpret a pending first load (or a stale empty response on focus)
-  // as a day of zero activity. Keep a populated day during background refresh.
-  if (
-    !data ||
-    (resource.loading && !data.recordings.length && !data.feeds?.length)
-  )
+  // useResource removes data on a date or time zone change. An existing
+  // empty day remains valid while polling, including its feeding schedule.
+  if (!data)
     return (
       <>
         {date}

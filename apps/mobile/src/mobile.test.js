@@ -1,4 +1,4 @@
-import { adjust, anchor, fit, zoomBox } from "./media-zoom";
+import { adjust, anchor, fit, visibleOutline, zoomBox } from "./media-zoom";
 import { expect, test } from "bun:test";
 import { initialServer, serverOrigin } from "./server-url";
 import { cameraMode, identity } from "./labels";
@@ -233,4 +233,11 @@ test("zoom moves both the outline and the photo without scaling the stroke", () 
     height: "70%",
   });
   expect(zoomBox(rect, fit)).toEqual(rect);
+  expect(visibleOutline(rect, { x: -1, y: -1, scale: 4 })).toEqual({
+    left: "0%",
+    top: "20%",
+    width: "100%",
+    height: "80%",
+  });
+  expect(visibleOutline(rect, { x: -3, y: 0, scale: 4 })).toBeUndefined();
 });

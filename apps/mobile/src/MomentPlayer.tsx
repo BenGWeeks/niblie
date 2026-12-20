@@ -169,7 +169,23 @@ export function MomentPlayer({
   return (
     <>
       <ZoomSurface
-        topInset={backToPhoto ? 46 : 0}
+        rightInset={immersive ? 44 : 10}
+        topRight={
+          toggleZoom && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={zoomed ? tr("Full frame") : tr("Zoom in")}
+              style={[styles.pill, { width: 44, paddingHorizontal: 0 }]}
+              onPress={toggleZoom}
+            >
+              {zoomed ? (
+                <ZoomOut size={20} color="white" />
+              ) : (
+                <ZoomIn size={20} color="white" />
+              )}
+            </Pressable>
+          )
+        }
         label={
           visible ? tr("Hide playback controls") : tr("Show playback controls")
         }
@@ -190,33 +206,24 @@ export function MomentPlayer({
       </ZoomSurface>
       {backToPhoto && (
         <View
-          style={[styles.top, immersive && { left: 44, right: 44 }]}
+          style={[styles.top, immersive && { left: 44, right: 142 }]}
           pointerEvents="box-none"
         >
           <Pressable
             accessibilityRole="button"
-            style={styles.pill}
+            style={[styles.pill, { maxWidth: "100%" }]}
             onPress={backToPhoto}
           >
             <ArrowLeft size={17} color="white" />
-            <Text maxFontSizeMultiplier={1.35} style={styles.label}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.35}
+              style={[styles.label, { flexShrink: 1 }]}
+            >
               {tr("Back to photo")}
             </Text>
           </Pressable>
-          {toggleZoom && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={zoomed ? tr("Full frame") : tr("Zoom in")}
-              style={[styles.pill, { width: 44, paddingHorizontal: 0 }]}
-              onPress={toggleZoom}
-            >
-              {zoomed ? (
-                <ZoomOut size={20} color="white" />
-              ) : (
-                <ZoomIn size={20} color="white" />
-              )}
-            </Pressable>
-          )}
         </View>
       )}
       {visible && (
@@ -378,7 +385,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 8,
     left: 10,
-    right: 10,
+    right: 106,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

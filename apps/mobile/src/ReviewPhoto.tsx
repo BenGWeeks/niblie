@@ -20,7 +20,7 @@ import {
   ZoomIn,
 } from "lucide-react-native";
 import { usePinchZoom, ZoomReset } from "./ZoomSurface";
-import { zoomBox } from "./media-zoom";
+import { visibleOutline, zoomBox } from "./media-zoom";
 import { AnimalPhoto } from "./AnimalPhoto";
 import {
   reviewLayout,
@@ -225,6 +225,7 @@ export function ReviewPhoto({
   const [scene, setScene] = useState(false);
   const [aspect, setAspect] = useState(0);
   const layout = reviewLayout(box, aspect, scene);
+  const outline = layout && visibleOutline(layout.outline, pinch.zoom);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(0);
@@ -342,7 +343,10 @@ export function ReviewPhoto({
         onResponderEnd={(event) => {
           pinch.touch(event);
         }}
-        onResponderTerminationRequest={() => !pinch.owned()}
+        // A modal parent can claim the responder as the second finger lands.
+        onResponderTerminationRequest={(e) =>
+          e.nativeEvent.touches.length < 2 && !pinch.owned()
+        }
         onResponderGrant={(event) => {
           const e = event.nativeEvent;
           pinch.touch(event, true);
@@ -423,11 +427,8 @@ export function ReviewPhoto({
               onReady(false);
             }}
           />
-          {layout && (
-            <View
-              pointerEvents="none"
-              style={[styles.outline, zoomBox(layout.outline, pinch.zoom)]}
-            >
+          {outline && (
+            <View pointerEvents="none" style={[styles.outline, outline]}>
               <View style={styles.innerRing} />
             </View>
           )}
