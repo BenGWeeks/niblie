@@ -99,7 +99,7 @@ export function activityLanes(
   const rows = new Map<string, ActivityLane>();
   if (mode === "cameras") {
     for (const device of devices) {
-      if (device.enabled && device.kind.includes("camera")) {
+      if (!subject && device.enabled && device.kind.includes("camera")) {
         rows.set(device.id, { id: device.id, name: device.name, moments: [] });
       }
     }

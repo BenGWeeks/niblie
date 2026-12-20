@@ -193,6 +193,7 @@ export const devices = sqliteTable("device", {
   streamKey: text("stream_key").unique(),
   homeAssistantEntityId: text("home_assistant_entity_id"),
   recordSightings: integer("record_sightings", {mode:"boolean"}).notNull().default(false),
+  recordMotion: integer("record_motion", {mode:"boolean"}).notNull().default(false),
   lastDetectionCheck: integer("last_detection_check",{mode:"timestamp_ms"}),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   createdAt: timestamp("created_at"),
@@ -261,7 +262,7 @@ export const recordings = sqliteTable("recording", {
     onDelete: "set null",
   }),
   identityReviewedAt: integer("identity_reviewed_at", { mode: "timestamp_ms" }),
-});
+}, (t) => [index("recording_household_time").on(t.householdId, t.startedAt)]);
 
 export const telemetry = sqliteTable("device_telemetry", {
   id: text("id").primaryKey(),
@@ -333,10 +334,19 @@ export const feedAlertDismissals = sqliteTable(
   (t) => [primaryKey({ columns: [t.memberId, t.deviceId, t.kind] })],
 );
 
+// A membership ends when someone leaves a home. Rejoining starts with no follows.
+// Keep the start time of each selection to avoid alerting on older recordings.
+export const activityFollows = sqliteTable("activity_follow", {
+  memberId: text("member_id").primaryKey().references(() => member.id, { onDelete: "cascade" }),
+  pets: text("pets", { mode: "json" }).$type<Record<string,number>>().notNull(),
+  devices: text("devices", { mode: "json" }).$type<Record<string,number>>().notNull(),
+});
+
 export const feedSubscriptions = sqliteTable("feed_subscription", {
   sessionId: text("session_id").primaryKey().references(() => session.id, {onDelete:"cascade"}),
   householdId: text("household_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
   pushToken: text("push_token").notNull().unique(),
   seen: text("seen").notNull(),
+  activitySeen: text("activity_seen").notNull().default("[]"),
   subscribedAt: timestamp("subscribed_at"),
 });

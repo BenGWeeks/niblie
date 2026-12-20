@@ -7,6 +7,11 @@ on:
       - 'apps/mobile/**'
       # The mobile timeline and feeder controls import these shared modules.
       - 'apps/web/src/lib/activity-lanes.ts'
+      - 'apps/web/src/lib/activity-schedule.ts'
+      - 'apps/web/src/lib/reading-time.ts'
+      - 'apps/web/src/lib/calendar-day.ts'
+      - 'apps/web/src/lib/training-queue.ts'
+      - 'apps/web/src/lib/notification-preferences.ts'
       - 'apps/web/src/lib/moment-activity.ts'
       - 'apps/web/src/lib/manual-feed.ts'
       - 'apps/web/src/lib/types.ts'

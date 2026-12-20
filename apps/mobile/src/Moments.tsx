@@ -1,50 +1,25 @@
 import { useRef, useState } from "react";
 import {
+  Alert,
   Modal,
-  Pressable,
   ScrollView,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useEvent } from "expo";
+
 import { StatusBar } from "expo-status-bar";
-import { VideoView, useVideoPlayer } from "expo-video";
-import { API_URL, request, type Pet, type Recording } from "./api";
+import { MomentPlayer } from "./MomentPlayer";
+import { SuggestedPets, PetChoices, ReviewActions } from "./TrainingPets";
+import { trainingQueue } from "../../web/src/lib/training-queue";
+import { useSubmission } from "./resource";
+import { ApiError, request, type Pet, type Recording } from "./api";
 import { AnimalPhoto, useMediaCookie } from "./AnimalPhoto";
 import type { DateFormats } from "./dates";
-import { identity, swipeDecision } from "./labels";
+import { identity, reviewExpectation, swipeDecision } from "./labels";
 import { Action, ui, WebLink } from "./ui";
 
-function Player({ id, cookie }: { id: string; cookie: string }) {
-  const player = useVideoPlayer(
-    {
-      uri: API_URL + "/api/v1/recordings/" + id + "/media",
-      headers: { Cookie: cookie },
-      contentType: "progressive",
-      useCaching: false,
-    },
-    (p) => p.play(),
-  );
-  const { status } = useEvent(player, "statusChange", {
-    status: player.status,
-  });
-  if (status === "error")
-    return (
-      <Text accessibilityRole="alert" style={{ color: "white", padding: 12 }}>
-        Couldn’t play this moment. Try the browser link below.
-      </Text>
-    );
-  return (
-    <VideoView
-      player={player}
-      contentFit="contain"
-      nativeControls
-      style={{ width: "100%", height: "100%" }}
-    />
-  );
-}
 export function Media({
   clip,
   playing,
@@ -69,11 +44,17 @@ export function Media({
           : "Opening moment…"}
       </Text>
     );
-  return <Player id={clip.id} cookie={cookie} />;
+  return <MomentPlayer key={clip.id} clip={clip} cookie={cookie} />;
 }
 
-export function ClipPreview({ clip }: { clip: Recording }) {
-  const [playing, setPlaying] = useState(false);
+export function ClipPreview({
+  clip,
+  startPlaying = false,
+}: {
+  clip: Recording;
+  startPlaying?: boolean;
+}) {
+  const [playing, setPlaying] = useState(startPlaying);
   return (
     <>
       <View
@@ -105,17 +86,27 @@ type ReviewProps = {
   formats: DateFormats;
   onSaved: () => Promise<void>;
 };
+type QueuePage = {
+  waiting?: number;
+  before?: string;
+  setBefore?: (cursor: string) => void;
+};
 export function Moments({
   pets,
   formats,
   recordings,
   suggestions,
+  waiting,
+  before,
+  setBefore,
   onSaved,
-}: ReviewProps & { recordings?: Recording[]; suggestions?: Recording[] }) {
+}: ReviewProps &
+  QueuePage & { recordings?: Recording[]; suggestions?: Recording[] }) {
   const [review, setReview] = useState(false);
   const [open, setOpen] = useState<string>();
   const [limit, setLimit] = useState(12);
   const queue = suggestions?.filter((r) => identity(r).expectedGuess);
+  const total = waiting ?? queue?.length ?? 0;
   return (
     <>
       {queue && (
@@ -126,21 +117,33 @@ export function Moments({
               primary
               title={
                 "Review " +
-                queue.length +
-                (queue.length === 1 ? " suggestion" : " suggestions")
+                total +
+                (total === 1 ? " suggestion" : " suggestions")
               }
               onPress={() => setReview(true)}
             />
           ) : (
             <Text style={ui.muted}>No suggestions waiting for review.</Text>
           )}
+          {!!before && (
+            <Action
+              title="Return to all guesses"
+              onPress={() => setBefore?.("")}
+            />
+          )}
           {review && (
             <ReviewQueue
               clips={queue}
+              waiting={waiting}
+              before={before}
+              setBefore={setBefore}
               pets={pets}
               formats={formats}
               onSaved={onSaved}
-              close={() => setReview(false)}
+              close={() => {
+                setReview(false);
+                setBefore?.("");
+              }}
             />
           )}
         </View>
@@ -193,13 +196,17 @@ export function Moments({
 
 function ReviewQueue({
   clips,
+  waiting,
+  before,
+  setBefore,
   close,
   ...props
-}: ReviewProps & { clips: Recording[]; close: () => void }) {
+}: ReviewProps & QueuePage & { clips: Recording[]; close: () => void }) {
   const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const queue = clips.filter((c) => !skipped.includes(c.id));
-  const clip = queue[0];
+  const [notice, setNotice] = useState("");
+  const { shown, remaining, older } = trainingQueue(clips, skipped, waiting);
+  const clip = shown[0];
   return (
     <Modal
       animationType="slide"
@@ -219,9 +226,14 @@ function ReviewQueue({
             gap: 10,
           }}
         >
-          <Text style={[ui.title, { flex: 1 }]}>{queue.length} waiting</Text>
+          <Text style={[ui.title, { flex: 1 }]}>{remaining} waiting</Text>
           <Action title="Close" disabled={busy} onPress={close} />
         </View>
+        {!!notice && (
+          <Text accessibilityRole="alert" style={ui.muted}>
+            {notice}
+          </Text>
+        )}
         {clip ? (
           <ReviewCard
             key={clip.id + JSON.stringify(identity(clip).expectedGuess)}
@@ -229,19 +241,35 @@ function ReviewQueue({
             clip={clip}
             busy={busy}
             setBusy={setBusy}
-            skip={() => setSkipped((ids) => [...ids, clip.id])}
+            setNotice={setNotice}
+            skip={() => {
+              setNotice("");
+              setSkipped((ids) => [...ids, clip.id]);
+            }}
           />
         ) : (
           <>
             <Text style={ui.title}>
-              {skipped.length
-                ? "All remaining guesses skipped"
-                : "No more guesses to review"}
+              {older
+                ? "More guesses to review"
+                : skipped.length || before
+                  ? "All remaining guesses skipped"
+                  : "No more guesses to review"}
             </Text>
-            {skipped.length > 0 && (
+            {!!older && (
+              <Action
+                primary
+                title={"Review " + remaining + " older guesses"}
+                onPress={() => setBefore?.(older)}
+              />
+            )}
+            {(skipped.length > 0 || !!before) && (
               <Action
                 title="Show skipped guesses"
-                onPress={() => setSkipped([])}
+                onPress={() => {
+                  setSkipped([]);
+                  setBefore?.("");
+                }}
               />
             )}
           </>
@@ -258,7 +286,9 @@ function ReviewCard({
   busy,
   setBusy,
   skip,
+  setNotice,
 }: ReviewProps & {
+  setNotice: (message: string) => void;
   clip: Recording;
   busy: boolean;
   setBusy: (value: boolean) => void;
@@ -271,9 +301,12 @@ function ReviewCard({
   const { expectedGuess, ids } = identity(clip);
   const known = pets.filter((p) => ids.includes(p.id));
   const confirmable = !!known.length && known.length === ids.length;
-  const [selected, setSelected] = useState(() => known.map((p) => p.id));
+
   const saving = useRef(false);
-  async function save(action: "confirm" | "reject" | "edit") {
+  async function save(
+    action: "confirm" | "reject" | "edit",
+    selected: string[] = [],
+  ) {
     if (
       saving.current ||
       busy ||
@@ -290,21 +323,21 @@ function ReviewCard({
             ? { petIds: selected }
             : { noAnimals: true };
     saving.current = true;
+    setNotice("");
     setBusy(true);
     setError("");
     try {
-      const result = await request<{ saved: boolean }>(
-        "/api/v1/recordings/" + clip.id,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...choice, expectedGuess }),
-        },
-      );
-      if (!result.saved) throw Error("The review wasn’t saved. Try again.");
+      await saveLabels(clip, choice);
       await onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t save the review.");
+      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
+        setNotice(
+          "This moment changed. Your choice wasn’t saved. Check the refreshed queue before deciding.",
+        );
+        setEditing(false);
+        await onSaved();
+      } else
+        setError(e instanceof Error ? e.message : "Couldn’t save the review.");
     } finally {
       saving.current = false;
       setBusy(false);
@@ -347,102 +380,44 @@ function ReviewCard({
         contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
         style={{ flex: 1 }}
       >
-        <Text style={ui.title}>
-          {editing
-            ? "Who’s in this moment?"
-            : "AI suggests " +
-              (known.map((p) => p.name).join(" and ") ||
-                "an unavailable animal")}
-        </Text>
+        {!editing && (
+          <>
+            <SuggestedPets pets={known} />
+            {!confirmable && (
+              <Text style={ui.error}>
+                A suggested pet is unavailable. Check the labels before saving.
+              </Text>
+            )}
+          </>
+        )}
         <Text style={ui.muted}>
           {formats.dateTime(clip.startedAt)} · {clip.durationSeconds}s
         </Text>
         {editing ? (
-          <>
-            <Text style={ui.muted}>
-              Select everyone in the clip. Clear every choice if there are no
-              animals.
-            </Text>
-            <View style={ui.row}>
-              {pets.map((p) => {
-                const checked = selected.includes(p.id);
-                return (
-                  <Pressable
-                    key={p.id}
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={p.name}
-                    accessibilityState={{ checked }}
-                    disabled={busy}
-                    style={[ui.action, checked && ui.primary]}
-                    onPress={() =>
-                      setSelected((values) =>
-                        checked
-                          ? values.filter((v) => v !== p.id)
-                          : [...values, p.id],
-                      )
-                    }
-                  >
-                    <Text
-                      style={[ui.actionText, checked && { color: "white" }]}
-                    >
-                      {checked ? "✓ " : ""}
-                      {p.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Action
-              primary
-              title={
-                busy
-                  ? "Saving…"
-                  : selected.length
-                    ? "Save labels"
-                    : "Confirm no animals"
-              }
-              disabled={busy}
-              onPress={() => void save("edit")}
-            />
-            <Action
-              title="Cancel"
-              disabled={busy}
-              onPress={() => {
-                setEditing(false);
-                setError("");
-              }}
-            />
-          </>
+          <PetChoices
+            pets={pets}
+            initial={known.map((p) => p.id)}
+            busy={busy}
+            onSave={(values) => void save("edit", values)}
+            cancel={() => {
+              setEditing(false);
+              setError("");
+            }}
+          />
         ) : (
           <>
-            <Text style={ui.muted}>
-              {playing
-                ? "Check the whole moment before deciding."
-                : "Swipe the preview left for Nope or right for Yep. Check the whole moment first."}
-            </Text>
-            <View style={ui.row}>
-              <Action
-                title="← Nope"
-                label="Dismiss this suggestion"
-                disabled={busy}
-                onPress={() => void save("reject")}
-              />
-              <Action title="Skip" disabled={busy} onPress={skip} />
-              <Action
-                title="Yep →"
-                label="Confirm these animals"
-                primary
-                disabled={busy || !confirmable}
-                onPress={() => void save("confirm")}
-              />
-            </View>
+            <ReviewActions
+              busy={busy}
+              confirmable={confirmable}
+              save={(action) => void save(action)}
+              skip={skip}
+            />
             <Action
               title="Tell me who’s in it"
               disabled={busy}
               onPress={() => {
                 setEditing(true);
                 setError("");
-                setSelected(known.map((p) => p.id));
               }}
             />
           </>
@@ -463,11 +438,104 @@ function ReviewCard({
           title={playing ? "Show thumbnail" : "Watch full moment"}
           onPress={() => setPlaying(!playing)}
         />
+        {!editing && !playing && (
+          <Text style={ui.muted}>
+            Swipe the preview left for Nope or right for Yep. Check the whole
+            moment first.
+          </Text>
+        )}
         <WebLink
           path={"/moments/" + clip.id}
           title="Open this moment on the web"
         />
       </ScrollView>
+    </View>
+  );
+}
+
+async function saveLabels(
+  clip: Recording,
+  choice:
+    | { petIds: string[] }
+    | { noAnimals: boolean }
+    | { rejectSuggestion: boolean },
+) {
+  const result = await request<{ saved: boolean }>(
+    "/api/v1/recordings/" + clip.id,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...choice, ...reviewExpectation(clip) }),
+    },
+  );
+  if (!result.saved) throw Error("The review wasn’t saved. Try again.");
+}
+
+export function MomentCorrection({
+  clip,
+  pets,
+  onSaved,
+}: {
+  clip: Recording;
+  pets: Pet[];
+  onSaved: () => Promise<void>;
+}) {
+  // Freeze the snapshot the reviewer saw. Never apply a pending choice to new labels.
+  const [editing, setEditing] = useState<Recording | null>(null);
+  const [error, setError] = useState("");
+  const { busy, begin, finish } = useSubmission();
+  async function save(ids: string[]) {
+    if (!editing || !begin()) return;
+    setError("");
+    try {
+      await saveLabels(
+        editing,
+        ids.length ? { petIds: ids } : { noAnimals: true },
+      );
+      setEditing(null);
+      await onSaved();
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
+        setEditing(null);
+        Alert.alert(
+          "This moment changed",
+          "Your choice wasn’t saved. Refresh the list to see the latest labels.",
+          [{ text: "Refresh", onPress: () => void onSaved() }],
+          { cancelable: false },
+        );
+      } else setError(e instanceof Error ? e.message : "Couldn’t save labels.");
+    } finally {
+      finish();
+    }
+  }
+  return (
+    <View style={ui.stack}>
+      {!!error && (
+        <Text accessibilityRole="alert" style={ui.error}>
+          {error}
+        </Text>
+      )}
+      {editing?.id === clip.id ? (
+        <PetChoices
+          pets={pets}
+          initial={identity(editing).ids}
+          busy={busy}
+          onSave={(ids) => void save(ids)}
+          cancel={() => {
+            setEditing(null);
+            setError("");
+          }}
+        />
+      ) : (
+        <Action
+          title="Edit labels"
+          disabled={busy}
+          onPress={() => {
+            setError("");
+            setEditing(clip);
+          }}
+        />
+      )}
     </View>
   );
 }

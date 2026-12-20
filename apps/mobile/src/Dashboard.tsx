@@ -1,72 +1,32 @@
-import { useRef, useState, type ReactNode } from "react";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import {
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type LayoutChangeEvent,
 } from "react-native";
 import type { Device, Pet, Recording } from "./api";
 import { useResource } from "./resource";
 import { Action, RequestState, ui, WebLink } from "./ui";
 import { useDateFormats } from "./dates";
 import { AnimalPhoto } from "./AnimalPhoto";
-import { CameraPreview } from "./CameraView";
-import { visiblePreviews, type PreviewLayout } from "./camera-visibility";
-import { ManualFeed } from "./ManualFeed";
-import { SavedSchedule } from "./SavedSchedule";
+import {
+  DeviceCard,
+  useCameraPreviews,
+  useFountainReadings,
+} from "./DeviceCard";
 import { FeedingAlerts } from "./FeedingAlerts";
 import { Moments } from "./Moments";
-import { cameraMode } from "./labels";
+import { suggestionsPath } from "../../web/src/lib/training-queue";
 
 import { Navigation, tabs, type Tab } from "./navigation";
 import { DaySection } from "./DaySection";
 import { dayPath } from "./day-activity";
 import { ServerSettings } from "./ServerSettings";
 import { validDay } from "./calendar";
-
-function useCameraPreviews() {
-  const viewport = useRef({ top: 0, height: 0 });
-  const layouts = useRef(new Map<string, PreviewLayout>());
-  const [visible, setVisible] = useState<string[]>([]);
-  function update() {
-    const { top, height } = viewport.current;
-    const ids = visiblePreviews(layouts.current, top, height);
-    setVisible((prev) =>
-      prev.length === ids.length && prev.every((id, i) => id === ids[i])
-        ? prev
-        : ids,
-    );
-  }
-  function measure(id: string, bounds: PreviewLayout) {
-    layouts.current.set(id, { ...layouts.current.get(id), ...bounds });
-    update();
-  }
-  return {
-    visible,
-    measure,
-    scrollProps: {
-      scrollEventThrottle: 90,
-      onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-        viewport.current = {
-          top: nativeEvent.contentOffset.y,
-          height: nativeEvent.layoutMeasurement.height,
-        };
-        update();
-      },
-      onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
-        viewport.current.height = nativeEvent.layout.height;
-        update();
-      },
-    },
-  };
-}
 
 export function Dashboard({
   view,
@@ -84,7 +44,6 @@ export function Dashboard({
   const router = useRouter();
   const formats = useDateFormats();
   const { date } = useLocalSearchParams<{ date?: string }>();
-  const [deviceId, setDeviceId] = useState<string | null>(null);
   const previews = useCameraPreviews();
   const [allDates, setAllDates] = useState(false);
   const trainingDay =
@@ -105,16 +64,41 @@ export function Dashboard({
   const clips = useResource<{ recordings: Recording[] }>(
     view === "moments" ? "/api/v1/recordings" : null,
   );
-  const suggestions = useResource<{ recordings: Recording[]; pets?: Pet[] }>(
+  const [before, setBefore] = useState("");
+  const suggestions = useResource<{
+    recordings: Recording[];
+    pets?: Pet[];
+    waiting?: number;
+  }>(
     view !== "training" || !canEdit || !formats.ready
       ? null
       : trainingDay
         ? dayPath(trainingDay, formats.timeZone)
-        : "/api/v1/recordings?suggestions=1",
+        : suggestionsPath + before,
   );
   const [refreshing, setRefreshing] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [feedUpdates, setFeedUpdates] = useState(0);
+  const readings = useFountainReadings(
+    !!devices.data?.devices.some((d) => d.kind === "fountain" && d.enabled),
+  );
+  // A pushed detail screen can change recording settings, labels or feed checks.
+  // Refresh when returning while retaining the current list and scroll position.
+  const returning = useRef(false);
+  const refreshDevices = devices.refresh;
+  const refreshPets = pets.refresh;
+  useFocusEffect(
+    useCallback(() => {
+      if (returning.current) {
+        if (view === "devices") void refreshDevices();
+        if (view === "pets") void refreshPets();
+        if (view === "devices" || view === "home")
+          setRevision((value) => value + 1);
+      }
+      return () => {
+        returning.current = true;
+      };
+    }, [refreshDevices, refreshPets, view]),
+  );
   async function reload() {
     setRefreshing(true);
     setRevision((v) => v + 1);
@@ -124,6 +108,7 @@ export function Dashboard({
         formats.refresh(),
         pets.refresh(),
         devices.refresh(),
+        readings.refresh(),
         clips.refresh(),
         suggestions.refresh(),
       ]);
@@ -175,135 +160,32 @@ export function Dashboard({
         )}
         {view === "devices" && (
           <>
-            <FeedingAlerts
-              formats={formats}
-              revision={revision + feedUpdates}
-            />
+            <FeedingAlerts formats={formats} revision={revision} />
             <RequestState resource={devices} name="devices" />
-            {items?.map((d) => {
-              const mode = cameraMode(d);
-              const controlNote = d.localFeeding?.note;
-              // Older servers only exposed the model and device kind.
-              const supportsFeeding =
-                d.localFeeding?.supported ??
-                (d.kind === "feeder" && d.model === "PLAF103");
-              return (
-                <View
-                  key={d.id}
-                  style={ui.card}
-                  onLayout={
-                    mode
-                      ? ({ nativeEvent }) =>
-                          previews.measure(d.id, {
-                            cardTop: nativeEvent.layout.y,
-                          })
-                      : undefined
-                  }
-                >
-                  {mode ? (
-                    <CameraPreview
-                      key={mode + revision}
-                      device={d}
-                      visible={previews.visible.includes(d.id)}
-                      onLayout={({ nativeEvent }) => {
-                        const { y, height } = nativeEvent.layout;
-                        previews.measure(d.id, { offset: y, height });
-                      }}
-                      onOpen={() => onOpenCamera(d)}
-                    />
-                  ) : d.kind === "camera" ? (
-                    <View style={styles.device}>
-                      <Text style={ui.title}>Camera</Text>
-                      <Text style={ui.muted}>
-                        {d.homeAssistantEntityId ? "Home Assistant" : d.model}
-                      </Text>
-                    </View>
-                  ) : d.kind === "fountain" ||
-                    d.kind === "camera-feeder" ||
-                    d.model === "PLAF103" ? (
-                    <Image
-                      source={
-                        d.kind === "fountain"
-                          ? require("../assets/petlibro-dockstream-2-black.png")
-                          : d.kind === "camera-feeder"
-                            ? require("../assets/petlibro-granary-camera.png")
-                            : require("../assets/petlibro-granary-white.png")
-                      }
-                      style={{ height: 184, width: "100%" }}
-                      resizeMode="contain"
-                      accessible={false}
-                    />
-                  ) : null}
-                  <Text style={ui.title}>{d.name}</Text>
-                  <Text style={ui.muted}>
-                    {[
-                      d.location,
-                      d.model,
-                      d.enabled === false
-                        ? "Disabled"
-                        : !mode && d.kind.includes("camera")
-                          ? "Camera not configured"
-                          : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "At home"}
-                  </Text>
-                  {d.kind.includes("camera") && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: deviceId === d.id }}
-                      style={ui.action}
-                      onPress={() =>
-                        setDeviceId(deviceId === d.id ? null : d.id)
-                      }
-                    >
-                      <Text style={ui.actionText}>
-                        {deviceId === d.id
-                          ? "Close activity"
-                          : "View daily activity"}
-                      </Text>
-                    </Pressable>
-                  )}
-                  {deviceId === d.id && (
-                    <DaySection
-                      formats={formats}
-                      revision={revision}
-                      device={d}
-                    />
-                  )}
-                  {controlNote && <Text style={ui.muted}>{controlNote}</Text>}
-                  {supportsFeeding &&
-                    home.role
-                      .split(",")
-                      .some((role) => role === "owner" || role === "admin") && (
-                      <ManualFeed
-                        key={revision}
-                        deviceId={d.id}
-                        formats={formats}
-                        onUpdate={() => setFeedUpdates((v) => v + 1)}
-                      />
-                    )}
-                  {d.kind.includes("feeder") && (
-                    <SavedSchedule
-                      key={"schedule-" + revision}
-                      deviceId={d.id}
-                      formats={formats}
-                    />
-                  )}
-                  <WebLink
-                    title="Device details"
-                    path={"/app/devices/" + d.id}
-                  />
-                </View>
-              );
-            })}
+            {items?.map((device) => (
+              <DeviceCard
+                key={device.id}
+                device={device}
+                formats={formats}
+                previews={previews}
+                revision={revision}
+                readings={readings}
+                onOpenCamera={onOpenCamera}
+                onDetails={() =>
+                  router.push("/devices/" + encodeURIComponent(device.id))
+                }
+              />
+            ))}
             {items?.length === 0 && (
               <>
                 <Text style={ui.muted}>
                   No devices yet. A household admin can connect a feeder,
                   fountain or camera.
                 </Text>
-                <WebLink title="Open device settings" path="/app/devices" />
+                <WebLink
+                  title="Set up devices on the web"
+                  path="/app/devices"
+                />
               </>
             )}
           </>
@@ -312,19 +194,24 @@ export function Dashboard({
         {view === "pets" && (
           <>
             {animals?.map((p) => (
-              <View style={ui.card} key={p.id}>
+              <View
+                style={[ui.card, { padding: 0, overflow: "hidden" }]}
+                key={p.id}
+              >
                 <Pressable
                   accessibilityRole="link"
                   accessibilityLabel={"Open " + p.name + "’s profile"}
                   onPress={() => router.push("/animals/" + p.id)}
-                  style={ui.stack}
                 >
-                  <View style={{ ...styles.device, backgroundColor: p.color }}>
+                  <View
+                    style={{ ...styles.petPhoto, backgroundColor: p.color }}
+                  >
                     {p.photoFilename ? (
                       <AnimalPhoto
                         path={"/api/v1/pets/" + p.id + "/photo"}
                         label={p.name}
-                        style={{ width: "100%", height: 182 }}
+                        resizeMode="cover"
+                        style={{ width: "100%", aspectRatio: 4 / 3 }}
                       />
                     ) : (
                       <Text style={{ fontSize: 70 }}>
@@ -336,35 +223,37 @@ export function Dashboard({
                       </Text>
                     )}
                   </View>
-                  <Text style={ui.title}>{p.name}</Text>
-                  <Text style={ui.muted}>
-                    {[p.species, p.breed].filter(Boolean).join(" · ")}
-                  </Text>
-                  {!!p.notes && (
-                    <Text style={ui.muted} numberOfLines={3}>
-                      {p.notes}
+                  <View style={[ui.stack, { padding: 16 }]}>
+                    <Text style={ui.title}>{p.name}</Text>
+                    <Text style={ui.muted}>
+                      {[p.species, p.breed].filter(Boolean).join(" · ")}
                     </Text>
-                  )}
-                  {p.stats && (
-                    <View style={ui.row}>
-                      <Text style={ui.muted}>
-                        {p.stats.galleryCount} photos
+                    {!!p.notes && (
+                      <Text style={ui.muted} numberOfLines={3}>
+                        {p.notes}
                       </Text>
-                      <Text style={ui.muted}>
-                        {p.stats.taggedMomentCount} tagged moments
-                      </Text>
-                      {p.stats.latestWeightGrams != null && (
+                    )}
+                    {p.stats && (
+                      <View style={ui.row}>
                         <Text style={ui.muted}>
-                          {p.stats.latestWeightGrams / 1000} kg
+                          {p.stats.galleryCount} photos
                         </Text>
-                      )}
-                    </View>
-                  )}
-                  <Text style={[ui.link, { paddingVertical: 8 }]}>
-                    {canEdit
-                      ? "Open profile and training photos →"
-                      : "Open profile →"}
-                  </Text>
+                        <Text style={ui.muted}>
+                          {p.stats.taggedMomentCount} tagged moments
+                        </Text>
+                        {p.stats.latestWeightGrams != null && (
+                          <Text style={ui.muted}>
+                            {p.stats.latestWeightGrams / 1000} kg
+                          </Text>
+                        )}
+                      </View>
+                    )}
+                    <Text style={[ui.link, { paddingVertical: 8 }]}>
+                      {canEdit
+                        ? "Open profile and training photos →"
+                        : "Open profile →"}
+                    </Text>
+                  </View>
                 </Pressable>
               </View>
             ))}
@@ -416,6 +305,9 @@ export function Dashboard({
                   pets={reviewPets}
                   formats={formats}
                   suggestions={suggestions.data?.recordings}
+                  waiting={suggestions.data?.waiting}
+                  before={before}
+                  setBefore={setBefore}
                   onSaved={suggestions.refresh}
                 />
               )}
@@ -452,7 +344,10 @@ export function Dashboard({
                 {formats.timeZone} · {formats.date(formats.today)}
               </Text>
             </View>
-            <FeedingAlerts formats={formats} revision={revision} settings />
+            <Action
+              title="Notifications"
+              onPress={() => router.push("/notifications")}
+            />
             <View style={ui.card}>
               <Text style={ui.title}>This phone</Text>
               <ServerSettings />
@@ -467,12 +362,9 @@ export function Dashboard({
 }
 const styles = StyleSheet.create({
   heading: { fontSize: 28, fontWeight: "600", color: "#253e36" },
-  device: {
+  petPhoto: {
     minHeight: 112,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#eaf0e1",
-    borderRadius: 12,
-    overflow: "hidden",
   },
 });

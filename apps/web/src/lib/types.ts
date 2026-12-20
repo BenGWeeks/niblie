@@ -25,6 +25,7 @@ export type Device = {
   location?: string | null;
   streamKey?: string | null;
   recordSightings?:boolean;
+  recordMotion?:boolean;
   lastDetectionCheck?:string|null;
   homeAssistantEntityId?: string | null;
   enabled: boolean;

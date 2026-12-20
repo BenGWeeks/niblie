@@ -10,12 +10,14 @@ import {
 import { householdReports } from "./feed-history";
 import { nextFailures, quietNow } from "./feed-alerts";
 import { notificationInput } from "./notification-preferences";
+import { activitySettings, matchedActivity } from "./activity-notifications";
 
 export async function checkFeedAlerts(now = new Date(), send = fetch) {
   const subscriptions = await db
     .select({
       phone: feedSubscriptions,
       settings: userPreferences.notificationSettings,
+      memberId: member.id,
     })
     .from(feedSubscriptions)
     .innerJoin(session, eq(session.id, feedSubscriptions.sessionId))
@@ -42,7 +44,8 @@ export async function checkFeedAlerts(now = new Date(), send = fetch) {
   // Fetch the device report once per household even when several people
   // are subscribed. Each phone keeps independent preferences and deduplication.
   const snapshots = new Map<string, ReturnType<typeof householdReports>>();
-  for (const { phone, settings } of subscriptions) {
+  const activity = new Map<string, ReturnType<typeof matchedActivity>>();
+  for (const { phone, settings, memberId } of subscriptions) {
     try {
       const prefs = notificationInput.parse(JSON.parse(settings ?? "{}"));
       const current =
@@ -56,7 +59,22 @@ export async function checkFeedAlerts(now = new Date(), send = fetch) {
         now,
       );
       const state = JSON.stringify(seen);
-      if (state === phone.seen) continue;
+      const clips =
+        activity.get(memberId) ??
+        activitySettings({ memberId, householdId: phone.householdId }).then(
+          (choices) => matchedActivity(choices, now, 3_600_000),
+        );
+      activity.set(memberId, clips);
+      const recent = (await clips).filter(
+        (clip) => Date.parse(clip.startedAt) > +phone.subscribedAt,
+      );
+      const known = new Set<string>(JSON.parse(phone.activitySeen));
+      const newActivity = recent.some(
+        (clip) =>
+          !known.has(clip.id) && !quietNow(prefs, new Date(clip.startedAt)),
+      );
+      const activitySeen = JSON.stringify(recent.map((clip) => clip.id));
+      if (state === phone.seen && activitySeen === phone.activitySeen) continue;
       const samePhone = and(
         eq(feedSubscriptions.sessionId, phone.sessionId),
         eq(feedSubscriptions.pushToken, phone.pushToken),
@@ -64,15 +82,30 @@ export async function checkFeedAlerts(now = new Date(), send = fetch) {
       // Claim once across overlapping workers before sending a lock-screen alert.
       const changed = await db
         .update(feedSubscriptions)
-        .set({ seen: state })
-        .where(and(samePhone, eq(feedSubscriptions.seen, phone.seen)))
+        .set({ seen: state, activitySeen })
+        .where(
+          and(
+            samePhone,
+            eq(feedSubscriptions.seen, phone.seen),
+            eq(feedSubscriptions.activitySeen, phone.activitySeen),
+            eq(feedSubscriptions.subscribedAt, phone.subscribedAt),
+          ),
+        )
         .returning({ id: feedSubscriptions.sessionId });
-      if (
-        !changed.length ||
-        !failures.length ||
-        !prefs.feedingProblem ||
-        quietNow(prefs, now)
-      )
+      const feeding =
+        prefs.feedingProblem &&
+        failures.some(
+          (report) =>
+            !quietNow(
+              prefs,
+              new Date(
+                "requestedAt" in report
+                  ? report.requestedAt
+                  : report.capturedAt!,
+              ),
+            ),
+        );
+      if (!changed.length || (!feeding && !newActivity) || quietNow(prefs, now))
         continue;
       const access = process.env.EXPO_ACCESS_TOKEN;
       const response = await send("https://exp.host/--/api/v2/push/send", {
@@ -85,13 +118,17 @@ export async function checkFeedAlerts(now = new Date(), send = fetch) {
         },
         body: JSON.stringify({
           to: phone.pushToken,
-          title: failures.some((f) => "requestedAt" in f)
-            ? "Check a manual feed"
-            : failures.some((f) => "output" in f)
-              ? "Check a scheduled feed"
-              : "Feed reported failed",
+          title: !feeding
+            ? "New activity in Niblie"
+            : failures.some((f) => "requestedAt" in f)
+              ? "Check a manual feed"
+              : failures.some((f) => "output" in f)
+                ? "Check a scheduled feed"
+                : "Feed reported failed",
           sound: "default",
-          body: "Check the feeder and food supply. Open Niblie for details.",
+          body: feeding
+            ? "Check the feeder and food supply. Open Niblie for details."
+            : "A new moment matches your alerts. Open Niblie to review it.",
           channelId: "feeding",
           ttl: 3600,
         }),
@@ -103,7 +140,9 @@ export async function checkFeedAlerts(now = new Date(), send = fetch) {
         await db.delete(feedSubscriptions).where(samePhone);
       else if (ticket?.status !== "ok") throw Error();
     } catch {
-      console.error("Feeding notification unavailable. Check the Home alert.");
+      console.error(
+        "Phone notification unavailable. Check Niblie for updates.",
+      );
     }
   }
 }

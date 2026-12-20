@@ -7,6 +7,7 @@ export function useResource<T>(path: string | null) {
   const [result, setResult] = useState<{
     path: string;
     data?: T;
+    receivedAt?: number;
     error?: Error;
   }>();
   const [loading, setLoading] = useState(false);
@@ -19,7 +20,8 @@ export function useResource<T>(path: string | null) {
     setLoading(true);
     try {
       const data = await request<T>(path, { signal: controller.signal });
-      if (!controller.signal.aborted) setResult({ path, data });
+      if (!controller.signal.aborted)
+        setResult({ path, data, receivedAt: Date.now() });
     } catch (e) {
       if (!controller.signal.aborted)
         setResult({
@@ -43,6 +45,7 @@ export function useResource<T>(path: string | null) {
   const current = result?.path === path ? result : undefined;
   return {
     data: current?.data,
+    receivedAt: current?.receivedAt,
     error: current?.error,
     loading: !!path && (!current || loading),
     refresh,

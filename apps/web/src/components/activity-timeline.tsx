@@ -44,6 +44,7 @@ import {
 import { useDates } from "./date-preferences";
 import { MomentDialog } from "./moment-animals";
 import { TimelineControls } from "./timeline-controls";
+import type { ScheduledFeed } from "@/lib/activity-schedule";
 import type { FeedReceipt } from "@/lib/manual-feed";
 import { FeedHistory } from "./manual-feed";
 import { Button } from "./ui/button";
@@ -52,11 +53,12 @@ import s from "./activity-timeline.module.css";
 type Props = {
   view: ActivityView;
   mode: LaneMode;
-  onMode: (mode: LaneMode) => void;
+  onMode?: (mode: LaneMode) => void;
   onRange: (next: ActivityRange) => void;
   devices: Device[];
   pets: Pet[];
   subject?: Pet;
+  schedule?: ScheduledFeed[];
   feeds?: FeedReceipt[];
   allowNextDay?: boolean;
   editable: boolean;
@@ -350,6 +352,7 @@ export function ActivityTimeline({
   devices,
   pets,
   subject,
+  schedule = [],
   feeds = [],
   allowNextDay = false,
   editable,
@@ -551,11 +554,14 @@ export function ActivityTimeline({
     >
       <TimelineControls
         mode={mode}
-        onMode={(next) => {
-          setSelectedId(selected?.id);
-          setGroup(null);
-          onMode(next);
-        }}
+        onMode={
+          onMode &&
+          ((next) => {
+            setSelectedId(selected?.id);
+            setGroup(null);
+            onMode(next);
+          })
+        }
         zoom={zoom}
         range={range}
         timeZone={preferences.timeZone}
@@ -570,7 +576,16 @@ export function ActivityTimeline({
         suggested={suggested}
         grouped={grouped}
       />
-      {!active || !selected ? (
+      {schedule.length > 0 && (
+        <p className={s.scheduleKey}>
+          <strong>Scheduled feeds</strong>{" "}
+          {schedule
+            .map(({ minute, weekday }) => `${weekday} ${tick(minute)}`)
+            .join(" · ")}
+          . Delivery unverified.
+        </p>
+      )}
+      {!selected && !schedule.length ? (
         <div className={s.empty}>
           <Clock3 size={24} />
           <span>
@@ -606,9 +621,10 @@ export function ActivityTimeline({
                 const x = (i * track) / steps;
                 const wantShort = compact && zoom === 0 && !rolling;
                 const hidden =
+                  !!selected &&
                   Math.abs(x - labelX) <
-                  labelHalf +
-                    (wantShort ? (twelve ? 16 : 10) : twelve ? 30 : 20);
+                    labelHalf +
+                      (wantShort ? (twelve ? 16 : 10) : twelve ? 30 : 20);
                 const label =
                   rolling && end === 1440 && i === steps
                     ? "Now"
@@ -623,70 +639,96 @@ export function ActivityTimeline({
                   </span>
                 );
               })}
-              <div className={s.playhead} style={{ left: activeX + "px" }} />
-              <div className={s.now} style={{ left: labelX + "px" }}>
-                {time(selected.startedAt)}
-              </div>
+              {schedule.map(({ minute }) => (
+                <span
+                  key={minute}
+                  data-scheduled-feed=""
+                  className={s.scheduleLine}
+                  style={{ left: ((minute - start) * 100) / span + "%" }}
+                />
+              ))}
+              {selected && (
+                <>
+                  <div
+                    className={s.playhead}
+                    style={{ left: activeX + "px" }}
+                  />
+                  <div className={s.now} style={{ left: labelX + "px" }}>
+                    {time(selected.startedAt)}
+                  </div>
+                </>
+              )}
             </div>
-            {rows.map((row) => {
-              const source = sources.get(row.id);
-              const RowIcon =
-                mode === "cameras" ? (source?.Icon ?? Camera) : Activity;
-              const count = row.moments.length;
-              const noun = row.pet ? "sighting" : "moment";
-              return (
-                <div
-                  className={s.lane}
-                  key={row.id}
-                  role="group"
-                  aria-label={row.name}
-                  data-group-lane={
-                    scoped && group?.laneId === row.id ? "" : undefined
-                  }
-                >
-                  <div className={s.name} title={row.name}>
-                    {row.pet ? (
-                      <Portraits animals={[row.pet]} demo={demo} />
-                    ) : (
-                      <span
-                        className={`${s.camera} ${source?.tone ?? s.neutral}`}
-                      >
-                        <RowIcon size={20} />
-                      </span>
-                    )}
-                    <div>
-                      <strong>
-                        {compact && source ? source.label : row.name}
-                      </strong>
-                      <small>
-                        {count} {noun}
-                        {count === 1 ? "" : "s"}
-                      </small>
+            {!selected ? (
+              <div className={s.lane}>
+                <div className={s.name}>
+                  <strong>Schedule</strong>
+                </div>
+                <div className={s.track} />
+              </div>
+            ) : (
+              rows.map((row) => {
+                const source = sources.get(row.id);
+                const RowIcon =
+                  mode === "cameras" ? (source?.Icon ?? Camera) : Activity;
+                const count = row.moments.length;
+                const noun = row.pet ? "sighting" : "moment";
+                return (
+                  <div
+                    className={s.lane}
+                    key={row.id}
+                    role="group"
+                    aria-label={row.name}
+                    data-group-lane={
+                      scoped && group?.laneId === row.id ? "" : undefined
+                    }
+                  >
+                    <div className={s.name} title={row.name}>
+                      {row.pet ? (
+                        <Portraits animals={[row.pet]} demo={demo} />
+                      ) : (
+                        <span
+                          className={`${s.camera} ${source?.tone ?? s.neutral}`}
+                        >
+                          <RowIcon size={20} />
+                        </span>
+                      )}
+                      <div>
+                        <strong>
+                          {compact && source ? source.label : row.name}
+                        </strong>
+                        <small>
+                          {count} {noun}
+                          {count === 1 ? "" : "s"}
+                        </small>
+                      </div>
+                    </div>
+                    <div className={s.track}>
+                      {row.markers.map((marker) => (
+                        <LaneMarker
+                          key={marker.clips[0].id}
+                          marker={marker}
+                          mode={mode}
+                          compact={compact}
+                          viewPhoto={zoom > 0}
+                          other={mode === "pets" && !row.pet}
+                          source={cameraFor(marker.moment.clip)}
+                          animals={
+                            marker.selected ? animals : animalsIn(marker.clips)
+                          }
+                          demo={demo}
+                          onChoose={() => choose(marker, row.id)}
+                        />
+                      ))}
                     </div>
                   </div>
-                  <div className={s.track}>
-                    {row.markers.map((marker) => (
-                      <LaneMarker
-                        key={marker.clips[0].id}
-                        marker={marker}
-                        mode={mode}
-                        compact={compact}
-                        viewPhoto={zoom > 0}
-                        other={mode === "pets" && !row.pet}
-                        source={cameraFor(marker.moment.clip)}
-                        animals={
-                          marker.selected ? animals : animalsIn(marker.clips)
-                        }
-                        demo={demo}
-                        onChoose={() => choose(marker, row.id)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
-          {scoped && groupClock ? (
+          {!selected ? (
+            <p className={s.note}>No saved moments in this period.</p>
+          ) : scoped && groupClock ? (
             <div
               className={s.groupPreview}
               role="group"

@@ -232,10 +232,12 @@ export function DeviceConnectionFields({
   );
 }
 
-export function SightingOption({ enabled = false }: { enabled?: boolean }) {
+export function SightingOption({ enabled = false, motion = false }: { enabled?: boolean; motion?: boolean }) {
+  const [active, setActive] = useState(enabled);
   return (
+    <>
     <label className="sighting-option">
-      <input type="checkbox" name="recordSightings" defaultChecked={enabled} />
+      <input type="checkbox" name="recordSightings" checked={active} onChange={(e)=>setActive(e.target.checked)} />
       <span>
         Save animal sightings
         <small>
@@ -244,5 +246,15 @@ export function SightingOption({ enabled = false }: { enabled?: boolean }) {
         </small>
       </span>
     </label>
+    {active && (
+      <label className="sighting-option">
+        <input type="checkbox" name="recordMotion" defaultChecked={motion} />
+        <span>
+          Include other motion
+          <small>Also save short, silent clips of movement without animals, including people and vehicles.</small>
+        </span>
+      </label>
+    )}
+    </>
   );
 }

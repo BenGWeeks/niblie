@@ -81,6 +81,8 @@ export async function checkAccessForms(page: Page, origin: string) {
     timeZone: "Europe/London",
   };
   let saved: object | undefined;
+  let follows: object = { petIds: [], deviceIds: [] };
+  let followAttempts = 0;
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request(),
       path = new URL(req.url()).pathname;
@@ -110,6 +112,31 @@ export async function checkAccessForms(page: Page, origin: string) {
         image,
       });
     }
+    if (path === "/api/v1/notifications/activity") {
+      if (req.method() === "PUT") {
+        if (++followAttempts === 1) return route.fulfill({ status: 503 });
+        follows = req.postDataJSON();
+      }
+      return json({
+        pets: [{ id: "pet1", name: "Miso", species: "Cat", color: "#f00" }],
+        devices: [{ id: "camera1", name: "Garden camera", kind: "camera" }],
+        ...follows,
+      });
+    }
+    if (path === "/api/v1/notifications/recent") {
+      return json({
+        events: [
+          {
+            id: "00000000-0000-4000-8000-000000000048",
+            deviceId: "camera1",
+            deviceName: "Garden camera",
+            startedAt: "2026-02-14T11:25:00Z",
+            petNames: ["Miso"],
+            suggested: true,
+          },
+        ],
+      });
+    }
     if (path === "/api/v1/notifications/preferences") {
       if (req.method() === "PUT") {
         saved = req.postDataJSON();
@@ -126,19 +153,56 @@ export async function checkAccessForms(page: Page, origin: string) {
   await page.setViewportSize({ width: 390, height: 815 });
   await go("notifications");
   await expect(
-    page.getByText("Phone alerts are off", { exact: true }),
+    page.getByText("Server push is off", { exact: true }),
   ).toBeInViewport();
   await expect(page.getByRole("switch")).toHaveCount(2);
   await expect(
     page.getByText("Quiet hours end the following day."),
   ).toBeVisible();
+  const pet = page.getByRole("checkbox", { name: "Follow Miso" });
+  const camera = page.getByRole("checkbox", { name: "Follow Garden camera" });
+  const saveFollows = button("Save follows");
+  await expect(pet).not.toBeChecked();
+  await expect(camera).not.toBeChecked();
+  await expect(saveFollows).toBeDisabled();
+  await pet.check();
+  await button("Discard").click();
+  await expect(pet).not.toBeChecked();
+  await pet.check();
+  await camera.check();
   await page.getByLabel("Until", { exact: true }).fill("22:00");
   await button("Save preferences").click();
   await expect(page.getByText(/Choose different start/)).toBeVisible();
   expect(saved).toBeUndefined();
   await page.getByLabel("Until", { exact: true }).fill("08:00");
   await button("Save preferences").click();
-  await expect(page.getByText(/Phone delivery is still off/)).toBeVisible();
+  await expect(page.getByText(/Server push is still off/)).toBeVisible();
+  expect(saved).toMatchObject({ ...preferences, quietEnd: "08:00" });
+
+  expect(followAttempts).toBe(0);
+  await expect(pet).toBeChecked();
+  await saveFollows.click();
+  await expect(page.getByText(/Couldn’t save your follows/)).toBeVisible();
+  await expect(pet).toBeChecked();
+  await expect(camera).toBeChecked();
+  await saveFollows.click();
+  await expect(page.getByText("Follows saved.")).toBeVisible();
+  expect(follows).toEqual({ petIds: ["pet1"], deviceIds: ["camera1"] });
+  await page.getByText(/Recent activity · Last 24 hours/).click();
+  await expect(
+    page.getByRole("link", { name: /AI suggests Miso.*Garden camera/ }),
+  ).toHaveAttribute("href", "/moments/00000000-0000-4000-8000-000000000048");
+  const panel = page.getByRole("region", { name: "Follow activity" });
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(
+    await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  await page.setViewportSize({ width: 390, height: 815 });
+  await pet.uncheck();
+  await camera.uncheck();
+  await saveFollows.click();
+  await expect(page.getByText("Activity alerts are off.")).toBeVisible();
+  expect(follows).toEqual({ petIds: [], deviceIds: [] });
   expect(saved).toMatchObject({ ...preferences, quietEnd: "08:00" });
 
   await page.evaluate(() => window.scrollTo(0, 0));

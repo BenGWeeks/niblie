@@ -64,6 +64,14 @@ one second apart. If it detects an animal, it saves a short silent clip for
 identification and review. Matched pets appear in daily activity. Brief visits
 between snapshots or while a camera is unavailable can be missed.
 
+For doorways, select **Include other motion** as well, or **All motion** under
+**Save moments** on the phone. This also saves movement such as people and
+vehicles. The local worker uses the household motion sensitivity and only
+saves a clip after a sustained scene change. Lighting changes can trigger
+clips. All household members can see saved moments. The same recording
+retention period applies. Choosing **Live only** keeps previews available and
+stops new capture. Existing Home Assistant history is never imported.
+
 Turn off **Save animal sightings** to stop capture for a camera. Disconnecting
 Home Assistant stops all new snapshots and sightings from that connection.
 Niblie leaves Home Assistant assignments and feeder settings unchanged.

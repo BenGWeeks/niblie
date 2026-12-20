@@ -156,11 +156,24 @@ observes it. This check cannot detect a missed feed if no report arrives.
 
 Home and the device page display the latest failed feed reported by an enabled feeder in the active household. The newer of the local scheduled result and a dated snapshot takes precedence. Set `DEVICE_DETAILS_FILE` to the server-side device snapshot. Each feeder entry is keyed by its Niblie device ID. It needs `latestFeed.time` (HH:mm), `latestFeed.status` (failed or success) and an ISO timestamp in `capturedAt` for phone alerts. A saved snapshot can be stale. The alert reader does not contact PETLIBRO, run a feeder or check that a pet ate. Without fresh reports it cannot detect new failures.
 
-Phone delivery is optional and off by default. Leave `NIBLIE_PUSH_CONFIGURED` unset for local-only operation. Enabling it sends a phone token and generic alert through the external Expo push service.
+Phone delivery is optional and off by default. Under **Notifications** choose
+feeding problems and any pets or cameras to follow. Recent matches include
+up to 20 saved clips from the last day, starting when you selected each pet
+or camera. An AI match is a suggestion. A correction updates this list.
 
-1. Run `bun run db:migrate` from apps/web against the intended database, through migration 0028.
+Leave `NIBLIE_PUSH_CONFIGURED` unset for local checks. In the mobile app,
+enable **Alerts on this phone** and grant notification permission.
+The phone checks the signed-in household once a minute while open and
+opportunistically in the background. The operating system can defer or skip
+background checks. Only events from the past hour qualify. The lock screen
+shows a generic notice. Check Niblie directly for time-sensitive reports.
+
+To use server push instead, the operator must configure Expo. This sends
+a phone token and generic alert through the external Expo push service.
+
+1. Run `bun run db:migrate` from apps/web against the intended database, through migration 0031.
 2. Follow the [Expo push setup guide](https://docs.expo.dev/push-notifications/push-notifications-setup/) for the project ID, platform credentials and native build. For Android, point `GOOGLE_SERVICES_JSON` at the configuration file when building. Keep credentials out of source control.
 3. On a persistent web server, set `NIBLIE_PUSH_CONFIGURED=true` and restart. Supply `EXPO_ACCESS_TOKEN` on the server if Expo push security is enabled.
-4. Sign in on the rebuilt phone app and opt in to feed alerts. Allow notifications on the phone. Subscription follows the signed-in session and household.
+4. Sign in on the rebuilt phone app, save alert settings and enable phone alerts. Allow notifications on the phone. Subscription follows the signed-in session and household.
 
 The server checks once a minute. It skips existing reports on enrolment, stale reports and duplicates. Local reports are identified by their event time. Snapshot failures at the same scheduled hour are suppressed until the result or hour changes. Quiet hours suppress delivery. Delivery is best effort, with no retries or delivery receipt checks. Other notification preferences do not enable phone delivery for those categories.

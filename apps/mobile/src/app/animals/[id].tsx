@@ -12,11 +12,11 @@ import App from "../../../App";
 import { useDateFormats, type DateFormats } from "../../dates";
 import { validDay } from "../../calendar";
 import { request, type Pet, type Recording } from "../../api";
-import { AnimalPhoto } from "../../AnimalPhoto";
+import { PetPortrait } from "../../AnimalPhoto";
 import { DaySection } from "../../DaySection";
 import { PetSummary } from "../../PetSummary";
 import { TrainingPhotos } from "../../TrainingPhotos";
-import { ClipPreview } from "../../Moments";
+import { ClipPreview, MomentCorrection } from "../../Moments";
 import { useResource, useSubmission } from "../../resource";
 import { Action, RequestState, ui, WebLink } from "../../ui";
 import { identity } from "../../labels";
@@ -40,10 +40,17 @@ function Profile({ id }: { id: string }) {
   const clips = useResource<{ recordings: Recording[] }>(
     "/api/v1/recordings?petId=" + encodeURIComponent(id),
   );
-  const [removed, setRemoved] = useState<string[]>([]);
+  const pets = useResource<{ pets: Pet[] }>(
+    profile.data?.canEdit ? "/api/v1/pets" : null,
+  );
+  const [revision, setRevision] = useState(0);
+  async function refreshMoments() {
+    setRevision((value) => value + 1);
+    await clips.refresh();
+  }
   const [open, setOpen] = useState<string>();
   const [limit, setLimit] = useState(8);
-  const visible = clips.data?.recordings.filter((c) => !removed.includes(c.id));
+  const visible = clips.data?.recordings;
   const details = profile.data;
   return (
     <ScrollView
@@ -75,11 +82,7 @@ function Profile({ id }: { id: string }) {
               .join(" · ")}
           </Text>
           {!!details.pet.photoFilename && (
-            <AnimalPhoto
-              path={base + "/photo"}
-              label={details.pet.name}
-              style={{ width: "100%", height: 230 }}
-            />
+            <PetPortrait path={base + "/photo"} label={details.pet.name} />
           )}
           {!!details.pet.notes && (
             <Text style={ui.muted}>{details.pet.notes}</Text>
@@ -97,7 +100,8 @@ function Profile({ id }: { id: string }) {
           <DaySection
             pet={details.pet}
             formats={formats}
-            revision={removed.length}
+            revision={revision}
+            onSaved={clips.refresh}
           />
           {formats.ready && (
             <Birthday
@@ -134,6 +138,7 @@ function Profile({ id }: { id: string }) {
           )}
           <Text style={ui.title}>Recent moments and labels</Text>
           <RequestState resource={clips} name="moments" />
+          <RequestState resource={pets} name="pets for label editing" />
           {visible && (
             <Text style={ui.muted}>
               {visible.length} {visible.length === 1 ? "moment" : "moments"}.
@@ -160,8 +165,15 @@ function Profile({ id }: { id: string }) {
                 clip={c}
                 pet={details.pet}
                 canEdit={details.canEdit}
-                onRemoved={() => setRemoved((v) => [...v, c.id])}
+                onRemoved={refreshMoments}
               />
+              {details.canEdit && pets.data && (
+                <MomentCorrection
+                  clip={c}
+                  pets={pets.data.pets}
+                  onSaved={refreshMoments}
+                />
+              )}
             </View>
           ))}
           {visible && visible.length > limit && (
@@ -370,7 +382,7 @@ function MomentLabel({
   clip: Recording;
   pet: Pet;
   canEdit: boolean;
-  onRemoved: () => void;
+  onRemoved: () => Promise<void>;
 }) {
   const { busy: saving, begin, finish } = useSubmission();
   const [error, setError] = useState("");
@@ -400,11 +412,12 @@ function MomentLabel({
         },
       );
       if (!result.saved) throw new Error("Could not update this moment.");
-      onRemoved();
+      await onRemoved();
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Could not update this moment.",
       );
+    } finally {
       finish();
     }
   }

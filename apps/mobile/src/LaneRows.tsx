@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Svg, { Line } from "react-native-svg";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   Activity,
@@ -23,11 +24,13 @@ import {
   hasSuggestedIdentity,
 } from "../../web/src/lib/moment-activity";
 import { AnimalPhoto } from "./AnimalPhoto";
+import type { ScheduledFeed } from "../../web/src/lib/activity-schedule";
 import type { DateFormats } from "./dates";
 
 const edge = 22;
 export function LaneRows({
   rows,
+  schedule,
   mode,
   range,
   formats,
@@ -35,6 +38,7 @@ export function LaneRows({
   select,
 }: {
   rows: ActivityLane[];
+  schedule: ScheduledFeed[];
   mode: LaneMode;
   range: ActivityRange;
   formats: DateFormats;
@@ -45,6 +49,10 @@ export function LaneRows({
   const span = ranges[range.zoom];
   const clock = (m: number) =>
     minuteLabel(m, formats.clock === "12", span === 1440);
+  const hasClips = rows.some((r) => r.moments.length > 0);
+  const lanes: ActivityLane[] = hasClips
+    ? rows
+    : [{ id: "schedule", name: "Schedule", moments: [] }];
   const ai = rows.some((r) =>
     r.moments.some((m) => hasSuggestedIdentity(m.clip)),
   );
@@ -67,7 +75,7 @@ export function LaneRows({
           <Text style={styles.tick}>{clock(range.start + span)}</Text>
         </View>
       </View>
-      {rows.map((row) => {
+      {lanes.map((row) => {
         const count = row.moments.length;
         const Icon =
           mode === "cameras" ? Camera : row.pet ? PawPrint : Activity;
@@ -76,25 +84,28 @@ export function LaneRows({
             <View
               style={styles.name}
               accessible
-              accessibilityLabel={row.name + ", " + count + " moments"}
+              accessibilityLabel={
+                hasClips ? row.name + ", " + count + " moments" : row.name
+              }
             >
-              {row.pet?.photoFilename ? (
-                <AnimalPhoto
-                  compact
-                  path={"/api/v1/pets/" + row.id + "/photo"}
-                  label={row.name}
-                  style={styles.avatar}
-                />
-              ) : (
-                <View style={styles.avatar}>
-                  <Icon size={16} color="#3e6853" />
-                </View>
-              )}
+              {hasClips &&
+                (row.pet?.photoFilename ? (
+                  <AnimalPhoto
+                    compact
+                    path={"/api/v1/pets/" + row.id + "/photo"}
+                    label={row.name}
+                    style={styles.avatar}
+                  />
+                ) : (
+                  <View style={styles.avatar}>
+                    <Icon size={16} color="#3e6853" />
+                  </View>
+                ))}
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={2} style={styles.nameText}>
                   {row.name}
                 </Text>
-                <Text style={styles.tick}>{count}</Text>
+                {hasClips && <Text style={styles.tick}>{count}</Text>}
               </View>
             </View>
             <View style={styles.chart}>
@@ -104,6 +115,30 @@ export function LaneRows({
                 <View style={styles.guide} />
                 <View style={styles.guide} />
               </View>
+              {width > 0 && schedule.length > 0 && (
+                <Svg
+                  width="100%"
+                  height="100%"
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                >
+                  {schedule.map(({ minute }) => {
+                    const x = edge + ((minute - range.start) / span) * width;
+                    return (
+                      <Line
+                        key={minute}
+                        x1={x}
+                        x2={x}
+                        y1="0"
+                        y2="100%"
+                        stroke="#98600e"
+                        strokeWidth={2}
+                        strokeDasharray="5 4"
+                      />
+                    );
+                  })}
+                </Svg>
+              )}
               {width > 0 &&
                 laneMarkers(row.moments, range, "", width, false).map(
                   (marker) => {
@@ -184,16 +219,25 @@ export function LaneRows({
           </View>
         );
       })}
-      <View style={styles.legend}>
-        <Film size={13} color="#53695b" />
-        <Text style={styles.tick}>Tap to view moments</Text>
-        {ai && (
-          <>
-            <Sparkles size={13} color="#7447a9" />
-            <Text style={styles.tick}>AI suggestion</Text>
-          </>
-        )}
-      </View>
+      {schedule.length > 0 && (
+        <Text style={styles.scheduleKey}>
+          Scheduled feeds ·{" "}
+          {schedule.map(({ time }) => formats.wallTime(time)).join(" · ")}.
+          Delivery unverified.
+        </Text>
+      )}
+      {hasClips && (
+        <View style={styles.legend}>
+          <Film size={13} color="#53695b" />
+          <Text style={styles.tick}>Tap to view moments</Text>
+          {ai && (
+            <>
+              <Sparkles size={13} color="#7447a9" />
+              <Text style={styles.tick}>AI suggestion</Text>
+            </>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -240,6 +284,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
   },
+  scheduleKey: { color: "#704706", lineHeight: 19, fontSize: 13, marginTop: 7 },
   guide: { backgroundColor: "#e6ebe2", width: StyleSheet.hairlineWidth },
   line: { height: 1, backgroundColor: "#e6ebe2", marginHorizontal: edge },
   touch: {

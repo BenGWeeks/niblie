@@ -211,6 +211,20 @@
       "when": 1797729469495,
       "tag": "0029_feed_alert_dismissal",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797730729264,
+      "tag": "0030_camera_motion",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797731204280,
+      "tag": "0031_activity_notifications",
+      "breakpoints": true
     }
   ]
 }

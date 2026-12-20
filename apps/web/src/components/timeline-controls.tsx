@@ -13,7 +13,7 @@ import styles from "./activity-timeline.module.css";
 
 type Controls = {
   mode: LaneMode;
-  onMode: (mode: LaneMode) => void;
+  onMode?: (mode: LaneMode) => void;
   zoom: number;
   range: string;
   timeZone: string;
@@ -45,28 +45,30 @@ export function TimelineControls({
       <h2>
         <ChartNoAxesGantt size={22} aria-hidden /> Activity timeline
       </h2>
-      <div
-        role="group"
-        aria-label="Group activity by"
-        className={styles.switcher}
-      >
-        <button
-          type="button"
-          aria-pressed={mode === "pets"}
-          onClick={() => onMode("pets")}
+      {onMode && (
+        <div
+          role="group"
+          aria-label="Group activity by"
+          className={styles.switcher}
         >
-          <PawPrint size={17} />
-          Pets
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === "cameras"}
-          onClick={() => onMode("cameras")}
-        >
-          <Wifi size={17} />
-          Devices
-        </button>
-      </div>
+          <button
+            type="button"
+            aria-pressed={mode === "pets"}
+            onClick={() => onMode("pets")}
+          >
+            <PawPrint size={17} />
+            Pets
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === "cameras"}
+            onClick={() => onMode("cameras")}
+          >
+            <Wifi size={17} />
+            Devices
+          </button>
+        </div>
+      )}
       <div role="group" aria-label="Timeline range" className={styles.ranges}>
         {[rolling ? "24 hours" : "Full day", "6 hours", "1 hour", "15 min"].map(
           (label, level) => (

@@ -112,12 +112,15 @@
   padding: 0;
 }
 .training-page .training-guess h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 3px 0;
 }
 .training-page .training-actions {
   display: grid;
-  grid-template-areas: "nope yep" "identify skip";
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "nope skip yep" "identify identify identify";
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 0;
 }
 .training-page .training-actions .button,
@@ -145,12 +148,29 @@
   margin: 12px -4px;
   padding: 4px;
 }
-.training-page .training-pet-choices img {
+.training-page .training-avatar {
+  display: inline-grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--sage);
+  color: var(--green);
+  font-weight: 700;
+}
+.training-page .training-avatar[data-initial]::before {
+  content: attr(data-initial);
+}
+.training-page .training-pet-choices .training-avatar {
   width: 32px;
   height: 32px;
   min-width: 32px;
 }
 .training-page .training-pet-choices label {
+  font-size: 1rem;
+  font-weight: 600;
   min-height: 44px;
 }
 .training-page .training-correction .actions {
@@ -383,4 +403,10 @@
 }
 .training-page .training-actions .button svg {
   flex-shrink: 0;
+}
+
+@container training (max-width: 360px) {
+  .training-page .training-actions .button:not(.training-identify) svg {
+    display: none;
+  }
 }

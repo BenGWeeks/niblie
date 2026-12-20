@@ -26,8 +26,12 @@ export function HomeAssistantCamera({
     const controller = new AbortController();
     let stopped = false,
       timer: ReturnType<typeof setTimeout>,
+      loading = false,
       previous = "";
     async function refresh() {
+      if (document.hidden || stopped || loading) return;
+      loading = true;
+      let delay = 2000;
       try {
         const r = await fetch(`/api/v1/devices/${device.id}/snapshot`, {
           cache: "no-store",
@@ -53,17 +57,26 @@ export function HomeAssistantCamera({
         setError("");
         if (old) URL.revokeObjectURL(old);
       } catch (e) {
+        // Avoid waking an offline battery camera every two seconds.
+        delay = 30_000;
         if (!stopped)
           setError(
             e instanceof Error ? e.message : "Camera images unavailable.",
           );
       } finally {
-        if (!stopped) timer = setTimeout(refresh, 2000);
+        loading = false;
+        if (!stopped && !document.hidden) timer = setTimeout(refresh, delay);
       }
     }
+    function visibility() {
+      clearTimeout(timer);
+      if (!document.hidden) void refresh();
+    }
+    document.addEventListener("visibilitychange", visibility);
     void refresh();
     return () => {
       stopped = true;
+      document.removeEventListener("visibilitychange", visibility);
       clearTimeout(timer);
       controller.abort();
       if (previous) URL.revokeObjectURL(previous);
@@ -147,7 +160,7 @@ export function HomeAssistantCamera({
       </footer>
       <p className="camera-source-note">
         Home Assistant images refresh every 2 seconds without audio.{" "}
-        {device.recordSightings
+        {device.recordMotion ? "Pausing this preview keeps animal and motion recording on." : device.recordSightings
           ? "Pausing this preview keeps animal detection on."
           : "Live view only."}
       </p>

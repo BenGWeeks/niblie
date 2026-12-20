@@ -1,9 +1,14 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, exists, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import sharp from "sharp";
 import { requireBridge } from "@/lib/bridge-access";
 import { db } from "@/lib/db";
-import { devices, homeAssistantConnections } from "@/lib/schema";
+import { motionPresets } from "@/lib/recording-settings";
+import {
+  devices,
+  homeAssistantConnections,
+  recordingSettings,
+} from "@/lib/schema";
 import { apiError, HttpError } from "@/lib/access";
 import {
   homeAssistantConnection,
@@ -71,7 +76,11 @@ export async function GET(request: Request) {
       .jpeg()
       .toBuffer();
     return new Response(new Uint8Array(jpeg), {
-      headers: { ...headers, "Content-Type": "image/jpeg" },
+      headers: {
+        ...headers,
+        "Content-Type": "image/jpeg",
+        ...(d.recordMotion ? { "X-Niblie-Motion": "1" } : {}),
+      },
     });
   } catch (e) {
     return apiError(e);
@@ -84,13 +93,35 @@ export async function POST(request: Request) {
       .object({ deviceId: z.uuid() })
       .strict()
       .parse(await request.json());
-    const updated = await db
+    const [updated] = await db
       .update(devices)
       .set({ lastDetectionCheck: new Date() })
-      .where(and(enabled, eq(devices.id, deviceId)))
-      .returning({ id: devices.id });
-    if (!updated.length) throw new HttpError(404, "Camera not monitored.");
-    return Response.json({ saved: true }, { headers });
+      .where(
+        and(
+          enabled,
+          eq(devices.id, deviceId),
+          exists(
+            db
+              .select({ id: homeAssistantConnections.householdId })
+              .from(homeAssistantConnections)
+              .where(
+                eq(homeAssistantConnections.householdId, devices.householdId),
+              ),
+          ),
+        ),
+      )
+      .returning({
+        householdId: devices.householdId,
+        motion: devices.recordMotion,
+      });
+    if (!updated) throw new HttpError(404, "Camera not monitored.");
+    if (!updated.motion) return Response.json({ saved: true }, { headers });
+    const [settings] = await db
+      .select({ sensitivity: recordingSettings.motionSensitivity })
+      .from(recordingSettings)
+      .where(eq(recordingSettings.householdId, updated.householdId));
+    const motion = motionPresets[settings?.sensitivity ?? "medium"];
+    return Response.json({ saved: true, motion }, { headers });
   } catch (e) {
     return apiError(e);
   }

@@ -24,7 +24,9 @@ import {
   type FeedBanners,
 } from "../../web/src/lib/manual-feed";
 import type { DateFormats } from "./dates";
-import { Action, ui, WebLink } from "./ui";
+import { Action, ui } from "./ui";
+import { LocalPhoneDelivery } from "./local-notifications";
+import { useRouter } from "expo-router";
 
 setNotificationHandler({
   handleNotification: async () => ({
@@ -38,12 +40,7 @@ setNotificationHandler({
 type State = FeedBanners & {
   ready: boolean;
   subscribed: boolean;
-};
-type Quiet = {
-  quietHours: boolean;
-  quietStart: string;
-  quietEnd: string;
-  timeZone: string;
+  registered?: boolean;
 };
 type Permission = "allowed" | "blocked" | "ask" | "unknown";
 const path = "/api/v1/notifications/feeding";
@@ -104,12 +101,12 @@ async function permission(): Promise<Permission> {
 async function registerPhone() {
   if (Platform.OS === "android")
     await setNotificationChannelAsync("feeding", {
-      name: "Feeding problems",
+      name: "Niblie alerts",
       importance: AndroidImportance.HIGH,
     });
   const result = await requestPermissionsAsync();
   if (!result.granted || (await permission()) !== "allowed")
-    throw Error("Allow feeding notifications in phone settings to continue.");
+    throw Error("Allow notifications in phone settings to continue.");
   const projectId =
     Constants.expoConfig?.extra?.eas?.projectId ??
     Constants.easConfig?.projectId;
@@ -123,7 +120,7 @@ async function registerPhone() {
   await request(path, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pushToken: token.data }),
+    body: JSON.stringify({ pushToken: token.data, preservePreferences: true }),
   });
 }
 
@@ -137,7 +134,7 @@ export function FeedingAlerts({
   settings?: boolean;
 }) {
   const [data, setData] = useState<State>();
-  const [quiet, setQuiet] = useState<Quiet>();
+  const router = useRouter();
   const [access, setAccess] = useState<Permission>("unknown");
   const [message, setMessage] = useState("");
   const [bannerError, setBannerError] = useState("");
@@ -147,13 +144,8 @@ export function FeedingAlerts({
   const generation = useRef(0);
   const refresh = useCallback(async () => {
     const id = ++generation.current;
-    const [state, prefs, phone] = await Promise.all([
+    const [state, phone] = await Promise.all([
       request<State>(path).catch(() => null),
-      settings
-        ? request<{ preferences: Quiet }>(
-            "/api/v1/notifications/preferences",
-          ).catch(() => null)
-        : null,
       settings
         ? permission().catch(() => "unknown" as const)
         : ("unknown" as const),
@@ -162,7 +154,6 @@ export function FeedingAlerts({
     setFailed(!state);
     setData(state ?? undefined);
     setAccess(phone);
-    setQuiet(prefs?.preferences);
   }, [settings]);
   useEffect(() => {
     const first = setTimeout(() => void refresh(), 0);
@@ -235,7 +226,8 @@ export function FeedingAlerts({
     ) : (
       <Text style={ui.muted}>Checking feeding reports…</Text>
     );
-  const enabled = data.ready && data.subscribed && access === "allowed";
+  const registered = data.registered ?? data.subscribed;
+  const enabled = data.ready && registered && access === "allowed";
   const lastDismissed = data.dismissed?.find((r) => r.alertId === undo);
   return (
     <>
@@ -291,7 +283,15 @@ export function FeedingAlerts({
               </>
             )}
             <View style={actions}>
-              <WebLink path={"/app/devices/" + deviceId} title="View feeder" />
+              <Pressable
+                accessibilityRole="link"
+                onPress={() =>
+                  router.push("/devices/" + encodeURIComponent(deviceId))
+                }
+                style={{ minHeight: 44, justifyContent: "center" }}
+              >
+                <Text style={ui.link}>View feeder</Text>
+              </Pressable>
               {alertId && (
                 <AlertAction
                   title="Dismiss"
@@ -304,76 +304,57 @@ export function FeedingAlerts({
           </View>
         );
       })}
-      {settings && (
+      {settings && !data.ready && <LocalPhoneDelivery />}
+      {settings && data.ready && (
         <View style={ui.card}>
-          <Text style={ui.title}>Feeding alerts</Text>
+          <Text style={ui.title}>Alerts on this phone</Text>
           <Text style={ui.muted}>
-            {!data.ready
-              ? "Phone alerts aren’t configured on this server. Failed reports can still appear here."
-              : enabled
-                ? "Enabled for this phone, sign-in and household. Alerts cover failed feeds and manual feeds that need checking."
-                : access === "blocked"
-                  ? "Notifications are blocked on this phone."
-                  : access === "unknown"
-                    ? "Couldn’t verify phone permission."
-                    : data.subscribed
-                      ? "This account is subscribed. Phone permission is still needed."
-                      : "Off for this sign-in. Turn on alerts for new failed feed reports."}
+            {enabled
+              ? "Enabled for this sign-in and household. Choose the alerts you want above."
+              : access === "blocked"
+                ? "Notifications are blocked on this phone."
+                : access === "unknown"
+                  ? "Couldn’t verify phone permission."
+                  : registered
+                    ? "This account is subscribed. Phone permission is still needed."
+                    : "Off for this sign-in. Phone alerts use your saved preferences."}
           </Text>
-          {data.ready && (
-            <>
-              <Text style={ui.muted}>
-                {quiet
-                  ? quiet.quietHours
-                    ? "Quiet hours · " +
-                      formats.wallTime(quiet.quietStart) +
-                      "–" +
-                      formats.wallTime(quiet.quietEnd) +
-                      " (" +
-                      quiet.timeZone +
-                      "). Alerts during this time are skipped."
-                    : "Quiet hours are off."
-                  : "Quiet hours unavailable. Check notification settings."}
-              </Text>
-              {access === "blocked" || access === "unknown" ? (
-                <Action
-                  title="Open phone settings"
-                  onPress={() =>
-                    void Linking.openSettings().catch(() =>
-                      setMessage(
-                        "Open your phone’s notification settings for Niblie.",
-                      ),
-                    )
-                  }
-                />
-              ) : (
-                !enabled && (
-                  <Action
-                    title={busy ? "Updating…" : "Enable feeding alerts"}
-                    disabled={busy}
-                    onPress={() => void toggle(false)}
-                  />
+          {access === "blocked" || access === "unknown" ? (
+            <Action
+              title="Open phone settings"
+              onPress={() =>
+                void Linking.openSettings().catch(() =>
+                  setMessage(
+                    "Open your phone’s notification settings for Niblie.",
+                  ),
                 )
-              )}
-              {data.subscribed && (
-                <Action
-                  title={
-                    enabled
-                      ? "Turn off feeding alerts on this phone"
-                      : "Remove this phone’s subscription"
-                  }
-                  disabled={busy}
-                  onPress={() => void toggle(true)}
-                />
-              )}
-            </>
+              }
+            />
+          ) : (
+            !enabled && (
+              <Action
+                title={busy ? "Updating…" : "Enable phone alerts"}
+                disabled={busy}
+                onPress={() => void toggle(false)}
+              />
+            )
+          )}
+          {registered && (
+            <Action
+              title={
+                enabled
+                  ? "Turn off alerts on this phone"
+                  : "Remove this phone’s subscription"
+              }
+              disabled={busy}
+              onPress={() => void toggle(true)}
+            />
           )}
           {!!message && (
             <Text accessibilityRole="alert" style={ui.error}>
               {message}
             </Text>
           )}
-          <WebLink title="Notification settings" path="/app/notifications" />
         </View>
       )}
       {settings && !!data.dismissed?.length && (

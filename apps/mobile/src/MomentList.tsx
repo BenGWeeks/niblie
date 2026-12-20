@@ -14,9 +14,9 @@ import type { Recording, Pet, Device } from "./api";
 import type { DateFormats } from "./dates";
 import { identity } from "./labels";
 import { eventKind } from "../../web/src/lib/moment-activity";
-import { Action, ui, WebLink } from "./ui";
+import { Action, ui } from "./ui";
 import { AnimalPhoto } from "./AnimalPhoto";
-import { Media } from "./Moments";
+import { ClipPreview, MomentCorrection } from "./Moments";
 
 export function MomentList({
   clips,
@@ -24,16 +24,22 @@ export function MomentList({
   devices,
   formats,
   group,
+  initialClip,
   onPlaying,
+  editable,
+  onSaved,
 }: {
   clips: Recording[];
   pets: Pet[];
   devices: Device[];
   formats: DateFormats;
   group: boolean;
+  initialClip?: Recording;
   onPlaying: (value: boolean) => void;
+  editable: boolean;
+  onSaved: () => Promise<void>;
 }) {
-  const [open, setOpen] = useState<Recording>();
+  const [open, setOpen] = useState(initialClip);
   const [limit, setLimit] = useState(12);
   const { width, fontScale } = useWindowDimensions();
   const names = new Map(pets.map((p) => [p.id, p]));
@@ -147,7 +153,11 @@ export function MomentList({
         />
       )}
       {open && (
-        <Modal animationType="slide" onRequestClose={() => change()}>
+        <Modal
+          animationType="slide"
+          onShow={() => onPlaying(true)}
+          onRequestClose={() => change()}
+        >
           <SafeAreaView style={ui.page}>
             <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
               <View style={[styles.line, { justifyContent: "space-between" }]}>
@@ -159,9 +169,7 @@ export function MomentList({
               <Text style={ui.muted}>
                 {formats.dateTime(open.startedAt)} · {open.durationSeconds}s
               </Text>
-              <View style={styles.image}>
-                <Media clip={open} playing />
-              </View>
+              <ClipPreview clip={open} startPlaying />
               <Text style={ui.link}>
                 {[
                   identity(open).status,
@@ -170,10 +178,16 @@ export function MomentList({
                   .filter(Boolean)
                   .join(" · ")}
               </Text>
-              <WebLink
-                title="Open full moment on the web"
-                path={"/moments/" + open.id}
-              />
+              {editable && (
+                <MomentCorrection
+                  clip={open}
+                  pets={pets}
+                  onSaved={async () => {
+                    change();
+                    await onSaved();
+                  }}
+                />
+              )}
             </ScrollView>
           </SafeAreaView>
         </Modal>

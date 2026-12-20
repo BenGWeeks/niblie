@@ -841,3 +841,34 @@
     gap: 8px;
   }
 }
+
+/* Profile timelines have a fixed grouping, leaving the full row for the range. */
+@container (min-width:561px) {
+  .controls:has(h2 + .ranges) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .controls:has(h2 + .ranges) h2 {
+    grid-column: 1;
+  }
+}
+.timeline .scheduleKey {
+  margin: 8px 0 12px;
+  color: #704706;
+  font-size: 13px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.scheduleKey strong {
+  border-left: 2px dashed #98600e;
+  padding-left: 7px;
+}
+.scheduleLine {
+  position: absolute;
+  top: 32px;
+  bottom: 0;
+  border-left: 2px dashed #98600e;
+  pointer-events: none;
+}
+@container (max-width:560px) {
+  .scheduleLine {top: 28px;}
+}

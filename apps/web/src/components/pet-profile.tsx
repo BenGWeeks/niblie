@@ -33,7 +33,7 @@ import {
   Plus,
   ArrowLeft,
 } from "lucide-react";
-import type { Pet, Recording } from "@/lib/types";
+import { momentAnimalIds, type Pet, type Recording } from "@/lib/types";
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -139,7 +139,16 @@ export function PetProfile({ id }: { id: string }) {
     );
   const { pet, canEdit } = profile;
   const history = weights?.weights ?? [];
-  const moments = clips?.recordings ?? [];
+  const moments = (clips?.recordings ?? []).filter((clip) =>
+    momentAnimalIds(clip).includes(id),
+  );
+  function savedMoment() {
+    refreshSummary();
+    return Promise.all([
+      reloadClips(),
+      refresh(key => typeof key === "string" && key.startsWith("/api/v1/day?")),
+    ]);
+  }
   return (
     <div className="animal-profile">
       <Link href="/app/pets" className="section-link profile-back-link">
@@ -426,7 +435,7 @@ export function PetProfile({ id }: { id: string }) {
       </section>
       <section className="profile-panel" role="tabpanel" id="animal-moments-panel" aria-labelledby="animal-moments-tab" hidden={mediaTab !== "moments"}>
         {clipsError ? <p role="alert">Could not load saved moments. Refresh to try again.</p> :
-          !clips ? <p role="status">Loading moments…</p> : <PetMoments name={pet.name} recordings={moments} pets={animals?.pets??[]} editable={canEdit} onSaved={reloadClips}/>}
+          !clips ? <p role="status">Loading moments…</p> : <PetMoments name={pet.name} recordings={moments} pets={animals?.pets??[]} editable={canEdit} onSaved={savedMoment}/>}
       </section>
       <dialog
         ref={entryDialog}

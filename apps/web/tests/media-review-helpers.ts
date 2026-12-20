@@ -21,7 +21,8 @@ export async function checkMediaReview(page: Page, origin: string) {
     kind: "feeder",
     enabled: true,
   };
-  const devices = [camera, feeder];
+  const scheduled = { ...feeder, id: "testscheduled" };
+  const devices = [camera, feeder, scheduled];
   const recordings = [32, 16].map((second, i) => ({
     id: "moment" + i,
     deviceId: camera.id,
@@ -30,6 +31,7 @@ export async function checkMediaReview(page: Page, origin: string) {
     durationSeconds: 29,
     recognition: { status: "matched", matches: [{ petId: pets[i].id }] },
   }));
+  const daily = recordings.slice();
   const photos = Array.from({ length: 53 }, (_, i) => ({
     id: "photo" + i,
     approved: i % 2 === 0,
@@ -51,15 +53,32 @@ export async function checkMediaReview(page: Page, origin: string) {
     "/devices/testcamera": { device: camera, canManage: true, details: {} },
     "/devices/testfeeder": { device: feeder, canManage: true, details: {} },
     "/devices/testfeeder/food": { assignments: [] },
+    "/devices/testscheduled": {
+      device: scheduled,
+      canManage: true,
+      details: {
+        feedingPlans: [
+          {
+            time: "08:00",
+            days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+            label: "Breakfast",
+            amount: 1,
+            unit: "portions",
+          },
+        ],
+      },
+    },
+    "/devices/testscheduled/food": { assignments: [] },
     "/foods": { foods: [] },
     "/pets/pet0": { pet: pets[0], canEdit: true },
     "/pets/pet0/weights": { weights: [] },
     "/pets/pet0/references": { photos },
     "/pets/pet0/notes": { notes: [] },
     "/pets/pet0/summary": { day: "2026-01-15", summary: "A calm day." },
-    "/day": { pets, devices, recordings: [], canEdit: true },
+    "/day": { pets, devices, recordings: daily, canEdit: true },
   };
   const decisions: string[] = [];
+  let correction: unknown;
   const mock = async (route: Route) => {
     const request = route.request(),
       url = new URL(request.url()),
@@ -72,6 +91,11 @@ export async function checkMediaReview(page: Page, origin: string) {
       );
       const index = recordings.findIndex((r) => path === `/recordings/${r.id}`);
       if (index !== -1) recordings.splice(index, 1);
+      else {
+        correction = decision;
+        const i = daily.findIndex((r) => path === `/recordings/${r.id}`);
+        if (i !== -1) Object.assign(daily[i], { petIds: decision.petIds });
+      }
       return route.fulfill({ json: { saved: true } });
     }
     if (request.method() !== "GET") return route.abort();
@@ -132,6 +156,22 @@ export async function checkMediaReview(page: Page, origin: string) {
     await expect(
       page.locator(".device-activity,.device-moment-filters"),
     ).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto(origin + "/app/devices/testscheduled");
+    const timeline = page.getByRole("region", { name: "Activity timeline" });
+    await expect(timeline.locator("[data-scheduled-feed]")).toHaveCSS(
+      "border-left-style",
+      "dashed",
+    );
+    await expect(timeline).toContainText(
+      /Scheduled feeds.*08:00.*Delivery unverified/,
+    );
+    await expect(
+      timeline.getByRole("group", { name: "Group activity by" }),
+    ).toHaveCount(0);
+    expect(
+      await timeline.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBeTruthy();
     await page.goto(origin + "/app/training");
     const identify = page.locator(".training-identify");
     for (const [width, height] of [
@@ -176,6 +216,27 @@ export async function checkMediaReview(page: Page, origin: string) {
     await page.goto(origin + "/app/pets/pet0");
     await expect(page.getByText("No measured weights yet.")).toBeVisible();
     await expect(page.locator(".pet-weight canvas")).toHaveCount(0);
+    const marker = timeline.locator("[data-timeline-marker]");
+    await expect(marker).toHaveCount(1);
+    await expect(marker).toHaveAccessibleName(
+      /Studio camera.*Miso.*AI suggestion/,
+    );
+    await expect(
+      timeline.getByRole("group", { name: "Group activity by" }),
+    ).toHaveCount(0);
+    await expect(page.getByLabel("Event type", { exact: true })).toHaveCount(0);
+    await timeline.getByRole("button", { name: /Play moment at/ }).click();
+    const choices = player.locator(".animal-review-choices");
+    await choices.getByRole("button", { name: /Miso/ }).click();
+    await choices.getByRole("button", { name: /Clover/ }).click();
+    await player.getByRole("button", { name: "Save familiar faces" }).click();
+    await expect(player).toHaveCount(0);
+    await expect(timeline).toContainText("No sightings of Miso");
+    expect(correction).toMatchObject({
+      petIds: ["pet1"],
+      expectedGuess: { petIds: ["pet0"], version: null },
+    });
+    await expect(marker).toHaveCount(0);
     await page.getByRole("button", { name: "Gallery", exact: true }).click();
     await expect(page.getByRole("tab", { name: "Gallery" })).toBeFocused();
     const thumbs = page.locator(".gallery-thumbnails button");

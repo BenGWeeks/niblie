@@ -1,5 +1,4 @@
-// A device card can expand to include a long activity list. Only the video
-// rectangle at its top should keep a stream open.
+// Only keep a stream open while its preview intersects the viewport.
 export type PreviewLayout = {
   cardTop?: number;
   offset?: number;

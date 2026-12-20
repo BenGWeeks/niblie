@@ -1,4 +1,5 @@
 import type { Device, Pet, Recording } from "./api";
+import { validDay } from "./calendar";
 import type { FeedReceipt } from "../../web/src/lib/manual-feed";
 import {
   activityLanes,
@@ -27,15 +28,35 @@ export function dayPath(day: string, zone: string) {
   return "/api/v1/day?date=" + day + "&timeZone=" + encodeURIComponent(zone);
 }
 
+export function initialActivityDay(today: string, day?: string) {
+  // Keep the live view for today. Never request a future or malformed date.
+  return day && validDay(day) && day < today ? day : null;
+}
+
+export function notificationClip(
+  clips: Recording[],
+  deviceId?: string,
+  momentId?: string,
+) {
+  if (!deviceId || !momentId) return undefined;
+  // Resolve only inside the authenticated day response, including older
+  // moments beyond the first page of thumbnails.
+  return clips.find(
+    (clip) => clip.id === momentId && clip.deviceId === deviceId,
+  );
+}
+
 export function dayActivity(
   data: Day,
   range: ActivityRange,
   zone: string,
-  mode: LaneMode,
-  filter: Filter,
+  homeMode: LaneMode,
+  eventFilter: Filter,
   pet?: Pet,
   device?: Device,
 ) {
+  const mode: LaneMode = pet ? "cameras" : device ? "pets" : homeMode;
+  const filter = pet ? "all" : eventFilter;
   const clips = data.recordings.filter(
     (clip) =>
       (!pet || momentAnimalIds(clip).includes(pet.id)) &&
@@ -71,5 +92,5 @@ export function dayActivity(
             minute >= range.start && minute < range.start + ranges[range.zoom]
           );
         });
-  return { rows, view, stats, feeds };
+  return { rows, view, stats, feeds, mode };
 }

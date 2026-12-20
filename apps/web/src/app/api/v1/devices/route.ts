@@ -42,6 +42,7 @@ export async function POST(request: Request) {
         model: z.string().max(80).optional(),
         location: z.string().max(100).optional(),
         recordSightings:z.boolean().default(false),
+        recordMotion:z.boolean().default(false),
         homeAssistantEntityId: cameraEntity.optional(),
         streamKey: z.preprocess(
           (v) => (v === "" ? undefined : v),
@@ -54,6 +55,8 @@ export async function POST(request: Request) {
       .parse(await request.json());
     if (data.streamKey) requireCameraBinding(data.streamKey, householdId);
     if(data.recordSightings&&!data.homeAssistantEntityId)throw new HttpError(400,"Choose a Home Assistant camera for sighting capture.");
+    if (data.recordMotion && !data.recordSightings)
+      throw new HttpError(400, "Enable animal sightings before saving other motion.");
     if(data.homeAssistantEntityId){
       if(data.streamKey||data.kind!=="camera")throw new HttpError(400,"Choose one camera connection.");
       const cameras=await homeAssistantCameras(await homeAssistantConnection(householdId));

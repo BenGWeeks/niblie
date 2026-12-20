@@ -8,6 +8,7 @@ import { mkdir, writeFile, rm, chmod, stat } from "node:fs/promises";
 import sharp from "sharp";
 import { checkLocalFeeder } from "./local-feeder-helpers";
 import { checkHomeAssistant } from "./home-assistant-helpers";
+import { checkActivityNotifications } from "./notification-helpers";
 import { checkInvitation } from "./invitation-helpers";
 import { checkAccessForms, checkProfileRemoval } from "./access-forms-helpers";
 import { checkDashboard } from "./dashboard-helpers";
@@ -120,6 +121,9 @@ test("private endpoints require authentication", async ({ request }) => {
     "/api/v1/integrations/home-assistant/cameras",
     "/api/v1/recording-settings",
     "/api/v1/notifications/feeding",
+    "/api/v1/notifications/activity",
+    "/api/v1/notifications/recent",
+    "/api/v1/notifications/phone",
     "/api/v1/recordings/unknown/frames",
     "/api/v1/foods",
     "/api/v1/foods/unknown",
@@ -945,6 +949,7 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       expect(
         (await owner.get(path, { headers: { Range: value } })).status(),
       ).toBe(416);
+    await checkActivityNotifications(owner,visitor,sqlite,origin,householdId);
     await checkHomeAssistant(owner,visitor,sqlite,origin,householdId,browser);
     await rm(file);
     expect((await owner.get(path)).status()).toBe(404);

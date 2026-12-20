@@ -1,0 +1,1 @@
+ALTER TABLE `device` ADD `record_motion` integer DEFAULT false NOT NULL;

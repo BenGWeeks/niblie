@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { suggestionsPath } from "@/lib/training-queue";
 import useSWR from "swr";
 import { useDates } from "./date-preferences";
 import { AITraining } from "./ai-training";
@@ -9,15 +11,16 @@ async function read<T>(u: string): Promise<T> {
   return r.json();
 }
 export function TrainingPage({ day }: { day?: string }) {
+  const [before, setBefore] = useState("");
   const { preferences, date } = useDates();
   const {
       data: clips,
       error,
       mutate,
-    } = useSWR<{ recordings: Recording[] }>(
+    } = useSWR<{ recordings: Recording[]; waiting?: number }>(
       day
         ? `/api/v1/day?date=${day}&timeZone=${encodeURIComponent(preferences.timeZone)}`
-        : "/api/v1/recordings?suggestions=1",
+        : suggestionsPath + before,
       read,
     ),
     { data: animals, error: animalsError } = useSWR<{ pets: Pet[] }>(
@@ -46,7 +49,10 @@ export function TrainingPage({ day }: { day?: string }) {
       ) : (
         <section className="profile-panel">
           <AITraining
-            key={day ?? "all"}
+            key={day ?? "all" + before}
+            waiting={clips.waiting}
+            before={day ? "" : before}
+            setBefore={setBefore}
             recordings={clips.recordings}
             pets={animals.pets}
             editable={

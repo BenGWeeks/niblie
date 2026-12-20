@@ -13,10 +13,12 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { API_URL, ApiError, getAuthClient } from "./src/api";
+import { API_URL, ApiError, getAuthClient, type Device } from "./src/api";
 import { ServerSettings, ServerSetup } from "./src/ServerSettings";
 import { Action, ui, WebLink } from "./src/ui";
 import { Dashboard } from "./src/Dashboard";
+import { useLocalPhoneChecks } from "./src/local-notifications";
+import { disableLocalPhone } from "./src/local-notifications-task";
 import { CameraHost } from "./src/CameraView";
 import type { Tab } from "./src/navigation";
 import { useResource, useSubmission } from "./src/resource";
@@ -288,6 +290,7 @@ function SignOut() {
   async function signOut() {
     if (!begin()) return;
     try {
+      await disableLocalPhone().catch(() => {});
       const result = await authClient.signOut();
       if (result.error) throw Error();
       authClient.hydrateSession(null);
@@ -315,7 +318,11 @@ function SignOut() {
   );
 }
 
-type AppProps = { view?: Tab; children?: ReactNode };
+type AppProps = {
+  view?: Tab;
+  children?:
+    ReactNode | ((onOpenCamera: (device: Device) => void) => ReactNode);
+};
 
 export default function App(props: AppProps) {
   if (!API_URL)
@@ -381,14 +388,25 @@ function ConnectedApp({ view = "home", children }: AppProps) {
   );
 }
 
-function Membership({ view, children }: { view: Tab; children?: ReactNode }) {
+function Membership({
+  view,
+  children,
+}: {
+  view: Tab;
+  children?: AppProps["children"];
+}) {
   const authClient = getAuthClient();
   const { data, error, loading, refresh } = useResource<{
     id: string;
     name: string;
     role: string;
   }>("/api/v1/household");
-  const { refetch } = authClient.useSession();
+  const { refetch, data: session } = authClient.useSession();
+  useLocalPhoneChecks(
+    session && data
+      ? [session.user.id, session.session.id, data.id].join("/")
+      : undefined,
+  );
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "active") void refresh();
@@ -436,36 +454,38 @@ function Membership({ view, children }: { view: Tab; children?: ReactNode }) {
   return (
     <CameraHost key={data.id}>
       {(onOpenCamera) =>
-        children ?? (
-          <>
-            <View
-              style={{
-                paddingHorizontal: 18,
-                paddingVertical: 8,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                borderBottomWidth: 1,
-                borderBottomColor: "#dce3d9",
-              }}
-            >
-              <Brand compact />
-              <Text
-                style={[ui.link, { flexShrink: 1, textAlign: "right" }]}
-                numberOfLines={2}
-              >
-                {data.name}
-              </Text>
-            </View>
-            <Dashboard
-              view={view}
-              home={data}
-              onOpenCamera={onOpenCamera}
-              onRefresh={refresh}
-              signOut={<SignOut />}
-            />
-          </>
-        )
+        typeof children === "function"
+          ? children(onOpenCamera)
+          : (children ?? (
+              <>
+                <View
+                  style={{
+                    paddingHorizontal: 18,
+                    paddingVertical: 8,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    borderBottomWidth: 1,
+                    borderBottomColor: "#dce3d9",
+                  }}
+                >
+                  <Brand compact />
+                  <Text
+                    style={[ui.link, { flexShrink: 1, textAlign: "right" }]}
+                    numberOfLines={2}
+                  >
+                    {data.name}
+                  </Text>
+                </View>
+                <Dashboard
+                  view={view}
+                  home={data}
+                  onOpenCamera={onOpenCamera}
+                  onRefresh={refresh}
+                  signOut={<SignOut />}
+                />
+              </>
+            ))
       }
     </CameraHost>
   );

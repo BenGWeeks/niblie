@@ -12,12 +12,21 @@ import {
   type ActivityRange,
   type LaneMode,
 } from "../../web/src/lib/activity-lanes";
+import type { ScheduleSnapshot } from "../../web/src/lib/manual-feed";
+import { activitySchedule } from "../../web/src/lib/activity-schedule";
 import type { Pet, Device } from "./api";
 import type { DateFormats } from "./dates";
 import { moveDay } from "./calendar";
 import { useResource } from "./resource";
 import { ui, RequestState } from "./ui";
-import { dayActivity, dayPath, type Filter, type Day } from "./day-activity";
+import {
+  dayActivity,
+  dayPath,
+  initialActivityDay,
+  notificationClip,
+  type Filter,
+  type Day,
+} from "./day-activity";
 import { DailyStats, Segments } from "./DayControls";
 import { DateNavigation, Step } from "./DateNavigation";
 import { LaneRows } from "./LaneRows";
@@ -26,14 +35,32 @@ import { MomentList } from "./MomentList";
 type Props = {
   formats: DateFormats;
   revision?: number;
+  initialDay?: string;
+  initialMomentId?: string;
   pet?: Pet;
   device?: Device;
+  feedingPlans?: ScheduleSnapshot["feedingPlans"];
+  onSaved?: () => Promise<void>;
 };
 
-export function DaySection({ formats, revision, pet, device }: Props) {
-  const [chosen, setChosen] = useState<string | null>(null);
+export function DaySection({
+  formats,
+  revision,
+  initialDay,
+  initialMomentId,
+  pet,
+  device,
+  feedingPlans,
+  onSaved,
+}: Props) {
+  const [chosen, setChosen] = useState(() =>
+    initialActivityDay(formats.currentDay(), initialDay),
+  );
+  const [requested, setRequested] = useState(
+    device ? initialMomentId : undefined,
+  );
   const [range, setRange] = useState(fullDay);
-  const [mode, setMode] = useState<LaneMode>(pet ? "cameras" : "pets");
+  const [homeMode, setMode] = useState<LaneMode>("pets");
   const [filter, setFilter] = useState<Filter>("all");
   const [group, setGroup] = useState<ActivityGroup | null>(null);
   const [paused, setPaused] = useState(false);
@@ -64,11 +91,13 @@ export function DaySection({ formats, revision, pet, device }: Props) {
 
   function pickDay(value: string, window = fullDay) {
     if (value > formats.currentDay()) return;
+    setRequested(undefined);
     setChosen(value === formats.currentDay() ? null : value);
     setRange(window);
     setGroup(null);
   }
   function changeRange(next: ActivityRange) {
+    setRequested(undefined);
     if (next.start < 0 || next.start >= 1440) {
       const back = next.start < 0;
       pickDay(moveDay(day, back ? -1 : 1), {
@@ -81,6 +110,7 @@ export function DaySection({ formats, revision, pet, device }: Props) {
     }
   }
   function select(laneId: string, marker: ActivityMarker) {
+    setRequested(undefined);
     setGroup((current) =>
       current?.laneId === laneId && current.clipIds.has(marker.moment.clip.id)
         ? null
@@ -109,11 +139,11 @@ export function DaySection({ formats, revision, pet, device }: Props) {
       </>
     );
 
-  const { rows, stats, view, feeds } = dayActivity(
+  const { rows, stats, view, feeds, mode } = dayActivity(
     data,
     range,
     formats.timeZone,
-    mode,
+    homeMode,
     filter,
     pet,
     device,
@@ -125,30 +155,40 @@ export function DaySection({ formats, revision, pet, device }: Props) {
     current.moments.filter(({ clip }) => group.clipIds.has(clip.id));
   const selected = selection?.length ? selection : null;
   const clips = (selected ?? view.moments).map((m) => m.clip).reverse();
+  const linked = notificationClip(clips, device?.id, requested);
   const { start, zoom } = range;
   const span = ranges[zoom];
   const twelve = formats.clock === "12";
   const period =
     minuteLabel(start, twelve) + " – " + minuteLabel(start + span, twelve);
   const scope = pet || device;
+  const schedule = device ? activitySchedule(feedingPlans, range, { day }) : [];
   return (
     <>
       {date}
+      {requested && !linked && (
+        <Text accessibilityRole="alert" style={ui.muted}>
+          This moment is no longer available on this device for the selected
+          day.
+        </Text>
+      )}
       {!scope && <DailyStats stats={stats} day={day} canEdit={data.canEdit} />}
       <View style={[ui.card, styles.panel]}>
         <Text style={styles.heading}>Activity timeline</Text>
-        <Segments<LaneMode>
-          label="Group activity by"
-          options={[
-            ["pets", "Pets", PawPrint],
-            ["cameras", "Devices", Wifi],
-          ]}
-          value={mode}
-          onSelect={(value) => {
-            setMode(value);
-            setGroup(null);
-          }}
-        />
+        {!scope && (
+          <Segments<LaneMode>
+            label="Group activity by"
+            options={[
+              ["pets", "Pets", PawPrint],
+              ["cameras", "Devices", Wifi],
+            ]}
+            value={mode}
+            onSelect={(value) => {
+              setMode(value);
+              setGroup(null);
+            }}
+          />
+        )}
         <Segments
           label="Time range"
           options={[
@@ -188,8 +228,9 @@ export function DaySection({ formats, revision, pet, device }: Props) {
           <Clock3 size={14} color="#53695b" />
           <Text style={styles.caption}>{formats.timeZone}</Text>
         </View>
-        {view.moments.length > 0 ? (
+        {(view.moments.length > 0 || schedule.length > 0) && (
           <LaneRows
+            schedule={schedule}
             rows={rows}
             mode={mode}
             range={range}
@@ -197,8 +238,13 @@ export function DaySection({ formats, revision, pet, device }: Props) {
             formats={formats}
             select={select}
           />
-        ) : (
-          <Text style={ui.muted}>No moments for this selection.</Text>
+        )}
+        {!view.moments.length && (
+          <Text style={ui.muted}>
+            {pet
+              ? `No sightings of ${pet.name} in this period.`
+              : "No moments for this selection."}
+          </Text>
         )}
         {!!feeds.length && <Text style={ui.link}>Manual feeds</Text>}
         {feeds.map((feed) => (
@@ -241,7 +287,7 @@ export function DaySection({ formats, revision, pet, device }: Props) {
           </Pressable>
         )}
       </View>
-      {!selected && (
+      {!pet && !selected && (
         <Segments<Filter>
           label="Event type"
           value={filter}
@@ -252,6 +298,7 @@ export function DaySection({ formats, revision, pet, device }: Props) {
             ["feed", "Feed windows"],
           ]}
           onSelect={(value) => {
+            setRequested(undefined);
             setFilter(value);
             setGroup(null);
           }}
@@ -272,7 +319,15 @@ export function DaySection({ formats, revision, pet, device }: Props) {
         devices={data.devices}
         formats={formats}
         group={!!selected}
-        onPlaying={setPaused}
+        initialClip={linked}
+        onPlaying={(playing) => {
+          setRequested(undefined);
+          setPaused(playing);
+        }}
+        editable={data.canEdit}
+        onSaved={async () => {
+          await Promise.all([refresh(), onSaved?.()]);
+        }}
       />
     </>
   );

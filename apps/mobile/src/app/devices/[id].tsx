@@ -1,0 +1,320 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { ArrowLeft } from "lucide-react-native";
+import App from "../../../App";
+import { request, type Device } from "../../api";
+import { validDay } from "../../calendar";
+import { useDateFormats } from "../../dates";
+import { Segments } from "../../DayControls";
+import { DaySection } from "../../DaySection";
+import {
+  DeviceCard,
+  useCameraPreviews,
+  useFountainReadings,
+} from "../../DeviceCard";
+import { deviceCapabilities, type DeviceResponse } from "../../device-display";
+import { ManualFeed } from "../../ManualFeed";
+import { useResource, useSubmission } from "../../resource";
+import { SavedSchedule } from "../../SavedSchedule";
+import { Action, RequestState, ui } from "../../ui";
+
+function CameraRecording({
+  device,
+  onSaved,
+}: {
+  device: Device;
+  onSaved: () => Promise<void>;
+}) {
+  const current = device.recordMotion
+    ? "motion"
+    : device.recordSightings
+      ? "animals"
+      : "off";
+  const [mode, setMode] = useState<"off" | "animals" | "motion">(current);
+  const { busy, begin, finish } = useSubmission();
+  const [error, setError] = useState("");
+  async function save() {
+    if (!begin()) return;
+    setError("");
+    try {
+      await request("/api/v1/devices/" + encodeURIComponent(device.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recordSightings: mode !== "off",
+          recordMotion: mode === "motion",
+        }),
+      });
+      await onSaved();
+    } catch {
+      setError("Couldn’t save recording settings. Please try again.");
+    } finally {
+      finish();
+    }
+  }
+  return (
+    <View style={ui.card}>
+      <Text style={ui.title}>Save moments</Text>
+      <Segments
+        options={[
+          ["off", "Live only"],
+          ["animals", "Animals"],
+          ["motion", "All motion"],
+        ]}
+        value={mode}
+        onSelect={(value) => {
+          if (!busy) {
+            setMode(value);
+            setError("");
+          }
+        }}
+        label="Camera recording"
+      />
+      <Text style={ui.muted}>
+        {mode === "off"
+          ? "Only show the camera when you open it. No new clips are saved."
+          : mode === "animals"
+            ? "Check images in the background and save short, silent clips of animal sightings."
+            : "Check images in the background and save animal sightings and other movement, including people and vehicles. Clips are silent."}
+      </Text>
+      {mode !== "off" && (
+        <Text style={ui.muted}>
+          Frequent camera checks can drain a battery-powered camera.
+        </Text>
+      )}
+      {!!error && (
+        <Text style={ui.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      {current !== mode && (
+        <Action
+          primary
+          title={busy ? "Saving…" : "Save recording settings"}
+          disabled={busy}
+          onPress={() => void save()}
+        />
+      )}
+    </View>
+  );
+}
+
+export default function DeviceRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <App view="devices">
+      {(onOpenCamera) => (
+        <DevicePage id={id} key={id} onOpenCamera={onOpenCamera} />
+      )}
+    </App>
+  );
+}
+
+function DevicePage({
+  id,
+  onOpenCamera,
+}: {
+  id: string;
+  onOpenCamera: (device: Device) => void;
+}) {
+  const router = useRouter();
+  const formats = useDateFormats();
+  const link = useLocalSearchParams<{ date?: string; moment?: string }>();
+  const date =
+    typeof link.date === "string" &&
+    validDay(link.date) &&
+    link.date <= formats.today
+      ? link.date
+      : undefined;
+  const moment =
+    date && typeof link.moment === "string" && link.moment.length <= 128
+      ? link.moment
+      : undefined;
+  const previews = useCameraPreviews();
+  const validId = typeof id === "string" && !!id && id !== "." && id !== "..";
+  const resource = useResource<DeviceResponse>(
+    validId ? "/api/v1/devices/" + encodeURIComponent(id) : null,
+  );
+  const { device, details, canManage } = resource.data ?? {};
+  const readings = useFountainReadings(
+    device?.kind === "fountain" && !!device.enabled,
+  );
+  const [revision, setRevision] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const capabilities = device && deviceCapabilities(device, canManage === true);
+  const report = details?.latestFeed;
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace("/devices");
+  async function refresh() {
+    setRefreshing(true);
+    setRevision((v) => v + 1);
+    try {
+      await Promise.all([
+        resource.refresh(),
+        readings.refresh(),
+        formats.refresh(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  return (
+    <>
+      <View
+        style={{
+          paddingHorizontal: 16,
+          borderBottomColor: "#dce3d9",
+          borderBottomWidth: 1,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={back}
+          style={({ pressed }) => [
+            ui.row,
+            {
+              minHeight: 48,
+              opacity: pressed ? 0.72 : 1,
+              alignSelf: "flex-start",
+            },
+          ]}
+        >
+          <ArrowLeft size={20} color="#245643" />
+          <Text style={ui.link}>{router.canGoBack() ? "Back" : "Devices"}</Text>
+        </Pressable>
+      </View>
+      <ScrollView
+        {...previews.scrollProps}
+        contentContainerStyle={{
+          padding: 14,
+          gap: 14,
+          width: "100%",
+          maxWidth: 710,
+          alignSelf: "center",
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void refresh()}
+            tintColor="#346550"
+          />
+        }
+      >
+        {!validId && (
+          <Text style={ui.error}>This device link is incomplete.</Text>
+        )}
+        <RequestState resource={resource} name="device details" />
+        {!!formats.error && (
+          <Text style={ui.error}>
+            Date settings unavailable. Using {formats.timeZone}.
+          </Text>
+        )}
+        {device && details && capabilities && (
+          <>
+            <DeviceCard
+              device={device}
+              formats={formats}
+              readings={readings}
+              previews={previews}
+              revision={revision}
+              onOpenCamera={onOpenCamera}
+            />
+            {canManage &&
+              device.enabled &&
+              device.homeAssistantEntityId &&
+              device.recordMotion !== undefined && (
+                <CameraRecording
+                  device={device}
+                  key={
+                    String(device.recordSightings) + String(device.recordMotion)
+                  }
+                  onSaved={resource.refresh}
+                />
+              )}
+            {capabilities.feeder && (
+              <View style={ui.card}>
+                {report && (
+                  <View>
+                    <Text style={ui.title}>Latest feed report</Text>
+                    <Text
+                      style={report.status === "failed" ? ui.error : ui.link}
+                    >
+                      {report.output?.summary ??
+                        formats.wallTime(report.time) +
+                          (report.status === "failed"
+                            ? " feed reported failed"
+                            : " feed reported successful")}
+                    </Text>
+                    <Text style={ui.muted}>
+                      {report.capturedAt
+                        ? (report.output ? "Reported " : "Last checked ") +
+                          formats.dateTime(report.capturedAt)
+                        : "Report time unknown"}
+                    </Text>
+                  </View>
+                )}
+                <SavedSchedule snapshot={details} formats={formats} />
+                {capabilities.manual && (
+                  <ManualFeed
+                    deviceId={device.id}
+                    formats={formats}
+                    onUpdate={() => {
+                      setRevision((v) => v + 1);
+                      void resource.refresh();
+                    }}
+                  />
+                )}
+                {!!capabilities.note && (
+                  <Text style={ui.muted}>{capabilities.note}</Text>
+                )}
+              </View>
+            )}
+            {formats.ready && (capabilities.camera || capabilities.feeder) && (
+              <DaySection
+                key={[device.id, date, moment].join("/")}
+                initialDay={date}
+                initialMomentId={moment}
+                device={device}
+                formats={formats}
+                feedingPlans={details.feedingPlans}
+                revision={revision}
+              />
+            )}
+            {(details.firmware ||
+              details.hardwareVersion ||
+              details.online != null) && (
+              <View style={ui.card}>
+                <Text style={ui.title}>Device information</Text>
+                {details.online != null && (
+                  <Text style={ui.muted}>
+                    Last reported {details.online ? "online" : "offline"} ·{" "}
+                    {details.capturedAt
+                      ? formats.dateTime(details.capturedAt)
+                      : "Time unknown"}
+                  </Text>
+                )}
+                {!!details.firmware && (
+                  <Text style={ui.muted}>Firmware · {details.firmware}</Text>
+                )}
+                {!!details.hardwareVersion && (
+                  <Text style={ui.muted}>
+                    Hardware · {details.hardwareVersion}
+                  </Text>
+                )}
+              </View>
+            )}
+          </>
+        )}
+      </ScrollView>
+    </>
+  );
+}

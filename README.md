@@ -25,7 +25,7 @@ firmware or changing feeding schedules.
 
 ## Exploring a day on the web
 
-Switch between **Pets** and **Devices** to regroup the timeline. The selected
+On Home, switch between **Pets** and **Devices** to regroup the timeline. The selected
 moment and time range stay in place. A shared sighting appears on each pet’s
 row and counts once in the day’s total. Sparkles mark AI suggestions. Clips
 without a named pet appear under **Other moments**.
@@ -33,8 +33,8 @@ without a named pet appear under **Other moments**.
 | View | Timeline |
 | --- | --- |
 | Home | Starts with **Pets** across all cameras on the selected date. The event filter below the timeline applies to both the lanes and the grid. |
-| Pets → pet profile | Starts with **Devices** for that pet. Switch to **Pets** to see their sightings in one row. |
-| Devices → device | Starts with **Pets** for that device’s rolling 24 hours. Switch to **Devices** for a single row. |
+| Pets → pet profile | Shows only that pet’s sightings, grouped by device. Open a moment to correct the identification. |
+| Devices → device name | Shows activity on that device, grouped by pet, with a row for other movement. Dashed lines mark scheduled feed times when a saved plan is available. |
 
 Select a marker to preview a moment, then select the preview image to play it.
 A numbered badge groups nearby moments. Selecting a badge marked **5**
@@ -54,6 +54,9 @@ Watch the whole clip if the still is unclear. Swipe right for **Yep** to confirm
 the suggested names. Swipe left for **Nope** to dismiss this guess. **Skip**
 moves on without saving. To correct a name or add another pet, choose
 **Tell me who’s in it** and save everyone who appeared.
+The count includes suggestions beyond the first 100. Skipping leaves a
+suggestion waiting for review. If someone else updates a moment first, Niblie
+refreshes the labels so you can check them before saving again.
 
 Dismissing a guess leaves the moment unidentified. The worker can try again
 when the example library changes. Approved photos and clear, confirmed
@@ -81,16 +84,21 @@ their date so you can tell when the fountain last reported.
 
 Choose **Dismiss** on Home or Devices to hide a single feeding alert across
 your signed-in devices. Use **Undo** straight away, or **Restore** under
-**Settings → Dismissed alerts** on mobile or **Notifications → Dismissed alerts**
+**Settings → Notifications → Dismissed alerts** on mobile or **Notifications → Dismissed alerts**
 on the web while the report is current. Other household members still see it.
 New reports can alert you again. Dismissing leaves the feed history, required
 bowl checks and phone notification preferences unchanged.
 
-[Phone alerts](docs/bridge.md#failed-feed-alerts) require a push-enabled mobile
-build and server configuration. Delivery is off by default. Enable feeding
-alerts on each phone and grant notification permission. Quiet hours use your
-selected time zone. Reports silenced during that interval are skipped.
-Fresh failed-feed reports and unresolved manual feeds can trigger phone alerts.
+In **Notifications**, choose individual pets or cameras to follow. Save your
+selection to see recent matching moments from the last day. A clip matching
+both a pet and a camera appears once. AI suggestions are marked for review.
+Following a camera leaves its recording mode unchanged.
+
+[Phone alerts](docs/bridge.md#failed-feed-alerts) are off by default. Choose
+your follows or feeding problems, then enable alerts on each phone. Local
+checks run every minute with Niblie open. Background checks depend on the
+phone and can be delayed or skipped. An operator can also configure Expo
+push delivery. Quiet hours use your chosen time zone and skip delivery.
 
 ### Manual feeding on the PLAF103
 
@@ -224,8 +232,9 @@ lists individual profiles, **AI Training** lets you review suggestions and
 Tap the date on Home to choose a day. Switch between **Pets** and **Devices**
 to see where each pet appeared or who visited a particular camera. Select a
 numbered marker to show the matching clips. **Clear** returns to the day.
-Use **Browse recent moments** for the full list. The same daily timeline
-appears on a pet’s profile and under **View daily activity** on a camera.
+Use **Browse recent moments** for the full list. Tap a device name to open
+its details, controls and daily activity in the app. On a pet profile, the
+timeline and clips are already filtered to that pet.
 
 In **Devices**, cameras show muted previews on their cards. **Live** means video.
 **Live images** means a Home Assistant camera refreshes its image about every
@@ -292,10 +301,19 @@ Keep camera bridge ports and all private data off the public internet.
 
 ## Validation
 
+GitHub Actions runs Prettier, ESLint with zero warnings, TypeScript, the
+feeder link checks, unit tests, production browser tests and both Expo
+exports on pushes and pull requests. Use `bun run format` after staging
+your edits to apply formatting. Review the resulting diff before committing.
+
 ```sh
 bun install --frozen-lockfile
+bun install --cwd apps/web --frozen-lockfile
+bun install --cwd apps/mobile --frozen-lockfile
+bun install --cwd services/plaf103-link --frozen-lockfile --ignore-scripts
 bun run check
-bun test services/recognition/*.test.ts apps/web/src/lib/*.test.ts apps/mobile/src/mobile.test.js
+bun run test
+bun run test:link
 cd apps/web
 bunx playwright install chromium
 bun run test:e2e

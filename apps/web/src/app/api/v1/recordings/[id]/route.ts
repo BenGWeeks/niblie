@@ -1,5 +1,5 @@
 import { publicAppURL } from "@/lib/app-url";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   apiError,
@@ -10,6 +10,11 @@ import {
 } from "@/lib/access";
 import { db } from "@/lib/db";
 import { pets, recordings } from "@/lib/schema";
+import {
+  pendingGuess,
+  reviewFields,
+  unchangedLabels,
+} from "@/lib/training-review";
 import { confirmedAnimalIds } from "@/lib/types";
 export async function PATCH(
   request: Request,
@@ -20,7 +25,7 @@ export async function PATCH(
     const ctx = await household(request.headers);
     requireEditor(ctx.role);
     const [clip] = await db
-      .select()
+      .select(reviewFields)
       .from(recordings)
       .where(
         and(
@@ -35,6 +40,13 @@ export async function PATCH(
         petIds: z.array(z.uuid()).min(1).max(20),
       })
       .strict();
+    const expectedReview = z
+      .object({
+        reviewedAt: z.iso.datetime().nullable(),
+        petIds: z.array(z.uuid()).max(20),
+        animalReview: z.enum(["unidentified", "animals", "none"]),
+      })
+      .strict();
     const input = z
       .union([
         z.object({ rejectSuggestion: z.literal(true), expectedGuess }).strict(),
@@ -42,22 +54,27 @@ export async function PATCH(
           .object({
             noAnimals: z.literal(true),
             expectedGuess: expectedGuess.optional(),
+            expectedReview: expectedReview.optional(),
           })
           .strict(),
         z
           .object({
             petIds: z.array(z.uuid()).max(20),
             expectedGuess: expectedGuess.optional(),
+            expectedReview: expectedReview.optional(),
           })
           .strict(),
-        z.object({
-          removePetId: z.uuid(),
-          expectedGuess: expectedGuess.optional(),
-        }).strict(),
+        z
+          .object({
+            removePetId: z.uuid(),
+            expectedGuess: expectedGuess.optional(),
+          })
+          .strict(),
         z.object({ petId: z.uuid().nullable() }).strict(),
       ])
       .parse(await request.json());
     const expected = "expectedGuess" in input ? input.expectedGuess : undefined;
+    const review = "expectedReview" in input ? input.expectedReview : undefined;
     const current = clip.recognition;
     const conflict = new HttpError(
       409,
@@ -74,30 +91,27 @@ export async function PATCH(
     )
       throw conflict;
     const confirmed = confirmedAnimalIds(clip);
+    if (
+      review &&
+      (expected ||
+        (clip.identityReviewedAt?.toISOString() ?? null) !==
+          review.reviewedAt ||
+        clip.animalReview !== review.animalReview ||
+        JSON.stringify(confirmed) !== JSON.stringify(review.petIds) ||
+        (!clip.identityReviewedAt &&
+          !confirmed.length &&
+          clip.animalReview !== "none" &&
+          current?.status === "matched" &&
+          current.matches.length))
+    )
+      throw conflict;
     const removePetId = "removePetId" in input ? input.removePetId : null;
     if (removePetId && !(expected?.petIds ?? confirmed).includes(removePetId))
       throw conflict;
 
     const scope = and(
-      eq(recordings.id, clip.id),
-      eq(recordings.householdId, ctx.householdId),
-      expected
-        ? and(
-            isNull(recordings.identityReviewedAt),
-            isNull(recordings.petId),
-            sql`json_array_length(${recordings.petIds}) = 0`,
-            eq(recordings.recognition, current!),
-          )
-        : removePetId || "petId" in input
-          ? and(
-              eq(recordings.petIds, clip.petIds),
-              clip.petId ? eq(recordings.petId, clip.petId) : isNull(recordings.petId),
-              clip.identityReviewedAt
-                ? eq(recordings.identityReviewedAt, clip.identityReviewedAt)
-                : isNull(recordings.identityReviewedAt),
-              current ? eq(recordings.recognition, current) : isNull(recordings.recognition),
-            )
-          : undefined,
+      unchangedLabels(clip),
+      expected ? pendingGuess : undefined,
     );
     if ("rejectSuggestion" in input || (removePetId && expected)) {
       // A dismissed guess never confirms the other animals. Keep the reference
@@ -112,7 +126,9 @@ export async function PATCH(
             ...current!,
             matches,
             status: matches.length ? "matched" : "uncertain",
-            reason: matches.length ? "Remaining guesses await review." : "Guess dismissed by a reviewer.",
+            reason: matches.length
+              ? "Remaining guesses await review."
+              : "Guess dismissed by a reviewer.",
           },
         })
         .where(scope)
@@ -140,8 +156,13 @@ export async function PATCH(
     }
     // Older clients send a single pet ID, or null, for an entire moment.
     // They cannot safely change a moment that has more than one label.
-    if ("petId" in input && (confirmed.length > 1 ||
-        (!confirmed.length && !clip.identityReviewedAt && (current?.matches.length ?? 0) > 1)))
+    if (
+      "petId" in input &&
+      (confirmed.length > 1 ||
+        (!confirmed.length &&
+          !clip.identityReviewedAt &&
+          (current?.matches.length ?? 0) > 1))
+    )
       throw conflict;
 
     const changed = await db

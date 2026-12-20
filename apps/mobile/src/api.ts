@@ -80,6 +80,10 @@ export async function configureServer(value: string) {
     throw new Error(
       "That address does not identify a compatible Niblie server.",
     );
+  if (API_URL && API_URL !== server) {
+    const { disableLocalPhone } = await import("./local-notifications-task");
+    await disableLocalPhone();
+  }
   await SecureStore.setItemAsync("niblie-server-url", server);
   await reloadAppAsync("Niblie server changed");
 }

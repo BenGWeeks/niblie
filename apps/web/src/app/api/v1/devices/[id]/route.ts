@@ -23,9 +23,21 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
     sameOrigin(request);const ctx=await household(request.headers);requireAdmin(ctx.role);const id=(await params).id;
     const [device]=await db.select().from(devices).where(and(eq(devices.id,id),eq(devices.householdId,ctx.householdId)));
     if(!device)throw new HttpError(404,"Device not found.");
-    const data=z.object({name:z.string().trim().min(1).max(100),location:z.string().trim().max(120),recordSightings:z.boolean().optional()}).strict().parse(await request.json());
-    if(data.recordSightings&&!device.homeAssistantEntityId)throw new HttpError(400,"Only available for Home Assistant cameras.");
-    await db.update(devices).set({...data,...(data.recordSightings===false?{lastDetectionCheck:null}:{})}).where(and(eq(devices.id,id),eq(devices.householdId,ctx.householdId)));
+    const data=z.object({
+      name:z.string().trim().min(1).max(100).optional(),
+      location:z.string().trim().max(120).optional(),
+      recordSightings:z.boolean().optional(),
+      recordMotion:z.boolean().optional(),
+    }).strict().refine((value) => Object.keys(value).length > 0).parse(await request.json());
+    const recordingChange = data.recordSightings !== undefined || data.recordMotion !== undefined;
+    if(recordingChange && (!device.homeAssistantEntityId || device.kind !== "camera"))
+      throw new HttpError(400,"Only available for Home Assistant cameras.");
+    if(data.recordMotion && !data.recordSightings)
+      throw new HttpError(400, "Enable animal sightings before saving other motion.");
+    await db.update(devices).set({
+      ...data,
+      ...(data.recordSightings===false ? {lastDetectionCheck:null, recordMotion:false} : {}),
+    }).where(and(eq(devices.id,id),eq(devices.householdId,ctx.householdId)));
     return Response.json({saved:true});
   }catch(e){return apiError(e);}
 }

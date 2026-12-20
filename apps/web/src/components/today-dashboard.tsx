@@ -99,7 +99,7 @@ export function TodayDashboard({
     (r) => !pet || momentAnimalIds(r).includes(pet.id),
   );
   const view = activityView(
-    filter ? events.filter((r) => eventKind(r) === filter) : events,
+    !pet && filter ? events.filter((r) => eventKind(r) === filter) : events,
     range,
     preferences.timeZone,
   );
@@ -297,8 +297,8 @@ export function TodayDashboard({
           <ActivityTimeline
             view={view}
             feeds={feeds}
-            mode={mode}
-            onMode={setMode}
+            mode={pet ? "cameras" : mode}
+            onMode={pet ? undefined : setMode}
             onRange={updateRange}
             pets={data.pets}
             devices={data.devices}

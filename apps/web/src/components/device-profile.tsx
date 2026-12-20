@@ -33,13 +33,13 @@ export function DeviceProfile({id}:{id:string}) {
   const controlNote = feederControlNote(device);
   const canWatch = !!(device.streamKey || device.homeAssistantEntityId);
   const hasCamera = canWatch || device.kind.includes("camera");
-  const recordings = clips?.recordings ?? [];
+  const recordings = (clips?.recordings ?? []).filter(clip => clip.deviceId === device.id);
   const schedule = isFeeder && (<section className="device-schedule" aria-label="Feeding schedule">
           <div className="schedule-heading"><span className="schedule-icon"><Clock3 size={19}/></span><h3>Feeding schedule</h3><span className="schedule-readonly">Read only</span></div>
           {details.feedingPlans?.length?<>{details.feedingPlans.map((plan,index)=><div key={index} className="schedule-plan"><div className="schedule-values"><div><span className="schedule-caption">{plan.label} · {new Set(plan.days).size===7?"Every day":plan.days.join(", ")}</span><strong className="schedule-time">{plan.time}</strong></div><div><span className="schedule-caption"><Utensils size={13}/> Amount</span><strong className="schedule-quantity">{plan.amount}<small> {plan.unit}</small></strong></div></div></div>)}<p className="schedule-note">Saved schedule. Check the feeder for any later changes.</p></>:details.nextFeedingTime?<><div className="schedule-values"><div><span className="schedule-caption">Last reported next feed</span><strong className="schedule-time">{details.nextFeedingTime}</strong></div>{details.nextFeedingQuantity!=null&&<div><span className="schedule-caption"><Utensils size={13}/> Portion setting</span><strong className="schedule-quantity">{details.nextFeedingQuantity}<small> portions</small></strong></div>}</div>{details.portionUnit&&<p className="schedule-unit">{details.portionUnit==="1/12-cup portions"?"1 portion = 1/12 cup":details.portionUnit}</p>}<p className="schedule-note">Only the next planned feed was saved. Check the feeder for the full schedule.</p></>:<p className="schedule-note">No schedule is saved in Niblie. Check the feeder’s schedule before adding a portion.</p>}
           {(!!details.feedingPlans?.length || details.nextFeedingTime) && details.capturedAt && <p className="schedule-saved"><History size={14}/>Saved {dateTime(details.capturedAt)}</p>}
         </section>);
-  const activity=<DeviceActivity device={device} recordings={recordings} pets={animals?.pets??[]} editable={["owner","admin","editor"].includes(home?.role??"")} onSaved={reloadClips}/>;
+  const activity=<DeviceActivity key={id} device={device} feedingPlans={details.feedingPlans} recordings={recordings} pets={animals?.pets??[]} editable={["owner","admin","editor"].includes(home?.role??"")} onSaved={reloadClips}/>;
   return <div className="animal-profile device-profile">
     <Link href="/app/devices" className="section-link profile-back-link"><ArrowLeft size={18}/> Devices</Link>
     <header className="device-profile-heading"><div><p className="tiny-label">{device.model??device.kind}</p><h1>{device.name}</h1><p>{device.location || <CameraRoom entityId={data.canManage ? device.homeAssistantEntityId : null} fallback="Location not added" />}</p></div>
@@ -71,13 +71,13 @@ export function DeviceProfile({id}:{id:string}) {
         {!editing&&message&&<p role="status">{message}</p>}
         <dl className="device-facts"><div><dt>Model</dt><dd>{device.model??"Not specified"}</dd></div><div><dt>Camera</dt><dd>{canWatch?"Configured":hasCamera?"Not configured":"No camera"}</dd></div>{details.firmware&&<div><dt>Firmware</dt><dd>{details.firmware}</dd></div>}{details.hardwareVersion&&<div><dt>Hardware</dt><dd>{details.hardwareVersion}</dd></div>}{details.ip&&<div><dt>IP address · admins only</dt><dd>{details.ip}</dd></div>}{(device.model!=="PLAF103"||details.online!=null)&&<div><dt>Saved status</dt><dd>{details.online==null?"Live status not connected":details.online?"Online at last check":"Offline at last check"}</dd></div>}</dl>
         {data.canManage && device.homeAssistantEntityId && <CameraBattery entityId={device.homeAssistantEntityId} />}
-        {device.homeAssistantEntityId&&<p className="device-last-checked">{!device.recordSightings?"Animal sightings off":device.lastDetectionCheck?"Animal detection last checked "+dateTime(device.lastDetectionCheck):"Waiting for the first animal detection check."}</p>}
+        {device.homeAssistantEntityId&&<p className="device-last-checked">{!device.recordSightings?"Live view only":(device.recordMotion?"Animal and motion clips":"Animal clips only")+(device.lastDetectionCheck?" · Last checked "+dateTime(device.lastDetectionCheck):" · Waiting for the first check")}</p>}
         {details.capturedAt&&<p className="device-last-checked">Saved device details · {dateTime(details.capturedAt)}.</p>}
         {controlNote && <p className="device-last-checked">{controlNote}</p>}
         {canWatch && schedule}
         {isFeeder&&<DeviceFood id={id} deviceName={device.name} editable={["owner","admin","editor"].includes(home?.role??"")}/>}
       </aside>
-      {recordings.length > 0 && activity}
+      {(recordings.length > 0 || !!details.feedingPlans?.length) && activity}
     </div>
     {clipsError && <p role="alert">Could not refresh saved moments. <button className="section-link" onClick={() => void reloadClips()}>Try again</button></p>}
     {recordings.length > 0 ? (
@@ -87,9 +87,9 @@ export function DeviceProfile({id}:{id:string}) {
     )}
     <dialog ref={editDialog} className="move-photo-dialog device-edit-dialog" aria-label="Edit device" onClose={()=>setEditing(false)}><h2>Edit device</h2><form key={editing?"open":"closed"} className="device-settings-form" onSubmit={async e=>{
           e.preventDefault();const fields=new FormData(e.currentTarget);setSaving(true);setMessage("");
-          try{const r=await fetch(`/api/v1/devices/${id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:fields.get("name"),location:fields.get("location"),...(device.homeAssistantEntityId?{recordSightings:fields.has("recordSightings")}:{})})});if(!r.ok)throw new Error((await r.json()).error??"Could not save device.");await mutate();editDialog.current?.close();setEditing(false);setMessage("Device details saved.");}
+          try{const r=await fetch(`/api/v1/devices/${id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:fields.get("name"),location:fields.get("location"),...(device.homeAssistantEntityId?{recordSightings:fields.has("recordSightings"),recordMotion:fields.has("recordMotion")}:{})})});if(!r.ok)throw new Error((await r.json()).error??"Could not save device.");await mutate();editDialog.current?.close();setEditing(false);setMessage("Device details saved.");}
           catch(e){setMessage(e instanceof Error?e.message:"Could not save device.");}finally{setSaving(false);}
-        }}><label>Name<input name="name" defaultValue={device.name} maxLength={80} required/></label>{editing&&<DeviceLocation entityId={device.homeAssistantEntityId} location={device.location}/>}{device.homeAssistantEntityId&&<SightingOption enabled={device.recordSightings}/>}{message&&<p role="alert" className="device-save-error">{message}</p>}<div className="device-edit-actions"><Button type="button" variant="outline" disabled={saving} onClick={()=>editDialog.current?.close()}>Cancel</Button><Button disabled={saving}>{saving?"Saving…":"Save device"}</Button></div></form></dialog>
+        }}><label>Name<input name="name" defaultValue={device.name} maxLength={80} required/></label>{editing&&<DeviceLocation entityId={device.homeAssistantEntityId} location={device.location}/>}{device.homeAssistantEntityId&&<SightingOption enabled={device.recordSightings} motion={device.recordMotion}/>}{message&&<p role="alert" className="device-save-error">{message}</p>}<div className="device-edit-actions"><Button type="button" variant="outline" disabled={saving} onClick={()=>editDialog.current?.close()}>Cancel</Button><Button disabled={saving}>{saving?"Saving…":"Save device"}</Button></div></form></dialog>
 
   </div>;
 }

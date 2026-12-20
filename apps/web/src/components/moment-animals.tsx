@@ -8,6 +8,7 @@ import Image from "next/image";
 import { AlertCircle, Check, CircleHelp, EyeOff, Pencil, RefreshCw, Sparkles, X } from "lucide-react";
 import { momentAnimalIds, type Pet, type Recording } from "@/lib/types";
 import { Button } from "./ui/button";
+import { reviewExpectation } from "@/lib/training-queue";
 const identities = momentAnimalIds;
 function Portrait({pet}:{pet:Pet}) {
   return pet.photoFilename ? <Image src={`/api/v1/pets/${pet.id}/photo`} alt="" width={44} height={44} unoptimized/> : <span className="moment-pet-placeholder" aria-hidden="true">{pet.species.toLowerCase()==="goat"?"🐐":"🐈"}</span>;
@@ -26,8 +27,10 @@ export function MomentAnimals({recording,pets,editable,onSaved}:{recording:Recor
     {open&&<MomentDialog recording={recording} pets={pets} editable={editable} onSaved={onSaved} onClose={()=>setOpen(false)}/>}
   </div>;
 }
-export function MomentDialog({recording,pets,editable,onSaved,onClose,initialSelection}:{recording:Recording;pets:Pet[];editable:boolean;onSaved:()=>Promise<unknown>;onClose:()=>void;initialSelection?:string[]}) {
+export function MomentDialog({recording:initialRecording,pets,editable,onSaved,onClose,initialSelection}:{recording:Recording;pets:Pet[];editable:boolean;onSaved:()=>Promise<unknown>;onClose:()=>void;initialSelection?:string[]}) {
   const {dateTime}=useDates();
+  // A background refresh must not change the labels this reviewer opened.
+  const [recording] = useState(initialRecording);
   const dialog=useRef<HTMLDialogElement>(null),video=useRef<HTMLVideoElement>(null);
   const [selected,setSelected]=useState(initialSelection??identities(recording));
   const [noAnimals,setNoAnimals]=useState(recording.animalReview==="none");
@@ -39,7 +42,15 @@ export function MomentDialog({recording,pets,editable,onSaved,onClose,initialSel
   async function save() {
     setBusy(true);setError("");
     try {
-      const response=await fetch(`/api/v1/recordings/${recording.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(noAnimals?{noAnimals:true}:{petIds:selected})});
+      const response = await fetch(`/api/v1/recordings/${recording.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...reviewExpectation(recording),
+          ...(noAnimals ? { noAnimals: true } : { petIds: selected }),
+        }),
+      });
+      if (response.status === 409) await onSaved();
       if(!response.ok)throw new Error((await response.json()).error??"Please try saving your correction again.");
       await onSaved();dialog.current?.close();
     } catch(e) {setError(e instanceof Error?e.message:"Please try saving your correction again.");}

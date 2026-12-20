@@ -11,22 +11,50 @@ import {
   SkipForward,
   Sparkles,
 } from "lucide-react";
-import { needsIdentityReview } from "@/lib/moment-activity";
+import { reviewExpectation, trainingQueue } from "@/lib/training-queue";
 import { momentAnimalIds, type Pet, type Recording } from "@/lib/types";
 import { Button } from "./ui/button";
 import { useDates } from "./date-preferences";
+function PetAvatar({ pet }: { pet: Pet }) {
+  const [failed, setFailed] = useState(false);
+  return pet.photoFilename && !failed ? (
+    <Image
+      src={`/api/v1/pets/${pet.id}/photo`}
+      width={48}
+      height={48}
+      unoptimized
+      alt=""
+      className="training-avatar"
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      className="training-avatar"
+      data-initial={Array.from(pet.name)[0]?.toUpperCase()}
+    />
+  );
+}
 export function AITraining({
   recordings,
+  waiting,
+  before,
+  setBefore,
   pets,
   editable,
   onSaved,
 }: {
   recordings: Recording[];
+  waiting?: number;
+  before: string;
+  setBefore: (cursor: string) => void;
   pets: Pet[];
   editable: boolean;
   onSaved: () => Promise<unknown>;
 }) {
-  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<Recording | null>(null);
+  const reviewId = snapshot?.id;
+  const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]),
@@ -34,24 +62,30 @@ export function AITraining({
     [error, setError] = useState("");
   const pointer = useRef<{ x: number; y: number } | null>(null),
     { dateTime } = useDates();
-  const queue = recordings.filter(
-      (r) => needsIdentityReview(r) && !skipped.includes(r.id),
-    ),
-    recording = reviewId ? queue.find((r) => r.id === reviewId) : queue[0];
+  const {
+    shown: queue,
+    remaining,
+    older,
+  } = trainingQueue(recordings, skipped, waiting);
+  const recording = snapshot
+    ? queue.some((r) => r.id === snapshot.id)
+      ? snapshot
+      : undefined
+    : queue[0];
   const guesses = recording
     ? pets.filter((p) => momentAnimalIds(recording).includes(p.id))
     : [];
   function cancelCorrection() {
-    setReviewId(null);
+    setSnapshot(null);
     setError("");
   }
-  const correct = reviewId !== null;
+  const correct = !!snapshot;
   const correction = useRef<HTMLElement>(null);
   const identify = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
   function correctGuess() {
     if (!recording) return;
-    setReviewId(recording.id);
+    setSnapshot(recording);
     setSelected(guesses.map((p) => p.id));
     setError("");
     card.current?.querySelector("video")?.pause();
@@ -82,6 +116,7 @@ export function AITraining({
           ? { petIds: ids }
           : { noAnimals: true };
     setBusy(true);
+    setNotice("");
     setError("");
     try {
       const r = await fetch(`/api/v1/recordings/${recording.id}`, {
@@ -89,12 +124,19 @@ export function AITraining({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...answer,
-          expectedGuess: {
-            version: recording.recognition?.referenceVersion ?? null,
-            petIds: recording.recognition?.matches.map((m) => m.petId),
-          },
+          ...reviewExpectation(recording),
         }),
       });
+      if (r.status === 409 || r.status === 404) {
+        await onSaved();
+        setPlayingId(null);
+        cancelCorrection();
+        setNotice(
+          "This moment changed. Your choice wasn’t saved. Check the refreshed queue before deciding.",
+        );
+        focusNext();
+        return;
+      }
       if (!r.ok)
         throw Error((await r.json()).error ?? "Could not save review.");
       await onSaved();
@@ -117,6 +159,7 @@ export function AITraining({
         }
       }}
     >
+      {notice && <p role="alert">{notice}</p>}
       {recording && (
         <h2>
           <Sparkles size={20} /> Review guesses
@@ -127,7 +170,7 @@ export function AITraining({
           <p>This guess has already been reviewed or is no longer available.</p>
           <Button
             onClick={() => {
-              setReviewId(null);
+              setSnapshot(null);
             }}
           >
             Next guess
@@ -136,16 +179,30 @@ export function AITraining({
       ) : !recording ? (
         <div className="training-empty" role="status" tabIndex={-1} ref={card}>
           <Check size={30} />
-          <h2>No more guesses to review</h2>
-          <p>
-            New AI suggestions will appear here. Unidentified clips can be
-            reviewed from Home or a device page.
-          </p>
-          {!!skipped.length && (
+          <h2>
+            {older
+              ? "More guesses to review"
+              : before || skipped.length
+                ? "All remaining guesses skipped"
+                : "No more guesses to review"}
+          </h2>
+          {older && (
+            <Button onClick={() => setBefore(older)}>
+              Review {remaining} older guesses
+            </Button>
+          )}
+          {!before && !skipped.length && (
+            <p>
+              New AI suggestions will appear here. Unidentified clips can be
+              reviewed from Home or a device page.
+            </p>
+          )}
+          {(!!before || !!skipped.length) && (
             <Button
               variant="outline"
               onClick={() => {
                 setSkipped([]);
+                setBefore("");
                 focusNext();
               }}
             >
@@ -156,7 +213,7 @@ export function AITraining({
       ) : (
         <>
           <p className="training-queue-count" role="status">
-            {queue.length} {queue.length === 1 ? "guess" : "guesses"} waiting
+            {remaining} {remaining === 1 ? "guess" : "guesses"} waiting
           </p>
           <div className="training-review">
             <div
@@ -258,7 +315,19 @@ export function AITraining({
                       <span>
                         <Sparkles size={16} /> AI suggests
                       </span>
-                      <h3>{guesses.map((p) => p.name).join(" and ")}</h3>
+                      {guesses.map((p) => (
+                        <h3 key={p.id}>
+                          <PetAvatar pet={p} />
+                          {p.name}
+                        </h3>
+                      ))}
+                      {guesses.length !==
+                        recording.recognition?.matches.length && (
+                        <p role="alert">
+                          A suggested pet is unavailable. Check the labels
+                          before saving.
+                        </p>
+                      )}
                       <p>{dateTime(recording.startedAt)}</p>
                     </div>
                   </div>
@@ -275,6 +344,20 @@ export function AITraining({
                       onClick={() => void save("reject")}
                     >
                       <ArrowLeft size={17} /> Nope
+                    </Button>
+                    <Button
+                      className="training-skip"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setNotice("");
+                        setSkipped((s) => [...s, recording.id]);
+                        setPlayingId(null);
+                        cancelCorrection();
+                        focusNext();
+                      }}
+                    >
+                      <SkipForward size={16} /> Skip
                     </Button>
                     <Button
                       className="training-yep"
@@ -298,19 +381,6 @@ export function AITraining({
                     >
                       <Pencil size={16} />
                       Tell me who’s in it
-                    </Button>
-                    <Button
-                      className="training-skip"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => {
-                        setSkipped((s) => [...s, recording.id]);
-                        setPlayingId(null);
-                        cancelCorrection();
-                        focusNext();
-                      }}
-                    >
-                      <SkipForward size={16} /> Skip
                     </Button>
                   </div>
 
@@ -355,15 +425,7 @@ export function AITraining({
                             )
                           }
                         />
-                        {p.photoFilename && (
-                          <Image
-                            src={`/api/v1/pets/${p.id}/photo`}
-                            width={48}
-                            height={48}
-                            unoptimized
-                            alt=""
-                          />
-                        )}
+                        <PetAvatar pet={p} />
                         {p.name}
                       </label>
                     ))}
