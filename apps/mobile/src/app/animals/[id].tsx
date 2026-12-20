@@ -20,14 +20,15 @@ import { PetSummary } from "../../PetSummary";
 import { TrainingPhotos } from "../../TrainingPhotos";
 import { ClipPreview, MomentCorrection } from "../../Moments";
 import { useResource, useSubmission } from "../../resource";
-import { Action, RequestState, ui, WebLink } from "../../ui";
+import { Action, BackLink, RequestState, ui, WebLink } from "../../ui";
 import { identity } from "../../labels";
 import {
   petProfileMoments,
   hasSuggestedIdentity,
 } from "../../../../web/src/lib/moment-activity";
 
-type Weight = { id: string; grams: number; measuredAt: string };
+import { WeightHistory } from "../../WeightHistory";
+import type { Reading as Weight } from "../../weight-plot";
 
 export default function AnimalProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -76,8 +77,8 @@ function Profile({ id }: { id: string }) {
         alignSelf: "center",
       }}
     >
-      <Action
-        title={tr("← Pets")}
+      <BackLink
+        title={tr("Pets")}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace("/pets")
         }
@@ -104,6 +105,24 @@ function Profile({ id }: { id: string }) {
               {tr("Date settings unavailable. Using")} {formats.timeZone}.
             </Text>
           )}
+          <View style={ui.card}>
+            <Text style={ui.title}>{tr("Weight history")}</Text>
+            <RequestState resource={weights} name="weight history" />
+            {weights.data && (
+              <WeightHistory
+                weights={weights.data.weights}
+                target={details.pet.targetWeightGrams}
+                formats={formats}
+              />
+            )}
+            {formats.ready && details.canEdit && (
+              <WeightEntry
+                base={base}
+                formats={formats}
+                refresh={weights.refresh}
+              />
+            )}
+          </View>
           <PetSummary
             key={weights.data?.weights.length ?? 0}
             base={base}
@@ -123,28 +142,7 @@ function Profile({ id }: { id: string }) {
               base={base}
             />
           )}
-          <View style={ui.card}>
-            <Text style={ui.title}>{tr("Weight history")}</Text>
-            <RequestState resource={weights} name="weight history" />
-            {weights.data?.weights
-              .slice()
-              .reverse()
-              .map((w) => (
-                <Text style={ui.muted} key={w.id}>
-                  {formats.date(w.measuredAt)} · {w.grams / 1000} kg
-                </Text>
-              ))}
-            {weights.data?.weights.length === 0 && (
-              <Text style={ui.muted}>{tr("No measured weights yet.")}</Text>
-            )}
-            {formats.ready && details.canEdit && (
-              <WeightEntry
-                base={base}
-                formats={formats}
-                refresh={weights.refresh}
-              />
-            )}
-          </View>
+
           {details.canEdit && (
             <TrainingPhotos petId={id} name={details.pet.name} />
           )}
@@ -309,6 +307,7 @@ function WeightEntry({
 }) {
   const tr = useTranslate();
 
+  const [open, setOpen] = useState(false);
   const [kg, setKg] = useState(""),
     [day, setDay] = useState(formats.today),
     { busy, begin, finish } = useSubmission();
@@ -342,6 +341,7 @@ function WeightEntry({
       );
       setKg("");
       setDay(formats.today);
+      setOpen(false);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : tr("Couldn’t record weight."));
@@ -349,6 +349,23 @@ function WeightEntry({
       finish();
     }
   }
+  if (!open)
+    return (
+      <>
+        {!!saved && (
+          <Text style={ui.link} accessibilityLiveRegion="polite">
+            {saved}
+          </Text>
+        )}
+        <Action
+          title={tr("Record weight")}
+          onPress={() => {
+            setSaved("");
+            setOpen(true);
+          }}
+        />
+      </>
+    );
   return (
     <>
       <Text style={ui.link}>{tr("Weight in kilograms")}</Text>
@@ -394,16 +411,22 @@ function WeightEntry({
           {error}
         </Text>
       )}
-      {!!saved && (
-        <Text style={ui.link} accessibilityLiveRegion="polite">
-          {saved}
-        </Text>
-      )}
+
       <Action
         primary
         title={busy ? tr("Saving…") : tr("Record weight entry")}
         disabled={busy || !kg.trim()}
         onPress={() => void submit()}
+      />
+      <Action
+        title={tr("Cancel")}
+        disabled={busy}
+        onPress={() => {
+          setDay(formats.today);
+          setKg("");
+          setError("");
+          setOpen(false);
+        }}
       />
     </>
   );

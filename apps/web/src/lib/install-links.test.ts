@@ -7,7 +7,7 @@ import {
 } from "./install-links";
 test("Android downloads can only select a release tag on Niblie's GitHub", () => {
   expect(androidDownload).toBe(
-    "https://github.com/BenGWeeks/niblie/releases/download/v1.0.0-rc.7/Niblie.apk",
+    "https://github.com/BenGWeeks/niblie/releases/download/v1.0.0-rc.8/Niblie.apk",
   );
   for (const tag of ["v1.0.0", "v2.0.1-rc.2"]) {
     expect(androidRelease(tag)).toBe(

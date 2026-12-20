@@ -34,6 +34,7 @@ import type { FeedReceipt, ScheduleSnapshot } from "@/lib/manual-feed";
 import { activitySchedule } from "@/lib/activity-schedule";
 import { ActivityTimeline } from "./activity-timeline";
 import {
+  activityLanes,
   activityMinute,
   activityView,
   fullDay,
@@ -68,12 +69,13 @@ export function TodayDashboard({
 }) {
   const tr = useTranslate();
 
-  const { preferences, date } = useDates(),
+  const { preferences, date, ready } = useDates(),
     now = useMinuteClock(),
     [chosen, setChosen] = useState<string | null>(null),
     [range, setRange] = useState(fullDay),
     [mode, setMode] = useState<LaneMode>(pet ? "cameras" : "pets"),
     [filter, setFilter] = useState(""),
+    [lane, setLane] = useState<string>(),
     [visible, setVisible] = useState(12);
   const today = calendarDay(now, preferences.timeZone);
   const sampleDay = demo
@@ -89,7 +91,7 @@ export function TodayDashboard({
     error,
     mutate,
   } = useSWR<Day>(
-    !demo
+    !demo && ready
       ? `/api/v1/day?date=${day}&timeZone=${encodeURIComponent(preferences.timeZone)}${deviceQuery}`
       : null,
     async (u: string) => {
@@ -120,7 +122,17 @@ export function TodayDashboard({
     range,
     preferences.timeZone,
   );
-  const filtered = view.moments.map((m) => m.clip).reverse();
+  const row =
+    lane && data
+      ? activityLanes(mode, view.moments, data.pets, data.devices).find(
+          (r) => r.id === lane,
+        )
+      : undefined;
+  const filtered = (row?.moments ?? view.moments).map((m) => m.clip).reverse();
+  function selectLane(next?: string) {
+    setLane(next);
+    setVisible(12);
+  }
   const { start, zoom } = range;
   const minuteOfDay = activityMinute(preferences.timeZone);
   const feeds =
@@ -139,6 +151,7 @@ export function TodayDashboard({
         "–" +
         minuteLabel(start + ranges[zoom], twelve);
   function updateRange(next: ActivityRange) {
+    setLane(undefined);
     if (next.start < 0 || next.start >= 1440) {
       moveDay(next.start < 0 ? -1 : 1);
       setRange({
@@ -161,6 +174,7 @@ export function TodayDashboard({
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today) return;
     setChosen(value === today && !demo ? null : value);
     setRange(fullDay);
+    setLane(undefined);
     setVisible(12);
   }
   function moveDay(amount: number) {
@@ -299,7 +313,7 @@ export function TodayDashboard({
                     </div>
                   </>
                 );
-                return label === "AI to review" && !demo ? (
+                return Icon === Sparkles && !demo ? (
                   <Link
                     key={label}
                     className="today-kpi-link"
@@ -339,7 +353,16 @@ export function TodayDashboard({
                 : undefined
             }
             mode={pet ? "cameras" : mode}
-            onMode={scoped ? undefined : setMode}
+            onMode={
+              scoped
+                ? undefined
+                : (next) => {
+                    setMode(next);
+                    selectLane();
+                  }
+            }
+            onLane={scoped ? undefined : selectLane}
+            activeLane={row?.id}
             onRange={updateRange}
             pets={data.pets}
             devices={data.devices}
@@ -352,13 +375,30 @@ export function TodayDashboard({
           {!scoped && (
             <section className="profile-panel today-events">
               <div className="profile-section-heading">
-                <h2>{heading}</h2>
+                <h2 aria-live="polite">
+                  {row
+                    ? (mode === "pets" && !row.pet
+                        ? tr("Other moments")
+                        : row.name) +
+                      " · " +
+                      tr(
+                        filtered.length === 1 ? "{0} moment" : "{0} moments",
+                        filtered.length,
+                      )
+                    : heading}
+                </h2>
+                {row && (
+                  <Button variant="outline" onClick={() => selectLane()}>
+                    {tr("Show all moments in range")}
+                  </Button>
+                )}
                 <label>
                   <span className="sr-only">{tr("Event type")}</span>
                   <select
                     value={filter}
                     onChange={(e) => {
                       setFilter(e.target.value);
+                      setLane(undefined);
                       setVisible(12);
                     }}
                   >
@@ -379,7 +419,7 @@ export function TodayDashboard({
                 </div>
               ) : (
                 <MomentGrid
-                  key={day}
+                  key={JSON.stringify([day, row?.id, filter])}
                   recordings={filtered.slice(0, visible)}
                   devices={data.devices}
                   pets={data.pets}

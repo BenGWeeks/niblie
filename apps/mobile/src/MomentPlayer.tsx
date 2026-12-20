@@ -1,3 +1,4 @@
+import { ZoomSurface } from "./ZoomSurface";
 import { useTranslate } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -167,56 +168,66 @@ export function MomentPlayer({
     );
   return (
     <>
-      <VideoView
-        ref={view}
-        player={player}
-        contentFit={zoomed ? "cover" : "contain"}
-        nativeControls={false}
-        style={{ width: "100%", flex: 1 }}
-      />
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        accessibilityRole="button"
-        accessibilityLabel={
+      <ZoomSurface
+        rightInset={immersive ? 44 : 10}
+        topRight={
+          toggleZoom && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={zoomed ? tr("Full frame") : tr("Zoom in")}
+              style={[styles.pill, { width: 44, paddingHorizontal: 0 }]}
+              onPress={toggleZoom}
+            >
+              {zoomed ? (
+                <ZoomOut size={20} color="white" />
+              ) : (
+                <ZoomIn size={20} color="white" />
+              )}
+            </Pressable>
+          )
+        }
+        label={
           visible ? tr("Hide playback controls") : tr("Show playback controls")
         }
-        disabled={keepVisible || !isPlaying}
-        accessible={!keepVisible && isPlaying}
-        onPress={() => setHidden((value) => !value)}
-      />
+        toggle={
+          keepVisible || !isPlaying
+            ? undefined
+            : () => setHidden((value) => !value)
+        }
+      >
+        <VideoView
+          ref={view}
+          player={player}
+          surfaceType="textureView"
+          contentFit={zoomed ? "cover" : "contain"}
+          nativeControls={false}
+          style={{ width: "100%", height: "100%" }}
+        />
+      </ZoomSurface>
+      {backToPhoto && (
+        <View
+          style={[styles.top, immersive && { left: 44, right: 142 }]}
+          pointerEvents="box-none"
+        >
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.pill, { maxWidth: "100%" }]}
+            onPress={backToPhoto}
+          >
+            <ArrowLeft size={17} color="white" />
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.35}
+              style={[styles.label, { flexShrink: 1 }]}
+            >
+              {tr("Back to photo")}
+            </Text>
+          </Pressable>
+        </View>
+      )}
       {visible && (
         <>
-          {backToPhoto && (
-            <View
-              style={[styles.top, immersive && { left: 44, right: 44 }]}
-              pointerEvents="box-none"
-            >
-              <Pressable
-                accessibilityRole="button"
-                style={styles.pill}
-                onPress={backToPhoto}
-              >
-                <ArrowLeft size={17} color="white" />
-                <Text maxFontSizeMultiplier={1.35} style={styles.label}>
-                  {tr("Back to photo")}
-                </Text>
-              </Pressable>
-              {toggleZoom && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={zoomed ? tr("Full frame") : tr("Zoom in")}
-                  style={[styles.pill, { width: 44, paddingHorizontal: 0 }]}
-                  onPress={toggleZoom}
-                >
-                  {zoomed ? (
-                    <ZoomOut size={20} color="white" />
-                  ) : (
-                    <ZoomIn size={20} color="white" />
-                  )}
-                </Pressable>
-              )}
-            </View>
-          )}
           <View
             pointerEvents="box-none"
             style={[
@@ -374,7 +385,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 8,
     left: 10,
-    right: 10,
+    right: 106,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

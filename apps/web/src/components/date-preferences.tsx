@@ -9,10 +9,11 @@ import {
   type DisplayPreferences,
 } from "@/lib/display-preferences";
 const Context = createContext(defaultDisplay);
+const Ready = createContext(true);
 export function DatePreferences({ children }: { children: ReactNode }) {
   const tr = useTranslate();
 
-  const { data } = useSWR<{ preferences: DisplayPreferences }>(
+  const { data, error } = useSWR<{ preferences: DisplayPreferences }>(
     "/api/v1/preferences",
     async (url: string) => {
       const r = await fetch(url);
@@ -22,12 +23,13 @@ export function DatePreferences({ children }: { children: ReactNode }) {
   );
   return (
     <Context.Provider value={data?.preferences ?? defaultDisplay}>
-      {children}
+      <Ready.Provider value={!!data || !!error}>{children}</Ready.Provider>
     </Context.Provider>
   );
 }
 export function useDates() {
   const preferences = useContext(Context);
+  const ready = useContext(Ready);
   const locale = preferences.dateFormat === "us" ? "en-US" : "en-GB";
   const language = useLanguage();
   const displayLocale =
@@ -63,6 +65,7 @@ export function useDates() {
       : "—";
   }
   return {
+    ready,
     preferences,
     date,
     time,

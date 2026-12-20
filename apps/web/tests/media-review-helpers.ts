@@ -38,7 +38,7 @@ export async function checkMediaReview(page: Page, origin: string) {
           preview: {
             frame: i,
             phase: "middle",
-            box: [1, 1, 62, 81],
+            box: i ? [1, 1, 62, 81] : [250, 75, 630, 465],
             detectionScore: 0.95,
           },
         },
@@ -143,6 +143,7 @@ export async function checkMediaReview(page: Page, origin: string) {
     if (path === "/recordings")
       return route.fulfill({
         json: {
+          devices,
           recordings:
             url.searchParams.get("deviceId") === feeder.id ? [] : recordings,
         },
@@ -259,6 +260,63 @@ export async function checkMediaReview(page: Page, origin: string) {
       await expect(identify).toBeFocused();
     }
     const card = page.locator(".training-card");
+    await expect(page.locator(".training-guess")).toContainText(camera.name);
+    const photo = page.locator(".training-still");
+    const outline = photo.locator(".training-outline");
+    const frame = photo.locator("img");
+    await expect(frame).toHaveAttribute(
+      "src",
+      /review=scene&overlay=client&target=/,
+    );
+    async function checkOutline() {
+      await expect(outline).toBeVisible();
+      await expect(outline).toHaveCSS("box-shadow", /180, 255, 175.*2px/);
+      const image = await frame.boundingBox(),
+        box = await outline.boundingBox();
+      const detect = [
+        ((box!.x - image!.x) / image!.width) * 960,
+        ((box!.y - image!.y) / image!.height) * 540,
+        (box!.width / image!.width) * 960,
+        (box!.height / image!.height) * 540,
+      ];
+      for (const [i, value] of [250, 75, 380, 390].entries())
+        expect(Math.abs(detect[i] - value)).toBeLessThan(2);
+      return box!.width;
+    }
+    const closeWidth = await checkOutline();
+    await photo.getByRole("button", { name: "Full frame" }).click();
+    await expect(photo).toHaveAttribute("data-closeup", "false");
+    expect(await checkOutline()).toBeLessThan(closeWidth);
+    await photo.getByRole("button", { name: "Close-up" }).click();
+    await expect(photo).toHaveAttribute("data-closeup", "true");
+    await checkOutline();
+    const hint = photo.locator(".training-gesture");
+    await expect(hint).toHaveAttribute("data-hint", "");
+    await expect(hint).toHaveAttribute("data-hint", "intro", { timeout: 8000 });
+    const touch = { clientX: 128, clientY: 60, pointerType: "touch" };
+    await photo.dispatchEvent("pointerdown", touch);
+    await photo.dispatchEvent("pointerup", touch);
+    await expect(card.locator("video")).toBeVisible();
+    await expect(photo).toBeHidden();
+    await expect(card).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(photo).toBeVisible();
+    await checkOutline();
+    await expect(identify).toBeEnabled();
+    await expect(card).toBeFocused();
+    const width = await card.evaluate((el) => el.clientWidth);
+    await photo.dispatchEvent("pointerdown", touch);
+    await photo.dispatchEvent("pointermove", {
+      ...touch,
+      clientX: 128 + width / 2,
+    });
+    await expect(card).toHaveAttribute("data-answer", "Yes");
+    expect(
+      await card.evaluate((el) => el.style.getPropertyValue("--drag")),
+    ).toBe("100%");
+    await photo.dispatchEvent("pointercancel", touch);
+    await expect(card).not.toHaveAttribute("data-answer", "Yes");
+    expect(decisions).toEqual([]);
     await card.focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.locator(".training-guess h3")).toHaveText(
@@ -267,11 +325,25 @@ export async function checkMediaReview(page: Page, origin: string) {
     await expect(identify).toBeEnabled();
     await expect(card).toBeFocused();
     const still = page.locator(".training-still");
+    await expect(outline).toBeVisible();
+    await expect(still.getByRole("button", { name: "Full frame" })).toHaveCount(
+      0,
+    );
     await still.dispatchEvent("pointerdown", {
       clientX: 180,
       clientY: 60,
       pointerType: "touch",
     });
+    await still.dispatchEvent("pointermove", {
+      clientX: 180 - width / 2,
+      clientY: 61,
+      pointerType: "touch",
+    });
+    await expect(card).toHaveAttribute("data-answer", "No");
+    expect(
+      await card.evaluate((el) => el.style.getPropertyValue("--drag")),
+    ).toBe("-100%");
+    expect(decisions).toEqual(["pet0"]);
     await still.dispatchEvent("pointerup", {
       clientX: 40,
       clientY: 61,

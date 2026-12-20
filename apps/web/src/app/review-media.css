@@ -100,9 +100,51 @@
   scroll-margin-top: 16px;
   min-width: 0;
 }
-.training-page .training-still[data-closeup="true"] {
+.training-page .training-card {
+  position: relative;
+  width: 100%;
+  justify-self: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.training-page .training-still {
+  overflow: hidden;
+  container-name: trainingphoto;
+  container-type: inline-size;
   aspect-ratio: auto;
-  height: clamp(230px, 54dvh, 640px);
+  transform: translateX(var(--drag, 0));
+  user-select: none;
+  cursor: pointer;
+}
+.training-page .training-still > img {
+  max-width: none;
+  height: auto;
+}
+.training-page .training-outline {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9px;
+  border: 1px solid #092d22;
+  box-shadow: inset 0 0 0 2px #b4ffaf;
+}
+.training-page .training-card[data-committing] .training-still {
+  transition: transform var(--exit) ease-out;
+}
+.training-page .review-notice {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: max(5.5rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(90vw, 32rem);
+  background: #10271ff0;
+  color: white;
+  padding: 10px 16px;
+  border-radius: 16px;
+  text-align: center;
+  pointer-events: none;
 }
 .training-page .training-still .training-zoom {
   bottom: auto;
@@ -250,29 +292,28 @@
 .training-page .still-time {
   left: 12px;
 }
-.training-page .training-still img {
-  transform: translateX(var(--drag, 0));
-  user-select: none;
+.training-page .training-card[data-answer="Yes"] {
+  background: #246449;
 }
-.training-page .training-card[data-answer="Yes"] .training-still:after,
-.training-page .training-card[data-answer="No"] .training-still:after {
+.training-page .training-card[data-answer="No"] {
+  background: #933b35;
+}
+.training-page .training-card[data-answer="Yes"]::before,
+.training-page .training-card[data-answer="No"]::before {
   position: absolute;
-  top: 60px;
-  border: 2px solid white;
-  background: #216448;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   color: white;
+  border: 2px solid white;
   font-size: 22px;
-  padding: 5px 16px;
+  padding: 8px 20px;
   font-weight: 700;
   border-radius: 12px;
-  left: 20px;
   content: attr(data-yes);
 }
-.training-page .training-card[data-answer="No"] .training-still:after {
-  left: auto;
-  right: 20px;
+.training-page .training-card[data-answer="No"]::before {
   content: attr(data-no);
-  background: #a53632;
 }
 .training-page .training-still .training-missing {
   position: absolute;
@@ -288,8 +329,10 @@
     animation: none;
     opacity: 1;
   }
-  .training-page .training-still img {
+  .training-page .training-card .training-still {
     transform: none;
+    opacity: var(--fade, 1);
+    transition: none;
   }
 }
 @media (hover: hover) and (pointer: fine) {
@@ -617,5 +660,38 @@
 @container training (max-width: 360px) {
   .training-page .training-actions .button:not(.training-identify) svg {
     display: none;
+  }
+}
+
+@container trainingphoto (max-width:300px) {
+  .training-page .training-gesture {
+    gap: 4px;
+    padding: 18px 6px 6px;
+  }
+  .training-page .training-gesture strong,
+  .training-page .training-gesture i {
+    display: none;
+  }
+  .training-page .training-gesture {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .training-page .training-gesture button {
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+  .training-page .training-gesture > svg {
+    width: 24px;
+  }
+  .training-page .still-time,
+  .training-page .training-still .button.training-zoom {
+    font-size: 11px;
+    top: 6px;
+    padding: 4px 6px;
+  }
+  .training-page .still-time {
+    left: 6px;
+  }
+  .training-page .training-still .button.training-zoom {
+    right: 6px;
   }
 }

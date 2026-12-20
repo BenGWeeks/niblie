@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { ArrowLeft, ArrowUpRight } from "lucide-react-native";
 import { API_URL } from "./api";
 
 export function Action({
@@ -42,6 +43,33 @@ export function Action({
     </Pressable>
   );
 }
+export function BackLink({
+  title,
+  onPress,
+}: {
+  title: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => [
+        ui.linkRow,
+        {
+          minHeight: 48,
+          alignSelf: "flex-start",
+          paddingRight: 14,
+          opacity: pressed ? 0.72 : 1,
+        },
+      ]}
+    >
+      <ArrowLeft size={20} color="#245643" />
+      <Text style={ui.link}>{title}</Text>
+    </Pressable>
+  );
+}
 export function WebLink({ path, title }: { path: string; title: string }) {
   const tr = useTranslate();
 
@@ -56,9 +84,11 @@ export function WebLink({ path, title }: { path: string; title: string }) {
           ),
         )
       }
-      style={{ minHeight: 44, justifyContent: "center" }}
+      accessibilityLabel={title}
+      style={[ui.linkRow, { minHeight: 44 }]}
     >
-      <Text style={ui.link}>{title} ↗</Text>
+      <Text style={[ui.link, { flexShrink: 1 }]}>{title}</Text>
+      <ArrowUpRight size={18} color="#245643" />
     </Pressable>
   );
 }
@@ -109,6 +139,7 @@ export const ui = StyleSheet.create({
   },
   title: { fontSize: 21, fontWeight: "600", color: "#253e36" },
   muted: { color: "#495e53", fontSize: 14, lineHeight: 21 },
+  linkRow: { flexDirection: "row", alignItems: "center", gap: 7 },
   link: { color: "#245643", fontWeight: "600", fontSize: 15 },
   action: {
     minHeight: 46,

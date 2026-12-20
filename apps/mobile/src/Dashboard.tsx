@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import type { Device, Pet, Recording } from "./api";
 import { useResource } from "./resource";
-import { Action, RequestState, ui, WebLink } from "./ui";
+import { ArrowRight } from "lucide-react-native";
+import { Action, BackLink, RequestState, ui, WebLink } from "./ui";
 import { useDateFormats } from "./dates";
 import { AnimalPhoto } from "./AnimalPhoto";
 import {
@@ -72,6 +73,7 @@ export function Dashboard({
   const suggestions = useResource<{
     recordings: Recording[];
     pets?: Pet[];
+    devices?: Pick<Device, "id" | "name">[];
     waiting?: number;
   }>(
     view !== "training" || !canEdit || !formats.ready
@@ -265,11 +267,14 @@ export function Dashboard({
                         )}
                       </View>
                     )}
-                    <Text style={[ui.link, { paddingVertical: 8 }]}>
-                      {canEdit
-                        ? tr("Open profile and training photos →")
-                        : tr("Open profile →")}
-                    </Text>
+                    <View style={[ui.linkRow, { paddingVertical: 8 }]}>
+                      <Text style={[ui.link, { flexShrink: 1 }]}>
+                        {canEdit
+                          ? tr("Open profile and training photos")
+                          : tr("Open profile")}
+                      </Text>
+                      <ArrowRight size={19} color="#245643" />
+                    </View>
                   </View>
                 </Pressable>
               </View>
@@ -291,7 +296,7 @@ export function Dashboard({
         )}
         {view === "moments" && (
           <>
-            <Action
+            <BackLink
               title={tr("Back to Home")}
               onPress={() =>
                 router.canGoBack() ? router.back() : router.replace("/")
@@ -325,6 +330,7 @@ export function Dashboard({
                   pets={reviewPets}
                   formats={formats}
                   suggestions={suggestions.data?.recordings}
+                  devices={suggestions.data?.devices}
                   waiting={suggestions.data?.waiting}
                   before={before}
                   setBefore={setBefore}

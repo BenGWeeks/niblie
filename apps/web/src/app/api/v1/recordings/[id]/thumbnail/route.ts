@@ -50,8 +50,7 @@ export async function GET(
             best,
             mode === "animal",
             key !== null &&
-              (mode === "scene" ||
-                (recording.recognition?.maxVisibleAnimals ?? 0) > 1),
+              !(mode === "scene" && paramsIn.get("overlay") === "client"),
           ).catch(() => undefined)
         : undefined;
     if (key !== null && !focused)

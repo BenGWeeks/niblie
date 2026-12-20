@@ -58,7 +58,7 @@ export function DailyStats({
   day,
   canEdit,
 }: {
-  stats: ReturnType<typeof dayActivity>["stats"];
+  stats?: ReturnType<typeof dayActivity>["stats"];
   day: string;
   canEdit: boolean;
 }) {
@@ -66,22 +66,22 @@ export function DailyStats({
 
   const router = useRouter();
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 8 }} accessibilityState={{ busy: !stats }}>
       {(
         [
           [
-            [tr("Moments"), stats.moments, Film],
-            [tr("Pets seen"), stats.seen, PawPrint],
+            [tr("Moments"), stats?.moments, Film],
+            [tr("Pets seen"), stats?.seen, PawPrint],
           ],
           [
-            [tr("Active cameras"), stats.cameras, Camera],
-            [tr("AI to review"), stats.review, Sparkles],
+            [tr("Active cameras"), stats?.cameras, Camera],
+            [tr("AI to review"), stats?.review, Sparkles],
           ],
         ] as const
       ).map((pair, i) => (
         <View key={i} style={{ flexDirection: "row", gap: 8 }}>
           {pair.map(([name, count, Icon]) => {
-            const ai = name === "AI to review";
+            const ai = Icon === Sparkles;
             const content = (
               <>
                 <View
@@ -91,11 +91,11 @@ export function DailyStats({
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.caption}>{name}</Text>
-                  <Text style={styles.value}>{count}</Text>
+                  <Text style={styles.value}>{count ?? "—"}</Text>
                 </View>
               </>
             );
-            return ai && canEdit ? (
+            return ai && canEdit && count !== undefined ? (
               <Pressable
                 key={name}
                 style={styles.stat}
@@ -120,8 +120,11 @@ export function DailyStats({
                 accessibilityLabel={
                   name +
                   ", " +
-                  count +
-                  (name === "Pets seen" ? " confirmed" : "")
+                  (count === undefined
+                    ? tr("Loading the day…")
+                    : Icon === PawPrint
+                      ? tr("{0} confirmed", count)
+                      : count)
                 }
               >
                 {content}

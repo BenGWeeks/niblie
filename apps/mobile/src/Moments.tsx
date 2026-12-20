@@ -1,5 +1,5 @@
 import { useTranslate } from "./language";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Modal,
@@ -15,7 +15,11 @@ import { StatusBar } from "expo-status-bar";
 import { MomentPlayer, PlaybackMessage } from "./MomentPlayer";
 import { SuggestedPets, PetChoices } from "./TrainingPets";
 import { PhotoQuestion, PhotoControls, ReviewHeader } from "./ReviewControls";
-import { frameTime, type StillChoice } from "../../web/src/lib/still-review";
+import {
+  frameTime,
+  showSwipeAnswer,
+  type StillChoice,
+} from "../../web/src/lib/still-review";
 import { ReviewPhoto } from "./ReviewPhoto";
 import {
   trainingQueue,
@@ -24,6 +28,7 @@ import {
 } from "../../web/src/lib/training-queue";
 import { useSubmission } from "./resource";
 import { ApiError, request, type Pet, type Recording } from "./api";
+import { ZoomSurface } from "./ZoomSurface";
 import { AnimalPhoto, useMediaCookie } from "./AnimalPhoto";
 import type { DateFormats } from "./dates";
 import { identity, reviewExpectation } from "./labels";
@@ -51,11 +56,13 @@ export function Media({
   const cookie = useMediaCookie();
   if (!playing)
     return (
-      <AnimalPhoto
-        label={tr("Moment preview")}
-        path={"/api/v1/recordings/" + clip.id + "/thumbnail"}
-        style={{ width: "100%", height: "100%" }}
-      />
+      <ZoomSurface key={clip.id}>
+        <AnimalPhoto
+          label={tr("Moment preview")}
+          path={"/api/v1/recordings/" + clip.id + "/thumbnail"}
+          style={{ width: "100%", height: "100%" }}
+        />
+      </ZoomSurface>
     );
   if (!cookie)
     return (
@@ -128,6 +135,7 @@ export function ClipPreview({
 }
 type ReviewProps = {
   pets: Pet[];
+  devices?: { id: string; name: string }[];
   formats: DateFormats;
   onSaved: () => Promise<void>;
 };
@@ -140,6 +148,7 @@ export function Moments({
   pets,
   formats,
   recordings,
+  devices,
   suggestions,
   waiting,
   before,
@@ -184,6 +193,7 @@ export function Moments({
           {review && (
             <ReviewQueue
               clips={queue}
+              devices={devices}
               waiting={waiting}
               before={before}
               setBefore={setBefore}
@@ -259,12 +269,20 @@ function ReviewQueue({
   const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice || busy) return;
+    const timer = setTimeout(() => setNotice(""), 4000);
+    return () => clearTimeout(timer);
+  }, [notice, busy]);
   const { shown, remaining, older } = trainingQueue(clips, skipped, waiting);
   const clip = shown[0];
   const target = clip && reviewEvidence(clip)?.target;
   const [watching, setWatching] = useState<string>();
   const { width, height } = useWindowDimensions();
-  const playing = !!clip && watching === clip.id;
+  const cardKey = clip
+    ? JSON.stringify([clip.id, trainingExpectation(clip), target?.key])
+    : "";
+  const playing = !!clip && watching === cardKey;
   const immersive = playing && width > height;
   const [guide, setGuide] = useState({
     id: clip?.id,
@@ -297,7 +315,8 @@ function ReviewQueue({
             remaining={remaining}
             skipped={!!(skipped.length || before)}
             busy={busy}
-            close={close}
+            playing={playing}
+            close={playing ? () => setWatching(undefined) : close}
             help={
               !playing && target && clip
                 ? () =>
@@ -310,22 +329,13 @@ function ReviewQueue({
             }
           />
         )}
-        {!immersive && !!notice && (
-          <Text accessibilityRole="alert" style={ui.muted}>
-            {notice}
-          </Text>
-        )}
+
         {clip ? (
           <ReviewCard
-            key={
-              clip.id +
-              JSON.stringify(trainingExpectation(clip)) +
-              (target?.key ?? "") +
-              guide.version
-            }
+            key={cardKey}
             playing={playing}
             setPlaying={(value) => {
-              setWatching(value ? clip.id : undefined);
+              setWatching(value ? cardKey : undefined);
               setGuide((old) => ({ ...old, key: undefined }));
               setNotice("");
             }}
@@ -376,6 +386,36 @@ function ReviewQueue({
           </>
         )}
       </SafeAreaView>
+      {!immersive && !busy && !!notice && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            bottom: height < 610 ? 95 : 152,
+            left: 18,
+            right: 18,
+            alignItems: "center",
+          }}
+        >
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={{
+              textAlign: "center",
+              color: "#fff",
+              backgroundColor: "#10271ff0",
+              paddingHorizontal: 16,
+              paddingVertical: 9,
+              fontSize: 14,
+              fontWeight: "600",
+              borderRadius: 15,
+              overflow: "hidden",
+            }}
+          >
+            {notice}
+          </Text>
+        </View>
+      )}
     </Modal>
   );
 }
@@ -385,6 +425,7 @@ function ReviewCard({
   guide,
   clip,
   pets,
+  devices,
   formats,
   onSaved,
   busy,
@@ -405,12 +446,16 @@ function ReviewCard({
 
   const { width, height, fontScale } = useWindowDimensions();
   const [ready, setReady] = useState(false);
+  const [photoAspect, setPhotoAspect] = useState(16 / 9);
+  const [area, setArea] = useState({ width: 0, height: 0 });
+  const visibleWidth = Math.min(area.width, area.height * photoAspect);
   const [zoomed, setZoomed] = useState(false);
   const [videoAspect, setVideoAspect] = useState(4 / 3);
   const [editing, setEditing] = useState(false),
     [error, setError] = useState("");
   const { expectedGuess } = trainingExpectation(clip);
   const evidence = reviewEvidence(clip, tr);
+  const source = devices?.find((d) => d.id === clip.deviceId)?.name;
   const target = evidence?.target;
   const ids = target ? [target.petId] : expectedGuess.petIds;
   const known = pets.filter((p) => ids.includes(p.id));
@@ -456,7 +501,10 @@ function ReviewCard({
     setBusy(true);
     setError("");
     try {
-      const result = await saveLabels(clip, choice);
+      const [result] = await Promise.all([
+        saveLabels(clip, choice),
+        target && action !== "edit" ? showSwipeAnswer() : undefined,
+      ]);
       if (result.retry)
         setNotice(tr("Niblie will look for another match for that photo."));
       else if (target && expectedGuess.petIds.length > 1)
@@ -482,6 +530,10 @@ function ReviewCard({
   }
   const immersive = playing && width > height;
   const wide = !playing && width > height && width > 580;
+  function watchClip() {
+    setZoomed(false);
+    setPlaying(true);
+  }
   const controls = (
     <View style={{ gap: 10 }}>
       {playing ? (
@@ -510,10 +562,7 @@ function ReviewCard({
           busy={busy}
           duration={clip.durationSeconds}
           skip={skip}
-          play={() => {
-            setPlaying(true);
-            setReady(false);
-          }}
+          play={watchClip}
           correct={() => {
             setEditing(true);
             setError("");
@@ -530,7 +579,7 @@ function ReviewCard({
           <Action
             title={tr("Watch the clip ·") + " " + clip.durationSeconds + "s"}
             disabled={busy}
-            onPress={() => setPlaying(true)}
+            onPress={watchClip}
           />
           <Action
             title={tr("Label the whole moment")}
@@ -560,14 +609,17 @@ function ReviewCard({
     </View>
   );
   const question =
-    target && !playing && !editing && known[0] ? (
+    target && !immersive && !editing && known[0] ? (
       <PhotoQuestion
         compact={height < 735 || wide}
         pet={known[0]}
         retry={evidence.retry}
-        multiple={(clip.recognition?.maxVisibleAnimals ?? 0) > 1}
         details={[
-          formats.dateTime(clip.startedAt),
+          wide
+            ? [formats.dateTime(clip.startedAt), source]
+                .filter(Boolean)
+                .join(" · ")
+            : null,
           evidence.score,
           evidence.detection,
         ]
@@ -591,39 +643,92 @@ function ReviewCard({
         gap: wide ? 14 : 0,
       }}
     >
-      {!wide && question}
-      <View
-        style={{
-          ...(immersive
-            ? { flex: 1, maxHeight: height }
-            : wide
-              ? {
-                  width: "50%" as const,
-                  borderRadius: 15,
-                  height: "100%" as const,
-                }
-              : needsScroll
+      {!wide && (!playing || (height >= 610 && fontScale <= 1.24)) && question}
+      {!wide && !immersive && !editing && (
+        <Text
+          numberOfLines={1}
+          style={{ fontSize: 13, color: "#50665a", paddingBottom: 8 }}
+        >
+          {[formats.dateTime(clip.startedAt), source]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+      )}
+      {/* Keep the still mounted while its clip plays, including full-frame mode. */}
+      {target && (
+        <View
+          style={{
+            display: playing ? "none" : "flex",
+            alignSelf: wide ? "center" : "stretch",
+            marginHorizontal: wide ? 0 : -16,
+            ...(wide
+              ? { width: "50%", height: "100%", borderRadius: 15 }
+              : {
+                  ...(needsScroll ? { height: height * 0.36 } : { flex: 1 }),
+                  minHeight: 145,
+                  flexShrink: 1,
+                }),
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+          }}
+          pointerEvents={playing ? "none" : "auto"}
+          onLayout={({ nativeEvent: { layout } }) => {
+            if (layout.width && layout.height)
+              setArea({ width: layout.width, height: layout.height });
+          }}
+        >
+          <View
+            style={
+              visibleWidth
+                ? { width: visibleWidth, height: visibleWidth / photoAspect }
+                : { width: "100%", height: "100%" }
+            }
+          >
+            <ReviewPhoto
+              id={clip.id}
+              target={target.key}
+              box={target.preview.box}
+              guide={editing || playing ? 0 : guide}
+              at={frameTime(target.preview, clip.durationSeconds)}
+              onReady={setReady}
+              onAspect={setPhotoAspect}
+              play={watchClip}
+              locked={playing || busy || editing || !confirmable}
+              save={save}
+              reload={() => void onSaved()}
+            />
+          </View>
+        </View>
+      )}
+      {(playing || !target) && (
+        <View
+          style={{
+            ...(immersive
+              ? { flex: 1 }
+              : wide
                 ? {
+                    width: "50%" as const,
+                    borderRadius: 15,
+                    height: "100%" as const,
+                  }
+                : {
                     height: playing
                       ? Math.min(
-                          Math.max(170, height - 170),
+                          Math.max(150, height - (target ? 380 : 220)),
                           Math.ceil(
                             (width / videoAspect) * (zoomed ? 1.65 : 1),
                           ),
                         )
-                      : !target
-                        ? Math.min(height * 0.38, (width * 9) / 16)
-                        : height * 0.36,
-                  }
-                : { flex: 1, minHeight: 148 }),
-          marginHorizontal: wide || immersive ? 0 : -16,
-          backgroundColor: immersive ? "black" : "#152e25",
-          alignItems: "center",
-          justifyContent: "center",
-          overflow: "hidden",
-        }}
-      >
-        {playing || !target ? (
+                      : Math.min(height * 0.38, (width * 9) / 16),
+                  }),
+            marginHorizontal: wide || immersive ? 0 : -16,
+            backgroundColor: "black",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+          }}
+        >
           <Media
             clip={clip}
             playing={playing}
@@ -636,32 +741,19 @@ function ReviewCard({
             toggleZoom={() => setZoomed((v) => !v)}
             onAspect={setVideoAspect}
           />
-        ) : (
-          <ReviewPhoto
-            id={clip.id}
-            target={target.key}
-            guide={editing ? 0 : guide}
-            at={frameTime(target.preview, clip.durationSeconds)}
-            onReady={setReady}
-            locked={busy || editing || !confirmable}
-            save={(choice) => void save(choice)}
-            reload={() => void onSaved()}
-          />
-        )}
-      </View>
+        </View>
+      )}
       {immersive ? null : needsScroll ? (
         <ScrollView
           key={editing ? "labels" : playing ? "watch" : "guess"}
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
         >
-          {wide && question}
+          {(wide || (playing && (height < 610 || fontScale > 1.24))) &&
+            question}
           {controls}
           {(!target || playing) && (
             <>
-              <Text style={ui.muted}>
-                {formats.dateTime(clip.startedAt)} · {clip.durationSeconds}s
-              </Text>
               <WebLink
                 path={"/moments/" + clip.id}
                 title={tr("Open this moment on the web")}

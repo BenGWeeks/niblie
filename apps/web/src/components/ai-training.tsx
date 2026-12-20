@@ -2,7 +2,7 @@
 import { useTranslate } from "@/components/language";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -22,7 +22,15 @@ import {
   trainingExpectation,
   trainingQueue,
 } from "@/lib/training-queue";
-import { frameTime } from "@/lib/still-review";
+import {
+  frameTime,
+  reviewLayout,
+  swipeDecision,
+  swipeProgress,
+  showSwipeAnswer,
+  swipeHintIdleMs,
+  swipeExitMs,
+} from "@/lib/still-review";
 import { momentAnimalIds, type Pet, type Recording } from "@/lib/types";
 import { Button } from "./ui/button";
 import { useDates } from "./date-preferences";
@@ -48,6 +56,7 @@ function PetAvatar({ pet }: { pet: Pet }) {
 }
 export function AITraining({
   recordings,
+  devices,
   waiting,
   before,
   setBefore,
@@ -56,6 +65,7 @@ export function AITraining({
   onSaved,
 }: {
   recordings: Recording[];
+  devices?: { id: string; name: string }[];
   waiting?: number;
   before: string;
   setBefore: (cursor: string) => void;
@@ -74,7 +84,14 @@ export function AITraining({
   const [skipped, setSkipped] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const pointer = useRef<{ x: number; y: number; key: string } | null>(null),
+  const pointer = useRef<{
+      x: number;
+      y: number;
+      key: string;
+      id: number;
+      width: number;
+      moved: boolean;
+    } | null>(null),
     { dateTime } = useDates();
   const {
     shown: queue,
@@ -90,17 +107,16 @@ export function AITraining({
   const target = evidence?.target;
   const scene = sceneId === recording?.id;
   const viewing = !!recording && playingId === recording.id;
-  const imageKey = JSON.stringify([
-    recording?.id,
-    target?.key,
-    target?.petId,
-    scene,
-  ]);
+  const imageKey = JSON.stringify([recording?.id, target?.key, target?.petId]);
   const [loaded, setLoaded] = useState(""),
     [failed, setFailed] = useState("");
   const [help, setHelp] = useState({ for: imageKey, mode: "intro" });
-  const ready =
-    !!target && loaded === imageKey && !viewing && failed !== imageKey;
+  const [aspect, setAspect] = useState(0);
+  const layout =
+    target && loaded === imageKey
+      ? reviewLayout(target.preview.box, aspect, scene)
+      : undefined;
+  const ready = !!layout && !viewing && failed !== imageKey;
   const guesses = recording
     ? pets.filter((p) =>
         target
@@ -109,12 +125,50 @@ export function AITraining({
       )
     : [];
   const expectedPets = target ? 1 : recording?.recognition?.matches.length;
+  const [dragging, setDragging] = useState(false);
+  const source = devices?.find(
+    (device) => device.id === recording?.deviceId,
+  )?.name;
+  const hint = help.for === imageKey ? help.mode : "";
+  useEffect(() => {
+    if (!editable || !ready || busy || snapshot || dragging || hint) return;
+    const timer = setTimeout(
+      () => setHelp({ for: imageKey, mode: "intro" }),
+      swipeHintIdleMs,
+    );
+    return () => clearTimeout(timer);
+  }, [editable, ready, busy, snapshot, dragging, hint, imageKey]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   function clearSwipe() {
+    setDragging(false);
     pointer.current = null;
     if (card.current) {
       card.current.style.removeProperty("--drag");
       delete card.current.dataset.answer;
+      delete card.current.dataset.committing;
+      card.current.style.removeProperty("--fade");
     }
+  }
+  function drag(element: HTMLDivElement, value: number) {
+    element.style.setProperty("--drag", value * 100 + "%");
+    element.style.setProperty("--fade", String(1 - Math.abs(value)));
+    element.dataset.answer = value > 0 ? "Yes" : value < 0 ? "No" : "";
+  }
+  function toggleClip() {
+    if (!recording || busy) return;
+    clearSwipe();
+    // Touching the photo can remove the previously focused zoom control.
+    // Keep Escape and keyboard navigation inside the current review card.
+    card.current?.focus({ preventScroll: true });
+    setPlayingId(viewing ? null : recording.id);
+    setHelp({ for: "", mode: "" });
+    setNotice("");
   }
   function cancelCorrection() {
     setSnapshot(null);
@@ -126,6 +180,8 @@ export function AITraining({
   const card = useRef<HTMLDivElement>(null);
   function correctGuess() {
     if (!recording) return;
+    clearSwipe();
+    setHelp({ for: "", mode: "" });
     setSnapshot(recording);
     setSelected(target ? [] : guesses.map((p) => p.id));
     setError("");
@@ -166,19 +222,28 @@ export function AITraining({
           ? { petIds: ids }
           : { noAnimals: true };
     setBusy(true);
+    const respond = target && action !== "edit";
+    if (respond && card.current) {
+      card.current.dataset.committing = "true";
+      card.current.style.setProperty("--exit", swipeExitMs + "ms");
+      drag(card.current, action === "confirm" ? 1 : -1);
+    }
     setNotice("");
     setError("");
     try {
-      const r = await fetch(`/api/v1/recordings/${recording.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...answer,
-          ...(target
-            ? trainingExpectation(recording)
-            : reviewExpectation(recording)),
+      const [r] = await Promise.all([
+        fetch(`/api/v1/recordings/${recording.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...answer,
+            ...(target
+              ? trainingExpectation(recording)
+              : reviewExpectation(recording)),
+          }),
         }),
-      });
+        respond ? showSwipeAnswer() : undefined,
+      ]);
       if (r.status === 409 || r.status === 404) {
         await onSaved();
         setPlayingId(null);
@@ -206,6 +271,7 @@ export function AITraining({
     } catch (e) {
       setError(e instanceof Error ? e.message : tr("Could not save review."));
     } finally {
+      clearSwipe();
       setBusy(false);
     }
   }
@@ -213,13 +279,26 @@ export function AITraining({
     <div
       className="ai-training"
       onKeyDown={(event) => {
-        if (event.key === "Escape" && correct && !busy) {
+        if (
+          event.key === "Escape" &&
+          viewing &&
+          !busy &&
+          !document.fullscreenElement
+        ) {
+          event.preventDefault();
+          toggleClip();
+          focusNext();
+        } else if (event.key === "Escape" && correct && !busy) {
           event.preventDefault();
           returnToActions();
         }
       }}
     >
-      {notice && <p role="alert">{notice}</p>}
+      {notice && (
+        <p className="review-notice" role="alert">
+          {notice}
+        </p>
+      )}
       {recording && (
         <h2>
           <Sparkles size={20} /> {tr("Review guesses")}
@@ -289,6 +368,13 @@ export function AITraining({
             <div
               ref={card}
               className="training-card"
+              data-yes={tr("Yes")}
+              data-no={tr("No")}
+              style={
+                layout && !viewing
+                  ? { maxWidth: "calc(64dvh * " + layout.aspect + ")" }
+                  : undefined
+              }
               tabIndex={0}
               role="group"
               aria-label={
@@ -320,55 +406,75 @@ export function AITraining({
                 }
               }}
               onPointerDown={(e) => {
-                if (
-                  !ready ||
-                  !editable ||
-                  busy ||
-                  correct ||
-                  (e.isPrimary === false && e.isTrusted) ||
-                  (e.target instanceof Element &&
-                    e.target.closest("video,button"))
-                ) {
-                  pointer.current = null;
+                if (e.button > 0 || (!e.isPrimary && e.isTrusted)) {
+                  if (pointer.current) clearSwipe();
                   return;
                 }
+                if (
+                  !ready ||
+                  !editable ||
+                  busy ||
+                  correct ||
+                  (e.target instanceof Element &&
+                    e.target.closest("video,button"))
+                )
+                  return;
                 if (e.isTrusted) e.currentTarget.setPointerCapture(e.pointerId);
-                pointer.current = { x: e.clientX, y: e.clientY, key: imageKey };
+                pointer.current = {
+                  x: e.clientX,
+                  y: e.clientY,
+                  id: e.pointerId,
+                  key: imageKey,
+                  width: e.currentTarget.clientWidth,
+                  moved: false,
+                };
+                setDragging(true);
+                setHelp({ for: "", mode: "" });
               }}
               onPointerMove={(e) => {
-                if (!pointer.current || imageKey !== pointer.current.key)
-                  return;
-                const dx = e.clientX - pointer.current.x,
-                  dy = e.clientY - pointer.current.y;
-                const move = Math.abs(dx) > Math.abs(dy) ? dx : 0;
-                e.currentTarget.style.setProperty("--drag", move + "px");
-                e.currentTarget.dataset.answer =
-                  Math.abs(move) > 25 ? (move < 0 ? "No" : "Yes") : "";
-                if (Math.abs(move) > 25 && help.for === imageKey)
-                  setHelp({ for: "", mode: "" });
+                const p = pointer.current;
+                if (!p || p.id !== e.pointerId) return;
+                if (
+                  p.key !== imageKey ||
+                  p.width !== e.currentTarget.clientWidth
+                )
+                  return clearSwipe();
+                const dx = e.clientX - p.x,
+                  dy = e.clientY - p.y;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) > 8) p.moved = true;
+                drag(e.currentTarget, swipeProgress(dx, dy, p.width));
               }}
               onPointerUp={(e) => {
-                if (pointer.current === null) return;
-                const dx = e.clientX - pointer.current.x,
-                  dy = e.clientY - pointer.current.y;
-                const same = pointer.current.key === imageKey;
-                clearSwipe();
+                const p = pointer.current;
+                if (!p || p.id !== e.pointerId) return;
+                pointer.current = null;
+                setDragging(false);
                 if (
-                  !same ||
+                  p.key !== imageKey ||
+                  p.width !== e.currentTarget.clientWidth ||
                   !ready ||
                   busy ||
                   !editable ||
-                  correct ||
-                  Math.abs(dx) < 100 ||
-                  Math.abs(dx) < Math.abs(dy) * 2
+                  correct
                 )
-                  return;
-                if (dx > 0) void save("confirm");
-                else void save("reject");
+                  return clearSwipe();
+                const dx = e.clientX - p.x,
+                  dy = e.clientY - p.y;
+                const decision = swipeDecision(dx, dy, p.width);
+                if (decision && (decision === "reject" || guesses.length === 1))
+                  return void save(decision);
+                clearSwipe();
+                if (!p.moved && Math.max(Math.abs(dx), Math.abs(dy)) <= 8)
+                  toggleClip();
               }}
-              onPointerCancel={clearSwipe}
+              onPointerCancel={() => {
+                if (pointer.current) clearSwipe();
+              }}
+              onLostPointerCapture={() => {
+                if (pointer.current) clearSwipe();
+              }}
             >
-              {playingId === recording.id ? (
+              {viewing && (
                 <video
                   key={recording.id}
                   className="training-video"
@@ -379,90 +485,131 @@ export function AITraining({
                   preload="metadata"
                   src={`/api/v1/recordings/${recording.id}/media`}
                 />
-              ) : (
-                <div
-                  className="training-still"
-                  data-yes={tr("Yes")}
-                  data-no={tr("No")}
-                  data-closeup={!!target && !scene}
-                >
-                  <Image
-                    key={imageKey}
-                    src={`/api/v1/recordings/${recording.id}/thumbnail${target ? "?review=" + (scene ? "scene" : "animal") + "&target=" + encodeURIComponent(target.key) : ""}`}
-                    loading="eager"
-                    width={960}
-                    height={540}
-                    unoptimized
-                    draggable={false}
-                    onLoad={() => {
-                      setLoaded(imageKey);
-                      setFailed("");
-                    }}
-                    onError={() => setFailed(imageKey)}
-                    alt={
-                      target
-                        ? tr("Selected animal in this photo")
-                        : tr("Moment preview")
+              )}
+              <div
+                className="training-still"
+                hidden={viewing}
+                data-closeup={!!target && !scene}
+                style={
+                  viewing
+                    ? { display: "none" }
+                    : layout
+                      ? { aspectRatio: layout.aspect }
+                      : undefined
+                }
+              >
+                <Image
+                  key={imageKey}
+                  src={`/api/v1/recordings/${recording.id}/thumbnail${target ? "?review=scene&overlay=client&target=" + encodeURIComponent(target.key) : ""}`}
+                  loading="eager"
+                  width={960}
+                  height={540}
+                  unoptimized
+                  draggable={false}
+                  style={
+                    layout
+                      ? {
+                          position: "absolute",
+                          ...layout.photo,
+                          objectFit: "fill",
+                        }
+                      : undefined
+                  }
+                  onLoad={(event) => {
+                    const { naturalWidth, naturalHeight } = event.currentTarget;
+                    const ratio = naturalWidth / naturalHeight;
+                    if (
+                      target &&
+                      !reviewLayout(target.preview.box, ratio, scene)
+                    ) {
+                      setFailed(imageKey);
+                      setLoaded("");
+                      return;
                     }
-                  />
-                  {target && (
-                    <>
-                      <span className="still-time">
-                        <ImageIcon size={15} /> {tr("Still ·")}{" "}
-                        {frameTime(target.preview, recording.durationSeconds)}
-                      </span>
+                    setAspect(ratio);
+                    setLoaded(imageKey);
+                    setFailed("");
+                  }}
+                  onError={() => setFailed(imageKey)}
+                  alt={
+                    target
+                      ? tr("Selected animal in this photo")
+                      : tr("Moment preview")
+                  }
+                />
+                {target && (
+                  <>
+                    {layout && (
+                      <span
+                        aria-hidden="true"
+                        className="training-outline"
+                        style={layout.outline}
+                      />
+                    )}
+                    <span className="still-time">
+                      <ImageIcon size={15} /> {tr("Still ·")}{" "}
+                      {frameTime(target.preview, recording.durationSeconds)}
+                    </span>
+                    {layout?.canZoom && (
                       <Button
                         variant="outline"
                         className="training-zoom"
                         disabled={busy}
                         onClick={() => {
-                          setLoaded("");
+                          setHelp({ for: "", mode: "" });
                           setSceneId(scene ? undefined : recording.id);
                         }}
                       >
                         {scene ? tr("Close-up") : tr("Full frame")}
                       </Button>
-                      {editable && !correct && ready && (
-                        <div
-                          key={imageKey}
-                          data-hint={help.for === imageKey ? help.mode : ""}
-                          className="training-gesture"
+                    )}
+                    {editable && !correct && ready && (
+                      <div
+                        key={imageKey}
+                        data-hint={dragging ? "" : hint}
+                        onAnimationEnd={(e) => {
+                          if (
+                            e.animationName === "guide-fade" &&
+                            hint === "intro"
+                          )
+                            setHelp({ for: "", mode: "" });
+                        }}
+                        className="training-gesture"
+                      >
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={tr("No, reject this photo suggestion")}
+                          onClick={() => void save("reject")}
                         >
-                          <button
-                            type="button"
-                            disabled={busy}
-                            aria-label={tr("No, reject this photo suggestion")}
-                            onClick={() => void save("reject")}
-                          >
-                            <ArrowLeft /> {tr("No")}
-                          </button>
-                          <i />
-                          <Hand size={35} aria-hidden />
-                          <i />
-                          <button
-                            type="button"
-                            disabled={busy || guesses.length !== 1}
-                            aria-label={tr(
-                              "Yes, confirm this animal in the photo",
-                            )}
-                            onClick={() => void save("confirm")}
-                          >
-                            {tr("Yes")} <ArrowRight />
-                          </button>
-                          <strong>{tr("Swipe the photo to answer")}</strong>
-                        </div>
-                      )}
-                      {failed === imageKey && (
-                        <p role="alert" className="training-missing">
-                          {tr(
-                            "This photo couldn’t be loaded. Skip it or reload the page.",
+                          <ArrowLeft /> {tr("No")}
+                        </button>
+                        <i />
+                        <Hand size={35} aria-hidden />
+                        <i />
+                        <button
+                          type="button"
+                          disabled={busy || guesses.length !== 1}
+                          aria-label={tr(
+                            "Yes, confirm this animal in the photo",
                           )}
-                        </p>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
+                          onClick={() => void save("confirm")}
+                        >
+                          {tr("Yes")} <ArrowRight />
+                        </button>
+                        <strong>{tr("Swipe the photo to answer")}</strong>
+                      </div>
+                    )}
+                    {failed === imageKey && (
+                      <p role="alert" className="training-missing">
+                        {tr(
+                          "This photo couldn’t be loaded. Skip it or reload the page.",
+                        )}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
             <div className="training-decisions">
               {!correct && (
@@ -482,13 +629,7 @@ export function AITraining({
                         </h3>
                       ))}
                       {target ? (
-                        <p>
-                          {(recording.recognition?.maxVisibleAnimals ?? 0) > 1
-                            ? tr(
-                                "Identify the outlined animal in this photo only.",
-                              )
-                            : tr("Identify the animal in this photo only.")}
-                        </p>
+                        <p>{tr("Just the outlined pet in this photo.")}</p>
                       ) : (
                         <p>
                           {tr(
@@ -504,6 +645,7 @@ export function AITraining({
                         </p>
                       )}
                       <p>
+                        {source && <>{source} · </>}
                         {dateTime(recording.startedAt)} ·{" "}
                         {recording.durationSeconds}s
                       </p>
@@ -520,10 +662,7 @@ export function AITraining({
                     <Button
                       disabled={busy}
                       variant="outline"
-                      onClick={() => {
-                        setPlayingId(viewing ? null : recording.id);
-                        setLoaded("");
-                      }}
+                      onClick={toggleClip}
                     >
                       {viewing ? (
                         tr("Back to photo")
