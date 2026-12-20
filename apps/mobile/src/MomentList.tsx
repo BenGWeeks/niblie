@@ -172,7 +172,7 @@ export function MomentList({
               <Text style={ui.muted}>
                 {formats.dateTime(open.startedAt)} · {open.durationSeconds}s
               </Text>
-              <ClipPreview clip={open} startPlaying />
+              <ClipPreview clip={open} startPlaying inset={14} />
               <Text style={ui.link}>
                 {[
                   identity(open).status,

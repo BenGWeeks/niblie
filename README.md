@@ -268,8 +268,9 @@ Tap **×** in landscape or **Close** in portrait to return to Devices. If the
 screen stays upright, check that your phone allows screen rotation.
 
 Saved videos use the full available width in portrait. Drag along the time
-bar to seek. **Zoom in** enlarges the centre of the frame and **Full frame**
-shows the edges again. Rotate during playback for a larger view.
+bar to seek. Tap a playing video to show or hide its controls. During photo
+review, tap the magnifier to zoom in or see the full frame again. Rotate
+during playback for a larger view.
 
 | Pets                                                                | Devices                                                                | Five moments in one group                                                       |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |

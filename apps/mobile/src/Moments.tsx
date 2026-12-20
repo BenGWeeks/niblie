@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import {
   Alert,
   Modal,
-  Pressable,
   ScrollView,
   Text,
   useWindowDimensions,
@@ -12,7 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { needsIdentityReview } from "../../web/src/lib/moment-activity";
 import { StatusBar } from "expo-status-bar";
-import { MomentPlayer } from "./MomentPlayer";
+import { MomentPlayer, PlaybackMessage } from "./MomentPlayer";
 import { SuggestedPets, PetChoices } from "./TrainingPets";
 import { PhotoQuestion, PhotoControls, ReviewHeader } from "./ReviewControls";
 import { frameTime, type StillChoice } from "../../web/src/lib/still-review";
@@ -35,12 +34,16 @@ export function Media({
   onAspect,
   immersive,
   zoomed,
+  backToPhoto,
+  toggleZoom,
 }: {
   clip: Pick<Recording, "id" | "durationSeconds">;
   playing: boolean;
   onAspect?: (aspect: number) => void;
   immersive?: boolean;
   zoomed?: boolean;
+  backToPhoto?: () => void;
+  toggleZoom?: () => void;
 }) {
   const cookie = useMediaCookie();
   if (!playing)
@@ -53,11 +56,14 @@ export function Media({
     );
   if (!cookie)
     return (
-      <Text style={{ color: "white" }}>
-        {cookie === ""
-          ? "Sign in again to play this moment."
-          : "Opening moment…"}
-      </Text>
+      <PlaybackMessage
+        backToPhoto={backToPhoto}
+        message={
+          cookie === ""
+            ? "Sign in again to play this moment."
+            : "Opening moment…"
+        }
+      />
     );
   return (
     <MomentPlayer
@@ -67,6 +73,8 @@ export function Media({
       onAspect={onAspect}
       immersive={immersive}
       zoomed={zoomed}
+      backToPhoto={backToPhoto}
+      toggleZoom={toggleZoom}
     />
   );
 }
@@ -74,9 +82,11 @@ export function Media({
 export function ClipPreview({
   clip,
   startPlaying = false,
+  inset = 0,
 }: {
   clip: Pick<Recording, "id" | "durationSeconds">;
   startPlaying?: boolean;
+  inset?: number;
 }) {
   const [playing, setPlaying] = useState(startPlaying);
   const [videoAspect, setVideoAspect] = useState(16 / 9);
@@ -86,14 +96,15 @@ export function ClipPreview({
       <View
         onLayout={(e) => setViewWidth(e.nativeEvent.layout.width)}
         style={{
-          width: "100%",
+          alignSelf: "stretch",
+          marginHorizontal: playing ? -inset : 0,
           ...(playing && viewWidth
-            ? { height: viewWidth / videoAspect + 44 }
+            ? { height: viewWidth / videoAspect }
             : { aspectRatio: 16 / 9 }),
           backgroundColor: "#152e25",
           alignItems: "center",
           justifyContent: "center",
-          borderRadius: 12,
+          borderRadius: playing && inset > 0 ? 0 : 12,
           overflow: "hidden",
         }}
       >
@@ -450,29 +461,11 @@ function ReviewCard({
   const controls = (
     <View style={{ gap: 10 }}>
       {playing ? (
-        <>
-          <Text style={ui.muted}>
-            The clip is for context. Return to the still to answer.
-          </Text>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1.2 }}>
-              <Action
-                primary
-                title="Back to photo"
-                onPress={() => {
-                  setZoomed(false);
-                  setPlaying(false);
-                }}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Action
-                title={zoomed ? "Full frame" : "Zoom in"}
-                onPress={() => setZoomed((v) => !v)}
-              />
-            </View>
-          </View>
-        </>
+        <Text style={ui.muted}>
+          {target
+            ? "Watch for context. Return to the photo to identify the animal."
+            : "Watch the full clip before labelling this moment."}
+        </Text>
       ) : editing ? (
         <PetChoices
           still={!!target}
@@ -575,7 +568,7 @@ function ReviewCard({
       <View
         style={{
           ...(immersive
-            ? { flex: 1 }
+            ? { flex: 1, maxHeight: height }
             : wide
               ? {
                   width: "50%" as const,
@@ -586,10 +579,10 @@ function ReviewCard({
                 ? {
                     height: playing
                       ? Math.min(
-                          Math.max(170, height - 234),
+                          Math.max(170, height - 170),
                           Math.ceil(
                             (width / videoAspect) * (zoomed ? 1.65 : 1),
-                          ) + 44,
+                          ),
                         )
                       : !target
                         ? Math.min(height * 0.38, (width * 9) / 16)
@@ -609,6 +602,11 @@ function ReviewCard({
             playing={playing}
             immersive={immersive}
             zoomed={zoomed}
+            backToPhoto={() => {
+              setZoomed(false);
+              setPlaying(false);
+            }}
+            toggleZoom={() => setZoomed((v) => !v)}
             onAspect={setVideoAspect}
           />
         ) : (
@@ -624,26 +622,7 @@ function ReviewCard({
           />
         )}
       </View>
-      {immersive ? (
-        <Pressable
-          style={{
-            position: "absolute",
-            top: 12,
-            left: 44,
-            minHeight: 44,
-            justifyContent: "center",
-            paddingHorizontal: 16,
-            backgroundColor: "#10271fdb",
-            borderRadius: 24,
-          }}
-          accessibilityRole="button"
-          onPress={() => setPlaying(false)}
-        >
-          <Text style={{ fontWeight: "600", color: "white" }}>
-            Back to photo
-          </Text>
-        </Pressable>
-      ) : needsScroll ? (
+      {immersive ? null : needsScroll ? (
         <ScrollView
           key={editing ? "labels" : playing ? "watch" : "guess"}
           style={{ flex: 1 }}

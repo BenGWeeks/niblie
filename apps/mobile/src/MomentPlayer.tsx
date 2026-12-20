@@ -1,10 +1,50 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useEvent } from "expo";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { Maximize, Pause, Play } from "lucide-react-native";
+import {
+  ArrowLeft,
+  Maximize,
+  Pause,
+  Play,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react-native";
 import { API_URL, type Recording } from "./api";
 import { playbackTime, scrubTime } from "./labels";
+
+export function PlaybackMessage({
+  message,
+  backToPhoto,
+}: {
+  message: string;
+  backToPhoto?: () => void;
+}) {
+  return (
+    <View style={{ alignItems: "center", gap: 8, padding: 12 }}>
+      <Text accessibilityRole="alert" style={styles.label}>
+        {message}
+      </Text>
+      {backToPhoto && (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.pill}
+          onPress={backToPhoto}
+        >
+          <ArrowLeft size={17} color="white" />
+          <Text style={styles.label}>Back to photo</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
 
 export function MomentPlayer({
   clip,
@@ -12,12 +52,16 @@ export function MomentPlayer({
   onAspect,
   immersive = false,
   zoomed = false,
+  backToPhoto,
+  toggleZoom,
 }: {
   clip: Pick<Recording, "id" | "durationSeconds">;
   cookie: string;
   onAspect?: (aspect: number) => void;
   immersive?: boolean;
   zoomed?: boolean;
+  backToPhoto?: () => void;
+  toggleZoom?: () => void;
 }) {
   const player = useVideoPlayer(
     {
@@ -56,6 +100,40 @@ export function MomentPlayer({
   const progress = useEvent(player, "timeUpdate");
   const [scrub, setScrub] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
+  const [bar, setBar] = useState({ width: 0, height: 0 });
+  // Keep all actions available to people using screen readers. Wait for
+  // the platform response before starting the timeout.
+  const [keepVisible, setKeepVisible] = useState(true);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const subscription = AccessibilityInfo.addEventListener(
+      "screenReaderChanged",
+      setKeepVisible,
+    );
+    void AccessibilityInfo.isScreenReaderEnabled()
+      .then((on) => {
+        if (active) setKeepVisible(on);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  const visible = keepVisible || !isPlaying || !hidden || scrub !== null;
+  useEffect(() => {
+    if (
+      keepVisible ||
+      hidden ||
+      !isPlaying ||
+      scrub !== null ||
+      status !== "readyToPlay"
+    )
+      return;
+    const timer = setTimeout(() => setHidden(true), 3500);
+    return () => clearTimeout(timer);
+  }, [hidden, isPlaying, keepVisible, scrub, status, zoomed, immersive]);
   const duration =
     Number.isFinite(player.duration) && player.duration > 0
       ? player.duration
@@ -73,143 +151,249 @@ export function MomentPlayer({
   } as const;
   if (status === "error")
     return (
-      <Text accessibilityRole="alert" style={{ color: "white", padding: 12 }}>
-        Couldn’t play this moment. Try the browser link below.
-      </Text>
+      <PlaybackMessage
+        backToPhoto={backToPhoto}
+        message={
+          immersive
+            ? "Couldn’t play this moment."
+            : "Couldn’t play this moment. Try the browser link below."
+        }
+      />
     );
   return (
     <>
       <VideoView
         ref={view}
         player={player}
-        contentFit={zoomed && !immersive ? "cover" : "contain"}
+        contentFit={zoomed ? "cover" : "contain"}
         nativeControls={false}
         style={{ width: "100%", flex: 1 }}
       />
-      <View
-        style={{
-          flexDirection: "row",
-          width: "100%",
-          alignItems: "center",
-          backgroundColor: immersive ? "#0a1b14b8" : "#152e25",
-          ...(immersive
-            ? {
-                position: "absolute" as const,
-                bottom: 0,
-                paddingBottom: 12,
-                paddingHorizontal: 18,
-              }
-            : {}),
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isPlaying ? "Pause" : "Play"}
-          style={control}
-          onPress={() => {
-            if (isPlaying) player.pause();
-            else {
-              if (duration > 0 && player.currentTime >= duration - 0.05)
-                player.replay();
-              else player.play();
-            }
-          }}
-        >
-          {isPlaying ? (
-            <Pause size={20} color="white" />
-          ) : (
-            <Play size={20} color="white" />
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        accessibilityRole="button"
+        accessibilityLabel={
+          visible ? "Hide playback controls" : "Show playback controls"
+        }
+        disabled={keepVisible || !isPlaying}
+        accessible={!keepVisible && isPlaying}
+        onPress={() => setHidden((value) => !value)}
+      />
+      {visible && (
+        <>
+          {backToPhoto && (
+            <View
+              style={[styles.top, immersive && { left: 44, right: 44 }]}
+              pointerEvents="box-none"
+            >
+              <Pressable
+                accessibilityRole="button"
+                style={styles.pill}
+                onPress={backToPhoto}
+              >
+                <ArrowLeft size={17} color="white" />
+                <Text maxFontSizeMultiplier={1.35} style={styles.label}>
+                  Back to photo
+                </Text>
+              </Pressable>
+              {toggleZoom && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={zoomed ? "Full frame" : "Zoom in"}
+                  style={[styles.pill, { width: 44, paddingHorizontal: 0 }]}
+                  onPress={toggleZoom}
+                >
+                  {zoomed ? (
+                    <ZoomOut size={20} color="white" />
+                  ) : (
+                    <ZoomIn size={20} color="white" />
+                  )}
+                </Pressable>
+              )}
+            </View>
           )}
-        </Pressable>
-        <View
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel="Playback position"
-          accessibilityValue={{
-            min: 0,
-            max: Math.ceil(duration),
-            now: Math.floor(current),
-            text: time,
-          }}
-          accessibilityState={{ disabled: !enabled }}
-          accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-          onAccessibilityAction={({ nativeEvent }) => {
-            if (enabled)
-              player.seekBy(nativeEvent.actionName === "increment" ? 1 : -1);
-          }}
-          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-          onStartShouldSetResponder={() => enabled}
-          onResponderGrant={(e) =>
-            setScrub(scrubTime(e.nativeEvent.locationX, width, duration))
-          }
-          onResponderMove={(e) =>
-            setScrub(scrubTime(e.nativeEvent.locationX, width, duration))
-          }
-          onResponderRelease={(e) => {
-            player.seekBy(
-              scrubTime(e.nativeEvent.locationX, width, duration) -
-                player.currentTime,
-            );
-            setScrub(null);
-          }}
-          onResponderTerminate={() => setScrub(null)}
-          onResponderTerminationRequest={() => false}
-          style={{
-            height: 44,
-            flex: 1,
-            justifyContent: "center",
-            marginHorizontal: 8,
-          }}
-        >
           <View
-            pointerEvents="none"
-            style={{
-              height: 5,
-              borderRadius: 4,
-              backgroundColor: "#728675",
-              justifyContent: "center",
-            }}
+            pointerEvents="box-none"
+            style={[
+              styles.bar,
+              immersive && { paddingHorizontal: 28, paddingBottom: 16 },
+            ]}
           >
             <View
-              style={{
-                width: position * width,
-                height: 5,
-                borderRadius: 4,
-                backgroundColor: "#caedbf",
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+              onLayout={({ nativeEvent: { layout } }) =>
+                setBar({ width: layout.width, height: layout.height })
+              }
+            >
+              <Svg key={bar.width} width={bar.width} height={bar.height}>
+                <Defs>
+                  <LinearGradient id="scrim" x1="0" y1="0" x2="0" y2="100%">
+                    <Stop offset="0" stopColor="#081914" stopOpacity={0} />
+                    <Stop
+                      offset="0.48"
+                      stopColor="#081914"
+                      stopOpacity={0.62}
+                    />
+                    <Stop offset="1" stopColor="#081914" stopOpacity={0.9} />
+                  </LinearGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#scrim)" />
+              </Svg>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isPlaying ? "Pause" : "Play"}
+              style={control}
+              onPress={() => {
+                setHidden(false);
+                if (isPlaying) player.pause();
+                else {
+                  if (duration > 0 && player.currentTime >= duration - 0.05)
+                    player.replay();
+                  else player.play();
+                }
               }}
-            />
+            >
+              {isPlaying ? (
+                <Pause size={20} color="white" />
+              ) : (
+                <Play size={20} color="white" />
+              )}
+            </Pressable>
             <View
-              style={{
-                position: "absolute",
-                left: position * width - 7,
-                height: 14,
-                width: 14,
-                borderRadius: 7,
-                backgroundColor: "white",
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel="Playback position"
+              accessibilityValue={{
+                min: 0,
+                max: Math.ceil(duration),
+                now: Math.floor(current),
+                text: time,
               }}
-            />
+              accessibilityState={{ disabled: !enabled }}
+              accessibilityActions={[
+                { name: "increment" },
+                { name: "decrement" },
+              ]}
+              onAccessibilityAction={({ nativeEvent }) => {
+                if (enabled)
+                  player.seekBy(
+                    nativeEvent.actionName === "increment" ? 1 : -1,
+                  );
+              }}
+              onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+              onStartShouldSetResponder={() => enabled}
+              onResponderGrant={(e) =>
+                setScrub(scrubTime(e.nativeEvent.locationX, width, duration))
+              }
+              onResponderMove={(e) =>
+                setScrub(scrubTime(e.nativeEvent.locationX, width, duration))
+              }
+              onResponderRelease={(e) => {
+                player.seekBy(
+                  scrubTime(e.nativeEvent.locationX, width, duration) -
+                    player.currentTime,
+                );
+                setScrub(null);
+              }}
+              onResponderTerminate={() => setScrub(null)}
+              onResponderTerminationRequest={() => false}
+              style={{
+                height: 44,
+                flex: 1,
+                justifyContent: "center",
+                marginHorizontal: 8,
+              }}
+            >
+              <View
+                pointerEvents="none"
+                style={{
+                  height: 5,
+                  borderRadius: 4,
+                  backgroundColor: "#ffffff66",
+                  justifyContent: "center",
+                }}
+              >
+                <View
+                  style={{
+                    width: position * width,
+                    height: 5,
+                    borderRadius: 4,
+                    backgroundColor: "#c1f0ba",
+                  }}
+                />
+                <View
+                  style={{
+                    position: "absolute",
+                    left: position * width - 7,
+                    height: 14,
+                    width: 14,
+                    borderRadius: 7,
+                    backgroundColor: "white",
+                  }}
+                />
+              </View>
+            </View>
+            <Text
+              style={{
+                color: "white",
+                fontSize: 13,
+                fontVariant: ["tabular-nums"],
+                marginLeft: 6,
+              }}
+              maxFontSizeMultiplier={1.45}
+            >
+              {time}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Full screen"
+              style={control}
+              onPress={() => {
+                setHidden(false);
+                void view.current?.enterFullscreen();
+              }}
+            >
+              <Maximize size={18} color="white" />
+            </Pressable>
           </View>
-        </View>
-        <Text
-          style={{
-            color: "white",
-            fontSize: 13,
-            fontVariant: ["tabular-nums"],
-            marginLeft: 6,
-          }}
-          maxFontSizeMultiplier={1.45}
-        >
-          {time}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Full screen"
-          style={control}
-          onPress={() => void view.current?.enterFullscreen()}
-        >
-          <Maximize size={18} color="white" />
-        </Pressable>
-      </View>
+        </>
+      )}
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  top: {
+    position: "absolute",
+    top: 8,
+    left: 10,
+    right: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  bar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 26,
+    paddingBottom: 3,
+    paddingHorizontal: 4,
+  },
+  pill: {
+    backgroundColor: "#10271fbf",
+    borderRadius: 24,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 13,
+  },
+  label: { color: "white", fontSize: 14, fontWeight: "600" },
+});
