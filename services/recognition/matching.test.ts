@@ -1,3 +1,4 @@
+import { isGoat } from "../../apps/web/src/lib/animal-species";
 import { describe, expect, test } from "bun:test";
 import {
   compatible,
@@ -269,4 +270,18 @@ test("a verified goat can match repeated quadruped proposals without conflating 
       goats.map((g) => ({ ...g, embedding: vector(2) })),
     ).matches,
   ).toEqual([]);
+});
+
+test("goat imports accept common compound names and separators without matching other species", () => {
+  for (const species of [
+    "Goat",
+    "Pygmy goat",
+    "billygoat",
+    "pygmy_goat",
+    "NannyGoats",
+    "goat_kid",
+  ])
+    expect(isGoat(species)).toBe(true);
+  for (const species of ["Goatfish", "scapegoat", "goatee", "Cat"])
+    expect(isGoat(species)).toBe(false);
 });

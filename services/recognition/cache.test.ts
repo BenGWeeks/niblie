@@ -206,3 +206,40 @@ test("goat checks revisit legacy skipped photos, isolate cache updates and retry
       else process.env.LOCAL_VISION_MODEL = priorModel;
     }
   }));
+
+test("stopping preserves complete references even after the interrupted item in the list", () =>
+  withGallery(async (calls) => {
+    const ref: Reference = {
+      id: "a",
+      petId: "cat",
+      species: "Cat",
+      source: "gallery",
+      version: "1",
+    };
+    const refs = [ref, { ...ref, id: "b" }, { ...ref, id: "c" }];
+    const load = async () => [new Uint8Array([1, 2, 3])];
+    const device = crypto.randomUUID();
+    await gallery(device, [refs[2]], load);
+    let stop = false;
+    const visited: string[] = [];
+    await expect(
+      gallery(
+        device,
+        refs,
+        async (entry) => {
+          visited.push(entry.id);
+          if (entry.id === "b") stop = true;
+          return load();
+        },
+        () => stop,
+      ),
+    ).rejects.toThrow("worker stopping");
+    expect(calls()).toBe(2);
+    const all = await gallery(device, refs, async (entry) => {
+      visited.push(entry.id);
+      return load();
+    });
+    expect(visited).toEqual(["a", "b", "b"]);
+    expect(all.map((e) => e.id)).toEqual(["a", "b", "c"]);
+    expect(calls()).toBe(3);
+  }));

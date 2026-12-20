@@ -48,7 +48,7 @@ export function cosine(a: number[], b: number[]) {
   if (a.length !== b.length || a.length !== 512) return -1;
   return a.reduce((sum, x, i) => sum + x * b[i], 0);
 }
-export const goatCheckVersion = "goat-crops-v1";
+export const goatCheckVersion = "goat-crops-v2";
 
 // The detector lacks a goat class. Its box can still locate a goat, but a
 // coarse quadruped label is never sufficient to assign that species.

@@ -110,12 +110,18 @@ async function cycle(deviceId: string) {
     return [Buffer.from(await r.arrayBuffer()).toString("base64")];
   }
   let activeReference = "";
-  const examples = await gallery(deviceId, references, async (entry) => {
-    activeReference = diagnosticId(entry.id);
-    return (await referenceImages(entry)).map(
-      (s) => new Uint8Array(Buffer.from(s, "base64")),
-    );
-  }).catch(() => {
+  const examples = await gallery(
+    deviceId,
+    references,
+    async (entry) => {
+      activeReference = diagnosticId(entry.id);
+      return (await referenceImages(entry)).map(
+        (s) => new Uint8Array(Buffer.from(s, "base64")),
+      );
+    },
+    () => stopping,
+  ).catch(() => {
+    if (stopping) return null;
     console.error(
       `Recognition index unavailable; reference=${activeReference || "unknown"}. Retrying without publishing a partial index.`,
     );

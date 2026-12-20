@@ -1,4 +1,5 @@
 "use client";
+import { isGoat } from "@/lib/animal-species";
 import { cameraSubjects } from "@/lib/camera-events";
 import { matchesEvent } from "@/lib/moment-activity";
 import { useDates } from "./date-preferences";
@@ -79,7 +80,7 @@ const nav = [
   { key: "settings", label: "Settings", icon: Settings },
 ] as const;
 const emoji = (species: string) =>
-  /goat/i.test(species)
+  isGoat(species)
     ? "🐐"
     : /cat/i.test(species)
       ? "🐈"
