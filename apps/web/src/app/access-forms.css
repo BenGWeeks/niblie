@@ -273,6 +273,7 @@ dialog.food-editor-dialog {
   cursor: pointer;
 }
 .auth-card .server-address strong {
+  display: block;
   color: var(--green);
   user-select: all;
 }

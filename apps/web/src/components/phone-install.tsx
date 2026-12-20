@@ -85,7 +85,6 @@ export function PhoneInstall({
           <button
             className="server-address"
             type="button"
-            aria-label={tr("Copy server address") + " " + server}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(server);
@@ -96,7 +95,7 @@ export function PhoneInstall({
             }}
           >
             <span>
-              {tr("Server address")} · <strong>{server}</strong>
+              {tr("Copy server address")} <strong>{server}</strong>
             </span>
             {copy === "copied" ? (
               <Check aria-hidden size={16} />

@@ -39,6 +39,14 @@ for (const { code, name } of languages) {
       await expect(
         page.getByRole("link", { name: tr("Download Android APK") }),
       ).toHaveAttribute("href", androidDownload);
+      const copy = page.getByRole("button", {
+        name: tr("Copy server address"),
+      });
+      await expect(copy).toBeVisible();
+      // Spoken commands must match the full visible label in each language.
+      await expect(copy).toHaveAccessibleName(
+        (await copy.innerText()).replace(/\s+/g, " ").trim(),
+      );
       await expect(
         page.getByRole("button", { name: tr("Sign in") }),
       ).toBeInViewport();
