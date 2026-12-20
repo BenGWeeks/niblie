@@ -3,7 +3,7 @@ import { useTranslate } from "@/components/language";
 
 import { useState } from "react";
 import { suggestionsPath } from "@/lib/training-queue";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { useDates } from "./date-preferences";
 import { AITraining } from "./ai-training";
 import { type Household, type Pet, type Recording } from "@/lib/types";
@@ -17,16 +17,19 @@ export function TrainingPage({ day }: { day?: string }) {
 
   const [before, setBefore] = useState("");
   const { preferences, date } = useDates();
+  const { mutate: refresh } = useSWRConfig();
+  const queueKey = day
+    ? `/api/v1/day?date=${day}&timeZone=${encodeURIComponent(preferences.timeZone)}`
+    : suggestionsPath + before;
   const {
       data: clips,
       error,
       mutate,
-    } = useSWR<{ recordings: Recording[]; waiting?: number }>(
-      day
-        ? `/api/v1/day?date=${day}&timeZone=${encodeURIComponent(preferences.timeZone)}`
-        : suggestionsPath + before,
-      read,
-    ),
+    } = useSWR<{
+      recordings: Recording[];
+      waiting?: number;
+      devices?: { id: string; name: string }[];
+    }>(queueKey, read),
     { data: animals, error: animalsError } = useSWR<{ pets: Pet[] }>(
       "/api/v1/pets",
       read,
@@ -59,6 +62,7 @@ export function TrainingPage({ day }: { day?: string }) {
           <AITraining
             key={day ?? "all" + before}
             waiting={clips.waiting}
+            devices={clips.devices}
             before={day ? "" : before}
             setBefore={setBefore}
             recordings={clips.recordings}
@@ -69,6 +73,19 @@ export function TrainingPage({ day }: { day?: string }) {
                 .some((r) => ["owner", "admin", "editor"].includes(r))
             }
             onSaved={async () => {
+              // Invalidate cached days even when Home is currently unmounted.
+              void refresh(
+                (key) =>
+                  typeof key === "string" &&
+                  key !== queueKey &&
+                  key !== "/api/v1/pets" &&
+                  /^\/api\/v1\/(?:day|recordings|pets)(?:[/?]|$)/.test(key),
+                undefined,
+                { revalidate: true },
+              );
+              // Keep pet data mounted while revalidating it so a save cannot
+              // reset the review card, its keyboard focus or the skipped list.
+              void refresh("/api/v1/pets");
               await mutate();
             }}
           />

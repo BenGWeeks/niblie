@@ -66,6 +66,11 @@ export function DaySection({
   const [homeMode, setMode] = useState<LaneMode>("pets");
   const [filter, setFilter] = useState<Filter>("all");
   const [group, setGroup] = useState<ActivityGroup | null>(null);
+  const [lane, setLane] = useState<string | null>(null);
+  function clearSelection() {
+    setLane(null);
+    setGroup(null);
+  }
   const [paused, setPaused] = useState(false);
   const day = chosen ?? formats.currentDay();
   const resource = useResource<Day>(
@@ -97,7 +102,7 @@ export function DaySection({
     setRequested(undefined);
     setChosen(value === formats.currentDay() ? null : value);
     setRange(window);
-    setGroup(null);
+    clearSelection();
   }
   function changeRange(next: ActivityRange) {
     setRequested(undefined);
@@ -109,10 +114,11 @@ export function DaySection({
       });
     } else {
       setRange(next);
-      setGroup(null);
+      clearSelection();
     }
   }
   function select(laneId: string, marker: ActivityMarker) {
+    setLane(null);
     setRequested(undefined);
     setGroup((current) =>
       current?.laneId === laneId && current.clipIds.has(marker.moment.clip.id)
@@ -134,11 +140,26 @@ export function DaySection({
       }
     />
   );
-  if (!data)
+  const scope = pet || device;
+  // Never interpret a pending first load (or a stale empty response on focus)
+  // as a day of zero activity. Keep a populated day during background refresh.
+  if (
+    !data ||
+    (resource.loading && !data.recordings.length && !data.feeds?.length)
+  )
     return (
       <>
         {date}
-        <RequestState resource={resource} name="daily activity" />
+        {resource.error ? (
+          <RequestState resource={resource} name="daily activity" />
+        ) : (
+          <>
+            {!scope && <DailyStats day={day} canEdit={false} />}
+            <Text accessibilityLiveRegion="polite" style={ui.muted}>
+              {tr("Loading the day…")}
+            </Text>
+          </>
+        )}
       </>
     );
 
@@ -152,11 +173,11 @@ export function DaySection({
   const rows = sourceRows.map((row) =>
     mode === "pets" && !row.pet ? { ...row, name: tr("Other moments") } : row,
   );
-  const current = group && rows.find((row) => row.id === group.laneId);
-  const selection =
-    current &&
-    group &&
-    current.moments.filter(({ clip }) => group.clipIds.has(clip.id));
+  const current = rows.find((row) => row.id === (lane ?? group?.laneId));
+  const selection = lane
+    ? current?.moments
+    : group &&
+      current?.moments.filter(({ clip }) => group.clipIds.has(clip.id));
   const selected = selection?.length ? selection : null;
   const clips = (selected ?? view.moments).map((m) => m.clip).reverse();
   const linked = notificationClip(clips, device?.id, requested);
@@ -165,7 +186,6 @@ export function DaySection({
   const twelve = formats.clock === "12";
   const period =
     minuteLabel(start, twelve) + " – " + minuteLabel(start + span, twelve);
-  const scope = pet || device;
   const schedule = device ? activitySchedule(feedingPlans, range, { day }) : [];
   return (
     <>
@@ -190,7 +210,7 @@ export function DaySection({
             value={mode}
             onSelect={(value) => {
               setMode(value);
-              setGroup(null);
+              clearSelection();
             }}
           />
         )}
@@ -240,6 +260,12 @@ export function DaySection({
             mode={mode}
             range={range}
             group={group}
+            lane={lane}
+            selectLane={(id) => {
+              setGroup(null);
+              setRequested(undefined);
+              setLane((old) => (old === id ? null : id));
+            }}
             formats={formats}
             select={select}
           />
@@ -285,7 +311,7 @@ export function DaySection({
             accessibilityRole="button"
             accessibilityLabel={tr("Show all moments in range")}
             style={styles.reset}
-            onPress={() => setGroup(null)}
+            onPress={clearSelection}
           >
             <X size={16} color="#245643" />
             <Text style={ui.link}>{tr("Clear")}</Text>
@@ -307,7 +333,7 @@ export function DaySection({
           onSelect={(value) => {
             setRequested(undefined);
             setFilter(value);
-            setGroup(null);
+            clearSelection();
           }}
         />
       )}
@@ -318,6 +344,7 @@ export function DaySection({
           range.zoom,
           range.start,
           filter,
+          lane,
           group?.laneId,
           group?.clipIds.values().next().value,
         ].join("/")}
@@ -325,7 +352,7 @@ export function DaySection({
         pets={data.pets}
         devices={data.devices}
         formats={formats}
-        group={!!selected}
+        group={!!selected && !!group}
         initialClip={linked}
         onPlaying={(playing) => {
           setRequested(undefined);

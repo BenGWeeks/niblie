@@ -9,7 +9,7 @@ import { cameraMode } from "./labels";
 import { freshCameraEvent } from "./local-notifications-state";
 import { ClipPreview } from "./Moments";
 import { useResource } from "./resource";
-import { Action, RequestState, ui } from "./ui";
+import { Action, BackLink, RequestState, ui } from "./ui";
 
 type Alert = {
   now: number;
@@ -81,7 +81,7 @@ export function AlertActivity({
         alignSelf: "center",
       }}
     >
-      <Action
+      <BackLink
         title={router.canGoBack() ? tr("Back") : tr("Home")}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace("/")

@@ -39,6 +39,8 @@ export function LaneRows({
   range,
   formats,
   group,
+  lane,
+  selectLane,
   select,
 }: {
   rows: ActivityLane[];
@@ -47,6 +49,8 @@ export function LaneRows({
   range: ActivityRange;
   formats: DateFormats;
   group: ActivityGroup | null;
+  lane: string | null;
+  selectLane: (id: string) => void;
   select: (lane: string, marker: ActivityMarker) => void;
 }) {
   const tr = useTranslate();
@@ -87,8 +91,16 @@ export function LaneRows({
           mode === "cameras" ? Camera : row.pet ? PawPrint : Activity;
         return (
           <View key={row.id} style={[styles.row, styles.lane]}>
-            <View
-              style={styles.name}
+            <Pressable
+              style={[
+                styles.name,
+                { minHeight: 48 },
+                lane === row.id && styles.selectedName,
+              ]}
+              disabled={!row.moments.length}
+              onPress={() => selectLane(row.id)}
+              accessibilityRole={row.moments.length ? "button" : "text"}
+              accessibilityState={{ selected: lane === row.id }}
               accessible
               accessibilityLabel={
                 hasClips
@@ -130,22 +142,32 @@ export function LaneRows({
                   </View>
                 ))}
               <View style={{ flex: 1 }}>
-                <Text numberOfLines={2} style={styles.nameText}>
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.nameText,
+                    !!row.moments.length && {
+                      color: "#23634c",
+                      textDecorationLine: "underline",
+                    },
+                  ]}
+                >
                   {row.name}
                 </Text>
                 {hasClips && (
-                  <Text style={styles.tick}>
-                    {count}
+                  <>
+                    <Text style={styles.tick}>
+                      {row.pet ? tr("{0} confirmed", count) : count}
+                    </Text>
                     {suggestions > 0 && (
-                      <Text style={{ color: "#70479d" }}>
-                        {" "}
-                        · {suggestions} {tr("AI")}
+                      <Text style={[styles.tick, { color: "#70479d" }]}>
+                        {suggestions} {tr("AI")}
                       </Text>
                     )}
-                  </Text>
+                  </>
                 )}
               </View>
-            </View>
+            </Pressable>
             <View style={styles.chart}>
               <View style={styles.line} />
               <View style={styles.guides}>
@@ -301,6 +323,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 4,
   },
+  selectedName: { backgroundColor: "#e7efe2", borderRadius: 8 },
   nameText: { fontWeight: "600", fontSize: 12, color: "#253e36" },
   tick: { fontSize: 11, color: "#53695b", fontVariant: ["tabular-nums"] },
   avatar: {

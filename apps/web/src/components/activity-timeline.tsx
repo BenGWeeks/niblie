@@ -60,6 +60,8 @@ type Props = {
   view: ActivityView;
   mode: LaneMode;
   onMode?: (mode: LaneMode) => void;
+  activeLane?: string;
+  onLane?: (id?: string) => void;
   onRange: (next: ActivityRange) => void;
   devices: Device[];
   pets: Pet[];
@@ -376,6 +378,8 @@ export function ActivityTimeline({
   view,
   mode,
   onMode,
+  onLane,
+  activeLane,
   onRange,
   devices,
   pets,
@@ -521,6 +525,7 @@ export function ActivityTimeline({
     setSelectedId(selected?.id);
   }
   function choose(marker: ActivityMarker, laneId: string) {
+    if (activeLane) onLane?.();
     const { clip } = marker.moment;
     if (scoped && marker.selected && group?.laneId === laneId && !demo) {
       setOpen(clip);
@@ -708,12 +713,35 @@ export function ActivityTimeline({
                   mode === "cameras" ? (source?.Icon ?? Camera) : Activity;
                 const { count, suggestions } = laneCounts(row);
                 const countLabel = row.pet
-                  ? count === 1
-                    ? "{0} sighting"
-                    : "{0} sightings"
+                  ? "{0} confirmed"
                   : count === 1
                     ? "{0} moment"
                     : "{0} moments";
+                const active = activeLane === row.id;
+                const label = (
+                  <>
+                    {row.pet ? (
+                      <Portraits animals={[row.pet]} demo={demo} />
+                    ) : (
+                      <span
+                        className={`${s.camera} ${source?.tone ?? s.neutral}`}
+                      >
+                        <RowIcon size={20} />
+                      </span>
+                    )}
+                    <span className={s.laneCaption}>
+                      <strong>
+                        {compact && source ? source.label : row.name}
+                      </strong>
+                      <small>{tr(countLabel, count)}</small>
+                      {suggestions > 0 && (
+                        <small className={s.suggestions}>
+                          {suggestions} {tr("AI")}
+                        </small>
+                      )}
+                    </span>
+                  </>
+                );
                 return (
                   <div
                     className={s.lane}
@@ -724,31 +752,45 @@ export function ActivityTimeline({
                       scoped && group?.laneId === row.id ? "" : undefined
                     }
                   >
-                    <div className={s.name} title={row.name}>
-                      {row.pet ? (
-                        <Portraits animals={[row.pet]} demo={demo} />
-                      ) : (
-                        <span
-                          className={`${s.camera} ${source?.tone ?? s.neutral}`}
-                        >
-                          <RowIcon size={20} />
-                        </span>
-                      )}
-                      <div>
-                        <strong>
-                          {compact && source ? source.label : row.name}
-                        </strong>
-                        <small>{tr(countLabel, count)}</small>
-                        {suggestions > 0 && (
-                          <small className={s.suggestions}>
-                            {suggestions}{" "}
-                            {suggestions === 1
-                              ? tr("AI suggestion")
-                              : tr("AI suggestions")}
-                          </small>
-                        )}
+                    {onLane && row.moments.length ? (
+                      <button
+                        type="button"
+                        title={row.name}
+                        className={s.name}
+                        aria-pressed={active}
+                        aria-label={[
+                          row.name,
+                          tr(
+                            row.pet
+                              ? count === 1
+                                ? "{0} confirmed sighting"
+                                : "{0} confirmed sightings"
+                              : countLabel,
+                            count,
+                          ),
+                          suggestions
+                            ? tr(
+                                suggestions === 1
+                                  ? "{0} AI suggestion"
+                                  : "{0} AI suggestions",
+                                suggestions,
+                              )
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                        onClick={() => {
+                          setGroup(null);
+                          onLane(active ? undefined : row.id);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ) : (
+                      <div className={s.name} title={row.name}>
+                        {label}
                       </div>
-                    </div>
+                    )}
                     <div className={s.track}>
                       {row.markers.map((marker) => (
                         <LaneMarker

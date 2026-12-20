@@ -151,7 +151,9 @@ export function PetProfile({ id }: { id: string }) {
   if (error)
     return (
       <div className="animal-profile">
-        <Link href="/app/pets">{tr("← Pets")}</Link>
+        <Link href="/app/pets" className="section-link profile-back-link">
+          <ArrowLeft size={18} /> {tr("Pets")}
+        </Link>
         <p role="alert">{error.message}</p>
       </div>
     );

@@ -27,11 +27,6 @@ export function identity(clip: Recording) {
   };
 }
 
-export function swipeDecision(dx: number, dy: number) {
-  if (Math.abs(dx) < 100 || Math.abs(dx) < Math.abs(dy) * 2) return null;
-  return dx > 0 ? "confirm" : "reject";
-}
-
 export function playbackTime(seconds: number) {
   const value = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
   return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");

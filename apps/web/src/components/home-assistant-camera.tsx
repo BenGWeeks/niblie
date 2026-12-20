@@ -3,7 +3,7 @@ import { useTranslate } from "@/components/language";
 
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from "react";
-import { Camera, Maximize2, Pause, Play, Radio, RefreshCw } from "lucide-react";
+import { Camera, Maximize2, Pause, Play, RefreshCw } from "lucide-react";
 import { CameraPanel } from "./camera-panel";
 import { Button } from "./ui/button";
 import type { Device } from "@/lib/types";
@@ -21,7 +21,7 @@ export function HomeAssistantCamera({
   const tr = useTranslate();
 
   const recorded = !!device.recordedPreview;
-  const label = recorded ? tr("Last recording") : tr("Live images");
+  const label = recorded ? tr("Last recording") : tr("Snapshots · 2s");
   const image = useRef<HTMLImageElement>(null);
   const [url, setUrl] = useState(""),
     [paused, setPaused] = useState(false),
@@ -101,7 +101,7 @@ export function HomeAssistantCamera({
       <>
         {frame}
         <span className="camera-time" data-live={!recorded && !!url && !error}>
-          <Radio size={14} />
+          {!recorded && <Camera size={14} />}
           {error ? tr("Unavailable") : url ? label : tr("Connecting")}
         </span>
       </>
@@ -129,7 +129,7 @@ export function HomeAssistantCamera({
           className={`camera-live-badge ${url && !error && !paused && !recorded ? "is-live" : "is-waiting"}`}
           role="status"
         >
-          <Radio size={16} />
+          <Camera size={16} />
           {error
             ? tr("Unavailable")
             : paused
