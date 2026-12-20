@@ -1,0 +1,26 @@
+# Start signed in on Devices with a working test camera visible.
+# maestro test -e APP_ID=org.niblie.app .maestro/flows/live-camera-rotation.yaml
+appId: ${APP_ID}
+---
+- setOrientation: PORTRAIT
+- tapOn:
+    text: "Open live camera for .*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Live camera"
+    timeout: 25000
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible: "Close camera .*"
+- assertNotVisible: "Live camera"
+- assertNotVisible: "AI Training"
+- setOrientation: LANDSCAPE_RIGHT
+- assertVisible: "Close camera .*"
+- assertNotVisible: "Live camera"
+- setOrientation: PORTRAIT
+- assertVisible: "Live camera"
+- assertVisible: "Close"
+- setOrientation: LANDSCAPE_LEFT
+- tapOn: "Close camera .*"
+- assertVisible: "AI Training"
+- setOrientation: PORTRAIT
+- assertVisible: "Open live camera for .*"
