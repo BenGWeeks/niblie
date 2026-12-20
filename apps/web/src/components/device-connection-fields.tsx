@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
@@ -14,12 +16,14 @@ type Camera = {
     | { percent: null; reportedAt: null };
 };
 function useCameraDirectory(active: boolean, entityId?: string | null) {
+  const tr = useTranslate();
+
   const { data, error, isLoading } = useSWR(
     active ? "/api/v1/integrations/home-assistant/cameras" : null,
     async (u) => {
       const r = await fetch(u);
       const d = await r.json();
-      if (!r.ok) throw Error(d.error ?? "Could not load cameras.");
+      if (!r.ok) throw Error(d.error ?? tr("Could not load cameras."));
       return d as { cameras: Camera[]; areas: string[] };
     },
     {
@@ -47,20 +51,24 @@ export function CameraRoom({
 }
 
 export function CameraBattery({ entityId }: { entityId?: string | null }) {
+  const tr = useTranslate();
+
   const { camera, error } = useCameraDirectory(!!entityId, entityId);
   const { dateTime } = useDates();
   if (!camera?.battery || error) return null;
   const { percent, reportedAt } = camera.battery;
   if (percent === null)
-    return <p className="camera-battery">Battery level unavailable</p>;
+    return <p className="camera-battery">{tr("Battery level unavailable")}</p>;
   const Icon =
     percent <= 20 ? BatteryLow : percent < 75 ? BatteryMedium : BatteryFull;
   return (
     <p className="camera-battery">
       <span>
-        <Icon size={17} aria-hidden="true" /> Battery {percent}%
+        <Icon size={17} aria-hidden="true" /> {tr("Battery")} {percent}%
       </span>
-      <time dateTime={reportedAt}>Reported {dateTime(reportedAt)}</time>
+      <time dateTime={reportedAt}>
+        {tr("Reported")} {dateTime(reportedAt)}
+      </time>
     </p>
   );
 }
@@ -74,6 +82,8 @@ export function DeviceLocation({
   location?: string | null;
   maxLength?: number;
 }) {
+  const tr = useTranslate();
+
   const { data, camera } = useCameraDirectory(!!entityId, entityId);
   const assigned = camera?.location;
   const [value, setValue] = useState<string>();
@@ -83,14 +93,14 @@ export function DeviceLocation({
   ];
   return (
     <label>
-      Location
+      {tr("Location")}
       {data?.areas?.length ? (
         <select
           name="location"
           value={room}
           onChange={(e) => setValue(e.target.value)}
         >
-          {!assigned && <option value="">No room</option>}
+          {!assigned && <option value="">{tr("No room")}</option>}
           {options.map((area) => (
             <option value={area!} key={area}>
               {area}
@@ -103,7 +113,7 @@ export function DeviceLocation({
           name="location"
           value={room}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="e.g. Kitchen or Barn"
+          placeholder={tr("e.g. Kitchen or Barn")}
           maxLength={maxLength}
         />
       )}
@@ -115,6 +125,8 @@ export function DeviceConnectionFields({
 }: {
   initialSource?: "manual" | "home-assistant";
 }) {
+  const tr = useTranslate();
+
   const [source, setSource] = useState(initialSource),
     [selected, setSelected] = useState("");
   const { data, camera, error, isLoading } = useCameraDirectory(
@@ -124,7 +136,7 @@ export function DeviceConnectionFields({
   return (
     <>
       <label>
-        Connection
+        {tr("Connection")}
         <select
           value={source}
           onChange={(e) => {
@@ -134,7 +146,7 @@ export function DeviceConnectionFields({
             setSelected("");
           }}
         >
-          <option value="manual">Local bridge / manual device</option>
+          <option value="manual">{tr("Local bridge / manual device")}</option>
           <option value="home-assistant">Home Assistant</option>
         </select>
       </label>
@@ -146,17 +158,21 @@ export function DeviceConnectionFields({
               <div>
                 {error.message}{" "}
                 <Link href="/app/settings">
-                  Set up Home Assistant in Settings
+                  {tr("Set up Home Assistant in Settings")}
                 </Link>
               </div>
             </div>
           ) : isLoading ? (
-            <p role="status">Finding Home Assistant cameras…</p>
+            <p role="status">{tr("Finding Home Assistant cameras…")}</p>
           ) : data && !data.cameras.length ? (
-            <p>No camera entities are available to this Home Assistant user.</p>
+            <p>
+              {tr(
+                "No camera entities are available to this Home Assistant user.",
+              )}
+            </p>
           ) : null}
           <label>
-            Home Assistant camera
+            {tr("Home Assistant camera")}
             <select
               name="homeAssistantEntityId"
               required
@@ -172,7 +188,7 @@ export function DeviceConnectionFields({
                 if (name instanceof HTMLInputElement) name.value = camera.name;
               }}
             >
-              <option value="">Choose a camera…</option>
+              <option value="">{tr("Choose a camera…")}</option>
               {data?.cameras.map((c) => (
                 <option key={c.entityId} value={c.entityId}>
                   {c.name}
@@ -180,7 +196,7 @@ export function DeviceConnectionFields({
                     ? ` · ${c.location}`
                     : ""}
                   {["unavailable", "unknown"].includes(c.state)
-                    ? " · unavailable"
+                    ? " " + tr("· unavailable")
                     : ""}
                 </option>
               ))}
@@ -191,12 +207,12 @@ export function DeviceConnectionFields({
         </>
       ) : (
         <label>
-          Device type
+          {tr("Device type")}
           <select name="kind">
-            <option value="camera-feeder">Camera feeder</option>
-            <option value="fountain">Water fountain</option>
-            <option value="feeder">Feeder without camera</option>
-            <option value="camera">Camera</option>
+            <option value="camera-feeder">{tr("Camera feeder")}</option>
+            <option value="fountain">{tr("Water fountain")}</option>
+            <option value="feeder">{tr("Feeder without camera")}</option>
+            <option value="camera">{tr("Camera")}</option>
           </select>
         </label>
       )}
@@ -204,8 +220,12 @@ export function DeviceConnectionFields({
         <>
           <DeviceLocation maxLength={100} />
           <label>
-            Model
-            <input name="model" maxLength={80} placeholder="e.g. PLAF203" />
+            {tr("Model")}
+            <input
+              name="model"
+              maxLength={80}
+              placeholder={tr("e.g. PLAF203")}
+            />
           </label>
         </>
       ) : (
@@ -214,17 +234,18 @@ export function DeviceConnectionFields({
       {source === "manual" && (
         <>
           <label>
-            Camera stream key
+            {tr("Camera stream key")}
             <input
               name="streamKey"
               maxLength={80}
               pattern="[a-zA-Z0-9_-]+"
-              placeholder="Matches your local bridge configuration"
+              placeholder={tr("Matches your local bridge configuration")}
             />
           </label>
           <p className="muted">
-            For devices without cameras, leave the stream key blank. Device
-            credentials belong on your private bridge.
+            {tr(
+              "For devices without cameras, leave the stream key blank. Device credentials belong on your private bridge.",
+            )}
           </p>
         </>
       )}
@@ -239,6 +260,8 @@ export function SightingOption({
   enabled?: boolean;
   motion?: boolean;
 }) {
+  const tr = useTranslate();
+
   const [active, setActive] = useState(enabled);
   return (
     <>
@@ -250,10 +273,11 @@ export function SightingOption({
           onChange={(e) => setActive(e.target.checked)}
         />
         <span>
-          Save animal sightings
+          {tr("Save animal sightings")}
           <small>
-            Check camera images in the background. Save short, silent clips when
-            an animal is spotted and match pets to their daily activity.
+            {tr(
+              "Check camera images in the background. Save short, silent clips when an animal is spotted and match pets to their daily activity.",
+            )}
           </small>
         </span>
       </label>
@@ -261,10 +285,11 @@ export function SightingOption({
         <label className="sighting-option">
           <input type="checkbox" name="recordMotion" defaultChecked={motion} />
           <span>
-            Include other motion
+            {tr("Include other motion")}
             <small>
-              Also save short, silent clips of movement without animals,
-              including people and vehicles.
+              {tr(
+                "Also save short, silent clips of movement without animals, including people and vehicles.",
+              )}
             </small>
           </span>
         </label>

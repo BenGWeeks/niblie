@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { ScheduleSnapshot } from "../../web/src/lib/manual-feed";
@@ -11,6 +12,8 @@ export function SavedSchedule({
   snapshot: ScheduleSnapshot;
   formats: DateFormats;
 }) {
+  const tr = useTranslate();
+
   const [expanded, setExpanded] = useState(false);
   const plans = snapshot.feedingPlans ?? [];
   const hasPlan = plans.length > 0 || !!snapshot.nextFeedingTime;
@@ -30,9 +33,9 @@ export function SavedSchedule({
         ]}
       >
         <Text style={ui.link}>
-          {expanded ? "Hide feeding schedule" : "View feeding schedule"}
+          {expanded ? tr("Hide feeding schedule") : tr("View feeding schedule")}
         </Text>
-        <Text style={ui.muted}>Read only</Text>
+        <Text style={ui.muted}>{tr("Read only")}</Text>
       </Pressable>
       {expanded && (
         <View style={ui.stack}>
@@ -46,7 +49,7 @@ export function SavedSchedule({
                   {[
                     plan.label,
                     new Set(plan.days).size === 7
-                      ? "Every day"
+                      ? tr("Every day")
                       : plan.days.join(", "),
                   ]
                     .filter(Boolean)
@@ -57,29 +60,35 @@ export function SavedSchedule({
           ) : snapshot.nextFeedingTime ? (
             <View>
               <Text style={ui.link}>
-                Last reported next feed ·{" "}
+                {tr("Last reported next feed ·")}{" "}
                 {formats.wallTime(snapshot.nextFeedingTime)}
               </Text>
               {snapshot.nextFeedingQuantity != null && (
                 <Text style={ui.muted}>
                   {snapshot.nextFeedingQuantity}{" "}
-                  {snapshot.nextFeedingQuantity === 1 ? "portion" : "portions"}
+                  {snapshot.nextFeedingQuantity === 1
+                    ? tr("portion")
+                    : tr("portions")}
                   {!!snapshot.portionUnit && " · " + snapshot.portionUnit}
                 </Text>
               )}
             </View>
           ) : (
             <Text style={ui.muted}>
-              No schedule saved in Niblie. Check the feeder’s schedule before
-              adding a portion.
+              {tr(
+                "No schedule saved in Niblie. Check the feeder’s schedule before adding a portion.",
+              )}
             </Text>
           )}
           {hasPlan && (
             <Text style={ui.muted}>
               {snapshot.capturedAt
-                ? "Saved " + formats.dateTime(snapshot.capturedAt) + ". "
-                : "Save date unknown. "}
-              Check the feeder for any later changes.
+                ? tr("Saved") +
+                  " " +
+                  formats.dateTime(snapshot.capturedAt) +
+                  ". "
+                : tr("Save date unknown.") + " "}
+              {tr("Check the feeder for any later changes.")}
             </Text>
           )}
         </View>

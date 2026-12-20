@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { AlertCircle, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -20,6 +22,8 @@ type Failure = Pick<FeedReport, "name" | "time" | "capturedAt" | "output"> & {
 export function FeedWarning(
   report: (Failure | FeedCheck) & { action?: ReactNode },
 ) {
+  const tr = useTranslate();
+
   const { dateTime } = useDates();
   const { deviceId, action } = report;
   const manual = "requestedAt" in report;
@@ -33,28 +37,28 @@ export function FeedWarning(
         <strong>{feedAlertTitle(report)}</strong>
         {manual ? (
           <p>
-            Manual feed requested {dateTime(report.requestedAt)}. Check the
-            feeder and bowl before sending more.
+            {tr("Manual feed requested")} {dateTime(report.requestedAt)}
+            {tr(". Check the feeder and bowl before sending more.")}
           </p>
         ) : (
           <p>
             {output
-              ? "Check the bowl and feeder."
-              : "Saved report. Check the feeder and food supply."}{" "}
+              ? tr("Check the bowl and feeder.")
+              : tr("Saved report. Check the feeder and food supply.")}{" "}
             {checked ? (
               <>
-                {output ? "Reported locally" : "Last checked"}{" "}
+                {output ? tr("Reported locally") : tr("Last checked")}{" "}
                 <time dateTime={checked}>{dateTime(checked)}</time>.
               </>
             ) : (
-              "Last check time unknown."
+              tr("Last check time unknown.")
             )}
           </p>
         )}
       </div>
       {deviceId && (
         <span className="feed-warning-actions">
-          <Link href={`/app/devices/${deviceId}`}>View feeder</Link>
+          <Link href={`/app/devices/${deviceId}`}>{tr("View feeder")}</Link>
           {action}
         </span>
       )}
@@ -67,6 +71,8 @@ export function FeedingWarnings({
 }: {
   showDismissed?: boolean;
 }) {
+  const tr = useTranslate();
+
   const { dateTime } = useDates();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -75,7 +81,7 @@ export function FeedingWarnings({
     path,
     async (url: string) => {
       const response = await fetch(url);
-      if (!response.ok) throw Error("Feeding alerts unavailable");
+      if (!response.ok) throw Error(tr("Feeding alerts unavailable"));
       return response.json();
     },
     { refreshInterval: 30000 },
@@ -98,7 +104,7 @@ export function FeedingWarnings({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ alertId, dismissed }),
           });
-          if (!response.ok) throw new Error("Couldn’t update this alert.");
+          if (!response.ok) throw new Error(tr("Couldn’t update this alert."));
           return response.json();
         },
         { revalidate: false },
@@ -106,7 +112,9 @@ export function FeedingWarnings({
       setUndo(dismissed ? alertId : undefined);
     } catch {
       setMessage(
-        "Couldn’t update this alert. Check the latest reports and try again.",
+        tr(
+          "Couldn’t update this alert. Check the latest reports and try again.",
+        ),
       );
       await mutate();
     } finally {
@@ -126,26 +134,28 @@ export function FeedingWarnings({
       aria-labelledby="household-alerts-title"
     >
       <h2 id="household-alerts-title" className={count ? undefined : "sr-only"}>
-        {showDismissed ? "Dismissed alerts" : "Household alerts"}
+        {showDismissed ? tr("Dismissed alerts") : tr("Household alerts")}
       </h2>
       {(message || error) && (
-        <p role="status">{message || "Couldn’t refresh feeding alerts."}</p>
+        <p role="status">{message || tr("Couldn’t refresh feeding alerts.")}</p>
       )}
       {lastDismissed && (
         <div className="feed-warning-actions" role="status">
-          Alert dismissed for you.
+          {tr("Alert dismissed for you.")}
           <Button
             variant="ghost"
             disabled={busy}
             onClick={() => void changeBanner(lastDismissed.alertId, false)}
           >
-            <Undo2 size={16} aria-hidden /> Undo
+            <Undo2 size={16} aria-hidden /> {tr("Undo")}
           </Button>
         </div>
       )}
       {showDismissed ? (
         <>
-          <p>Hidden for you only. Any required bowl checks still apply.</p>
+          <p>
+            {tr("Hidden for you only. Any required bowl checks still apply.")}
+          </p>
           {hidden.map((report) => {
             const at =
               "requestedAt" in report ? report.requestedAt : report.capturedAt;
@@ -153,15 +163,15 @@ export function FeedingWarnings({
               <div className="dismissed-feed" key={report.alertId}>
                 <div>
                   <strong>{feedAlertTitle(report)}</strong>
-                  <p>{at ? dateTime(at) : "Time unknown"}</p>
+                  <p>{at ? dateTime(at) : tr("Time unknown")}</p>
                 </div>
                 <Button
                   variant="outline"
                   disabled={busy}
-                  aria-label={"Restore alert for " + report.name}
+                  aria-label={tr("Restore alert for") + " " + report.name}
                   onClick={() => void changeBanner(report.alertId, false)}
                 >
-                  <Undo2 size={16} aria-hidden /> Restore
+                  <Undo2 size={16} aria-hidden /> {tr("Restore")}
                 </Button>
               </div>
             );
@@ -179,11 +189,11 @@ export function FeedingWarnings({
                   <Button
                     variant="ghost"
                     disabled={busy}
-                    aria-label={"Dismiss alert for " + report.name}
-                    title="Hide this alert for your account only"
+                    aria-label={tr("Dismiss alert for") + " " + report.name}
+                    title={tr("Hide this alert for your account only")}
                     onClick={() => void changeBanner(alertId, true)}
                   >
-                    <X size={16} aria-hidden /> Dismiss
+                    <X size={16} aria-hidden /> {tr("Dismiss")}
                   </Button>
                 )
               }

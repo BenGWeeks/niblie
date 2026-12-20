@@ -1,3 +1,19 @@
+import {
+  androidRelease,
+  testFlightJoin,
+  type PhoneLinks,
+} from "./install-links";
+
+// Resolve the operator's public links on the server. Never pass a personal
+// invitation or an unvalidated destination through to a client component.
+export function phoneLinks(): PhoneLinks {
+  return {
+    server: publicAppURL()?.origin,
+    android: androidRelease(process.env.NIBLIE_ANDROID_RELEASE),
+    join: testFlightJoin(process.env.TESTFLIGHT_JOIN_URL),
+  };
+}
+
 /** Both the app server and the address used in links are operator-configured.
  * Never derive a trusted origin from an incoming Host or Origin header. */
 export const authBaseURL =

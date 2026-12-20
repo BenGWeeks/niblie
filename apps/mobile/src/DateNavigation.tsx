@@ -1,3 +1,5 @@
+import { languageInfo } from "../../web/src/lib/language";
+import { useLanguage, useTranslate } from "./language";
 import { useState } from "react";
 import {
   Modal,
@@ -52,15 +54,19 @@ export function DateNavigation({
   onChange: (day: string) => void;
   title?: string;
 }) {
+  const tr = useTranslate();
+  const { locale } = languageInfo(useLanguage());
+
   const [month, setMonth] = useState<string>();
   const today = formats.currentDay();
   const here = day === today;
   const start = (month ?? day).slice(0, 7) + "-01";
   const offset = (new Date(start + "T12:00:00Z").getUTCDay() + 6) % 7;
-  const monthLabel = new Date(start + "T12:00:00Z").toLocaleDateString(
-    "en-GB",
-    { timeZone: "UTC", month: "long", year: "numeric" },
-  );
+  const monthLabel = new Date(start + "T12:00:00Z").toLocaleDateString(locale, {
+    timeZone: "UTC",
+    month: "long",
+    year: "numeric",
+  });
   const choose = (value: string) => {
     setMonth(undefined);
     onChange(value);
@@ -71,24 +77,24 @@ export function DateNavigation({
       <View style={styles.bar}>
         <Step
           direction="prev"
-          label="Previous day"
+          label={tr("Previous day")}
           onPress={() => choose(moveDay(day, -1))}
         />
         <Pressable
           style={styles.date}
           onPress={() => setMonth(day)}
           accessibilityRole="button"
-          accessibilityLabel={"Choose date, " + formats.date(day)}
+          accessibilityLabel={tr("Choose date,") + " " + formats.date(day)}
         >
           <CalendarDays size={19} color="#346550" />
           <Text style={[ui.link, { textAlign: "center", flexShrink: 1 }]}>
-            {here ? "Today · " : ""}
+            {here ? tr("Today ·") + " " : ""}
             {formats.date(day)}
           </Text>
         </Pressable>
         <Step
           direction="next"
-          label="Next day"
+          label={tr("Next day")}
           disabled={here}
           onPress={() => choose(moveDay(day, 1))}
         />
@@ -109,19 +115,27 @@ export function DateNavigation({
               <View style={styles.bar}>
                 <Step
                   direction="prev"
-                  label="Previous month"
+                  label={tr("Previous month")}
                   onPress={() => setMonth(moveDay(start, -1))}
                 />
                 <Text style={[ui.link, { flexShrink: 1 }]}>{monthLabel}</Text>
                 <Step
                   direction="next"
-                  label="Next month"
+                  label={tr("Next month")}
                   disabled={start.slice(0, 7) === today.slice(0, 7)}
                   onPress={() => setMonth(moveDay(start, 32))}
                 />
               </View>
               <View style={styles.week}>
-                {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((label) => (
+                {[
+                  tr("Mo"),
+                  tr("Tu"),
+                  tr("We"),
+                  tr("Th"),
+                  tr("Fr"),
+                  tr("Sa"),
+                  tr("Su"),
+                ].map((label) => (
                   <Text
                     key={label}
                     style={[ui.muted, styles.cell, { textAlign: "center" }]}
@@ -160,8 +174,15 @@ export function DateNavigation({
                 })}
               </View>
               <View style={[ui.row, { justifyContent: "flex-end" }]}>
-                <Action title="Cancel" onPress={() => setMonth(undefined)} />
-                <Action primary title="Today" onPress={() => choose(today)} />
+                <Action
+                  title={tr("Cancel")}
+                  onPress={() => setMonth(undefined)}
+                />
+                <Action
+                  primary
+                  title={tr("Today")}
+                  onPress={() => choose(today)}
+                />
               </View>
             </View>
           </ScrollView>

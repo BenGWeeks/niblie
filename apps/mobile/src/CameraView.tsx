@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import {
   createContext,
   useCallback,
@@ -115,6 +116,8 @@ export function CameraPreview({
   onLayout: (event: LayoutChangeEvent) => void;
   onOpen: () => void;
 }) {
+  const tr = useTranslate();
+
   const viewerOpen = useContext(ViewerOpen);
   const focused = useIsFocused();
   return (
@@ -122,8 +125,8 @@ export function CameraPreview({
       accessibilityRole="button"
       accessibilityLabel={
         (cameraMode(device) === "live"
-          ? "Open live camera for "
-          : "Open snapshot for ") + device.name
+          ? tr("Open live camera for") + " "
+          : tr("Open snapshot for") + " ") + device.name
       }
       onPress={onOpen}
       onLayout={onLayout}
@@ -155,6 +158,8 @@ function CameraView({
   fullscreen: boolean;
   onClose: () => void;
 }) {
+  const tr = useTranslate();
+
   const [attempt, setAttempt] = useState(0);
   const insets = useSafeAreaInsets();
   return (
@@ -178,7 +183,7 @@ function CameraView({
           <Text style={[ui.title, { color: "white", flex: 1 }]}>
             {device.name}
           </Text>
-          <Action title="Close" onPress={onClose} />
+          <Action title={tr("Close")} onPress={onClose} />
         </View>
       )}
       <Connection
@@ -190,7 +195,7 @@ function CameraView({
       {fullscreen && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={"Close camera · " + device.name}
+          accessibilityLabel={tr("Close camera ·") + " " + device.name}
           onPress={onClose}
           style={[
             styles.close,
@@ -291,6 +296,8 @@ function Stream({
   mode: Mode;
   onFallback: (mode: Mode) => void;
 }) {
+  const tr = useTranslate();
+
   const ref = useRef<WebView<object>>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
@@ -304,8 +311,9 @@ function Stream({
     if (controller.signal.aborted) return;
     if (mode === "hls") onFallback("rtc");
     else if (mode === "rtc") onFallback("snapshot");
-    else setError("Camera unavailable. Check the connection and try again.");
-  }, [controller, mode, onFallback]);
+    else
+      setError(tr("Camera unavailable. Check the connection and try again."));
+  }, [controller, mode, onFallback, tr]);
   useEffect(() => {
     if (snapshot || ready || error) return;
     const timeout = setTimeout(failed, mode === "rtc" ? 6500 : 15000);
@@ -411,16 +419,20 @@ function Stream({
                 (ready
                   ? snapshot
                     ? recorded
-                      ? "Still from the latest camera recording"
+                      ? tr("Still from the latest camera recording")
                       : refreshImages
-                        ? "Live images · refreshed every 2 seconds"
-                        : "Live video is unavailable. Showing a still image."
-                    : "Live camera"
-                  : "Connecting to camera…")}
+                        ? tr("Live images · refreshed every 2 seconds")
+                        : tr(
+                            "Live video is unavailable. Showing a still image.",
+                          )
+                    : tr("Live camera")
+                  : tr("Connecting to camera…"))}
             </Text>
             {(!!error || (snapshot && !refreshImages)) && (
               <Action
-                title={recorded && !error ? "Refresh preview" : "Try again"}
+                title={
+                  recorded && !error ? tr("Refresh preview") : tr("Try again")
+                }
                 onPress={retry}
               />
             )}
@@ -489,18 +501,20 @@ function PreviewStatus({
   still: boolean;
   images: boolean;
 }) {
+  const tr = useTranslate();
+
   const live = ready && !error && !still;
   const title = error
-    ? "Preview unavailable"
+    ? tr("Preview unavailable")
     : !ready
-      ? "Connecting…"
+      ? tr("Connecting…")
       : recorded
-        ? "Last recording"
+        ? tr("Last recording")
         : still
-          ? "Still image"
+          ? tr("Still image")
           : images
-            ? "Live images"
-            : "Live";
+            ? tr("Live images")
+            : tr("Live");
   return (
     <View style={[styles.badge, live && { backgroundColor: "#245c44" }]}>
       {live && <Radio color="white" size={15} />}

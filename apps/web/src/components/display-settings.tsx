@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import useSWR from "swr";
 import { CalendarClock } from "lucide-react";
@@ -8,6 +10,8 @@ import {
 } from "@/lib/display-preferences";
 import { Button } from "./ui/button";
 export function DisplaySettings() {
+  const tr = useTranslate();
+
   const { data, mutate } = useSWR<{ preferences: DisplayPreferences }>(
     "/api/v1/preferences",
   );
@@ -17,9 +21,9 @@ export function DisplaySettings() {
   return (
     <section className="display-settings">
       <h2>
-        <CalendarClock size={20} /> Dates and times
+        <CalendarClock size={20} /> {tr("Dates and times")}
       </h2>
-      <p>Choose how dates and times appear throughout Niblie.</p>
+      <p>{tr("Choose how dates and times appear throughout Niblie.")}</p>
       <form
         key={JSON.stringify(preferences)}
         onSubmit={async (e) => {
@@ -39,13 +43,16 @@ export function DisplaySettings() {
             });
             if (!r.ok)
               throw new Error(
-                (await r.json()).error ?? "Could not save display preferences.",
+                (await r.json()).error ??
+                  tr("Could not save display preferences."),
               );
             await mutate();
-            setMessage("Date and time preferences saved.");
+            setMessage(tr("Date and time preferences saved."));
           } catch (e) {
             setMessage(
-              e instanceof Error ? e.message : "Could not save preferences.",
+              e instanceof Error
+                ? e.message
+                : tr("Could not save preferences."),
             );
           } finally {
             setBusy(false);
@@ -54,22 +61,22 @@ export function DisplaySettings() {
       >
         <div className="display-settings-fields">
           <label>
-            Date format
+            {tr("Date format")}
             <select name="dateFormat" defaultValue={preferences.dateFormat}>
-              <option value="uk">United Kingdom · DD/MM/YYYY</option>
-              <option value="us">United States · MM/DD/YYYY</option>
-              <option value="iso">ISO · YYYY-MM-DD</option>
+              <option value="uk">{tr("United Kingdom · DD/MM/YYYY")}</option>
+              <option value="us">{tr("United States · MM/DD/YYYY")}</option>
+              <option value="iso">{tr("ISO · YYYY-MM-DD")}</option>
             </select>
           </label>
           <label>
-            Clock
+            {tr("Clock")}
             <select name="clock" defaultValue={preferences.clock}>
-              <option value="24">24 hour · 18:30</option>
-              <option value="12">12 hour · 6:30 pm</option>
+              <option value="24">{tr("24 hour · 18:30")}</option>
+              <option value="12">{tr("12 hour · 6:30 pm")}</option>
             </select>
           </label>
           <label>
-            Timezone
+            {tr("Timezone")}
             <input
               name="timeZone"
               defaultValue={preferences.timeZone}
@@ -84,7 +91,7 @@ export function DisplaySettings() {
           </label>
         </div>
         <Button disabled={busy}>
-          {busy ? "Saving…" : "Save date and time settings"}
+          {busy ? tr("Saving…") : tr("Save date and time settings")}
         </Button>
         <p role="status">{message}</p>
       </form>

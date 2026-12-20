@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useState } from "react";
 import {
   Image,
@@ -34,6 +35,8 @@ export function ReviewHeader({
   close: () => void;
   busy: boolean;
 }) {
+  const tr = useTranslate();
+
   const { width, fontScale } = useWindowDimensions();
   const roomy = width / fontScale > 337;
   return (
@@ -43,18 +46,20 @@ export function ReviewHeader({
         source={require("../assets/niblie-cat-icon.png")}
         style={s.logo}
       />
-      {width / fontScale > 298 && <Text style={s.title}>AI Training</Text>}
+      {width / fontScale > 298 && (
+        <Text style={s.title}>{tr("AI Training")}</Text>
+      )}
       <View style={s.count}>
         {roomy && <Layers size={15} color="#446559" />}
         <Text accessibilityLiveRegion="polite" style={s.number}>
-          {remaining} {skipped ? "left" : "waiting"}
+          {remaining} {skipped ? tr("left") : tr("waiting")}
         </Text>
       </View>
       {help && (
         <Pressable
           style={s.hit}
           accessibilityRole="button"
-          accessibilityLabel="Show swipe guide"
+          accessibilityLabel={tr("Show swipe guide")}
           disabled={busy}
           onPress={help}
         >
@@ -64,7 +69,7 @@ export function ReviewHeader({
       <Pressable
         style={[s.hit, s.close]}
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={tr("Close")}
         disabled={busy}
         onPress={close}
       >
@@ -86,6 +91,8 @@ export function PhotoQuestion({
   details: string;
   compact: boolean;
 }) {
+  const tr = useTranslate();
+
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(false);
   const size = compact ? 48 : 58;
@@ -94,7 +101,7 @@ export function PhotoQuestion({
     <Pressable
       style={[s.question, { paddingVertical: compact ? 6 : 10 }]}
       accessibilityRole="button"
-      accessibilityHint="Show match score and photo details"
+      accessibilityHint={tr("Show match score and photo details")}
       accessibilityState={{ expanded: more }}
       onPress={() => setMore((v) => !v)}
     >
@@ -117,11 +124,11 @@ export function PhotoQuestion({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
           <Sparkles size={15} color="#78509b" />
           <Text style={s.eyebrow}>
-            {retry ? "Another suggestion" : "AI suggestion"}
+            {retry ? tr("Another suggestion") : tr("AI suggestion")}
           </Text>
         </View>
         <Text numberOfLines={2} style={[s.q, { fontSize: compact ? 21 : 24 }]}>
-          Is this{" "}
+          {tr("Is this")}{" "}
           <Text style={{ fontWeight: "800", color: "#176048" }}>
             {pet.name}
           </Text>
@@ -129,8 +136,8 @@ export function PhotoQuestion({
         </Text>
         <Text style={s.sub}>
           {multiple
-            ? "Identify the outlined animal in this photo only."
-            : "Identify the animal in this photo only."}
+            ? tr("Identify the outlined animal in this photo only.")
+            : tr("Identify the animal in this photo only.")}
         </Text>
         {more && <Text style={s.sub}>{details}</Text>}
       </View>
@@ -153,11 +160,13 @@ export function PhotoControls({
   busy: boolean;
   duration: number;
 }) {
+  const tr = useTranslate();
+
   return (
     <View style={{ gap: 9, paddingTop: 8, paddingBottom: 4 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={"Watch the clip, " + duration + " seconds"}
+        accessibilityLabel={tr("Watch the clip,") + " " + duration + " seconds"}
         style={s.play}
         onPress={play}
         disabled={busy}
@@ -167,10 +176,10 @@ export function PhotoControls({
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={[s.dark, { fontSize: 14 }]}>
-            Watch the clip · {duration}s
+            {tr("Watch the clip ·")} {duration}s
           </Text>
           <Text style={[s.sub, { fontSize: 12 }]}>
-            Other pets may appear in the video.
+            {tr("Other pets may appear in the video.")}
           </Text>
         </View>
         <ChevronRight size={19} color="#27543f" />
@@ -191,7 +200,7 @@ export function PhotoControls({
           onPress={correct}
         >
           <PawPrint color="#204c39" size={18} />
-          <Text style={s.dark}>Different pet</Text>
+          <Text style={s.dark}>{tr("Different pet")}</Text>
         </Pressable>
         <Pressable
           style={[s.action, { flex: 1 }]}
@@ -200,7 +209,7 @@ export function PhotoControls({
           disabled={busy}
         >
           <SkipForward size={18} color="#204c39" />
-          <Text style={s.dark}>Skip</Text>
+          <Text style={s.dark}>{tr("Skip")}</Text>
         </Pressable>
       </View>
     </View>

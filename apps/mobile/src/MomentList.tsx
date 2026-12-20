@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useState } from "react";
 import {
   Modal,
@@ -40,6 +41,8 @@ export function MomentList({
   editable: boolean;
   onSaved: () => Promise<void>;
 }) {
+  const tr = useTranslate();
+
   const [open, setOpen] = useState(initialClip);
   const [limit, setLimit] = useState(12);
   const { width, fontScale } = useWindowDimensions();
@@ -56,25 +59,25 @@ export function MomentList({
           const { ids, status } = identity(clip);
           const ai = status === "AI suggestion";
           const kind = eventKind(clip);
-          const detected = cameraSubjects(clip);
+          const detected = cameraSubjects(clip, tr);
           const label =
             kind === "feed"
-              ? "Feed window"
+              ? tr("Feed window")
               : status === "Unidentified" && kind !== "animal"
-                ? detected || "Movement"
+                ? detected || tr("Movement")
                 : status;
           const showSubjects = !!detected && label !== detected;
           const title = ids
-            .map((id) => names.get(id)?.name ?? "Unknown pet")
+            .map((id) => names.get(id)?.name ?? tr("Unknown pet"))
             .join(", ");
-          const source = sources.get(clip.deviceId) ?? "Previous device";
+          const source = sources.get(clip.deviceId) ?? tr("Previous device");
           const clock = formats.time(clip.startedAt);
           return (
             <Pressable
               key={clip.id}
               accessibilityRole="button"
               accessibilityLabel={[
-                "Play moment",
+                tr("Play moment"),
                 clock,
                 source,
                 label,
@@ -102,7 +105,7 @@ export function MomentList({
                 <AnimalPhoto
                   compact
                   path={"/api/v1/recordings/" + clip.id + "/thumbnail"}
-                  label="Moment preview"
+                  label={tr("Moment preview")}
                   style={{ width: "100%", height: "100%" }}
                 />
                 <View style={styles.play}>
@@ -151,7 +154,7 @@ export function MomentList({
       </View>
       {!group && clips.length > limit && (
         <Action
-          title="Show more moments"
+          title={tr("Show more moments")}
           onPress={() => setLimit((v) => v + 12)}
         />
       )}
@@ -165,9 +168,9 @@ export function MomentList({
             <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
               <View style={[styles.line, { justifyContent: "space-between" }]}>
                 <Text style={[ui.title, { flexShrink: 1 }]}>
-                  {sources.get(open.deviceId) ?? "Moment"}
+                  {sources.get(open.deviceId) ?? tr("Moment")}
                 </Text>
-                <Action title="Close" onPress={() => change()} />
+                <Action title={tr("Close")} onPress={() => change()} />
               </View>
               <Text style={ui.muted}>
                 {formats.dateTime(open.startedAt)} · {open.durationSeconds}s

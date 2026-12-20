@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useState, type FormEvent } from "react";
 import { Bell, BellOff, Clock3, Utensils } from "lucide-react";
 import useSWR from "swr";
@@ -14,13 +16,19 @@ type Settings = {
 };
 
 export function NotificationSettings() {
+  const tr = useTranslate();
+
   return (
     <section>
       <header className="page-heading">
         <div>
-          <p className="eyebrow">MY ACCOUNT</p>
-          <h1>Notifications</h1>
-          <p>Choose feeding alerts, quiet hours and the activity you follow.</p>
+          <p className="eyebrow">{tr("MY ACCOUNT")}</p>
+          <h1>{tr("Notifications")}</h1>
+          <p>
+            {tr(
+              "Choose feeding alerts, quiet hours and the activity you follow.",
+            )}
+          </p>
         </div>
       </header>
       <AccountNotifications />
@@ -31,24 +39,26 @@ export function NotificationSettings() {
 }
 
 function AccountNotifications() {
+  const tr = useTranslate();
+
   const { data, error, mutate } = useSWR<Settings>(
     path,
     async (url: string) => {
       const response = await fetch(url);
-      if (!response.ok) throw new Error("Settings unavailable");
+      if (!response.ok) throw new Error(tr("Settings unavailable"));
       return response.json();
     },
   );
   if (error)
     return (
       <p role="alert">
-        Could not load notification settings.{" "}
+        {tr("Could not load notification settings.")}{" "}
         <Button variant="outline" onClick={() => void mutate()}>
-          Try again
+          {tr("Try again")}
         </Button>
       </p>
     );
-  if (!data) return <p role="status">Opening notification settings…</p>;
+  if (!data) return <p role="status">{tr("Opening notification settings…")}</p>;
   return (
     <PreferencesForm
       {...data}
@@ -64,6 +74,8 @@ function PreferencesForm({
 }: Settings & {
   onSaved: (preferences: NotificationPreferences) => Promise<unknown>;
 }) {
+  const tr = useTranslate();
+
   // Keep unrelated changes (e.g. enabling a phone in the app) when SWR refreshes.
   const [draft, setDraft] = useState<Partial<NotificationPreferences>>({});
   const values = { ...preferences, ...draft };
@@ -87,7 +99,7 @@ function PreferencesForm({
     } else {
       if (next.quietStart === next.quietEnd) {
         setError(
-          "Choose different start and end times, or turn off quiet hours.",
+          tr("Choose different start and end times, or turn off quiet hours."),
         );
         form.querySelector<HTMLInputElement>("[name=quietEnd]")?.focus();
         return;
@@ -95,7 +107,7 @@ function PreferencesForm({
       try {
         new Intl.DateTimeFormat("en", { timeZone: next.timeZone });
       } catch {
-        setError("Enter a valid time zone, such as Europe/London.");
+        setError(tr("Enter a valid time zone, such as Europe/London."));
         form.querySelector<HTMLInputElement>("[name=timeZone]")?.focus();
         return;
       }
@@ -112,8 +124,8 @@ function PreferencesForm({
       if (!response.ok) {
         setError(
           response.status === 400
-            ? "Check the times and time zone."
-            : "Could not save preferences.",
+            ? tr("Check the times and time zone.")
+            : tr("Could not save preferences."),
         );
         return;
       }
@@ -121,13 +133,17 @@ function PreferencesForm({
       setDraft({});
       setMessage(
         !deliveryReady
-          ? "Preferences saved. Server push is still off."
+          ? tr("Preferences saved. Server push is still off.")
           : next.feedingProblem
-            ? "Preferences saved. Enable alerts on each phone in the Niblie app."
-            : "Preferences saved. Failed feed alerts are off for this account.",
+            ? tr(
+                "Preferences saved. Enable alerts on each phone in the Niblie app.",
+              )
+            : tr(
+                "Preferences saved. Failed feed alerts are off for this account.",
+              ),
       );
     } catch {
-      setError("Could not save preferences.");
+      setError(tr("Could not save preferences."));
     } finally {
       setBusy(false);
     }
@@ -139,29 +155,31 @@ function PreferencesForm({
         <DeliveryIcon size={20} aria-hidden />
         <div>
           <h2>
-            {deliveryReady ? "Server push is available" : "Server push is off"}
+            {deliveryReady
+              ? tr("Server push is available")
+              : tr("Server push is off")}
           </h2>
           <p id="delivery-info">
-            Turn on alerts in the Niblie app on each phone. Your phone can check
-            for new alerts in the background even without server push. Alerts
-            may arrive late or be missed. Failed feeds still appear on Home.
+            {tr(
+              "Turn on alerts in the Niblie app on each phone. Your phone can check for new alerts in the background even without server push. Alerts may arrive late or be missed. Failed feeds still appear on Home.",
+            )}
           </p>
         </div>
       </section>
       <section className="profile-panel">
-        <h2>Alert preferences</h2>
+        <h2>{tr("Alert preferences")}</h2>
         <label className="notification-choice">
           <Utensils size={19} aria-hidden />
           <span>
-            <strong>Feeding problems</strong>
+            <strong>{tr("Feeding problems")}</strong>
             <small id="feed-description">
-              Failed feeds and manual feeds that need checking.
+              {tr("Failed feeds and manual feeds that need checking.")}
             </small>
           </span>
           <input
             type="checkbox"
             role="switch"
-            aria-label="Feeding problems"
+            aria-label={tr("Feeding problems")}
             aria-describedby="feed-description delivery-info"
             name="feedingProblem"
             checked={values.feedingProblem}
@@ -170,24 +188,27 @@ function PreferencesForm({
           />
         </label>
         <div className="notification-unavailable">
-          <h3>Unavailable on phones</h3>
-          <p>Low water and offline devices do not send phone alerts yet.</p>
+          <h3>{tr("Unavailable on phones")}</h3>
+          <p>
+            {tr("Low water and offline devices do not send phone alerts yet.")}
+          </p>
         </div>
       </section>
       <section className="profile-panel">
         <label className="notification-choice">
           <Clock3 size={19} aria-hidden />
           <span>
-            <strong>Quiet hours</strong>
+            <strong>{tr("Quiet hours")}</strong>
             <small id="quiet-description">
-              Phone alerts during this period are skipped and won’t arrive
-              later.
+              {tr(
+                "Phone alerts during this period are skipped and won’t arrive later.",
+              )}
             </small>
           </span>
           <input
             type="checkbox"
             role="switch"
-            aria-label="Quiet hours"
+            aria-label={tr("Quiet hours")}
             aria-describedby="quiet-description"
             name="quietHours"
             checked={values.quietHours}
@@ -199,9 +220,9 @@ function PreferencesForm({
           className="notification-times"
           disabled={busy || !values.quietHours}
         >
-          <legend className="sr-only">Quiet hours schedule</legend>
+          <legend className="sr-only">{tr("Quiet hours schedule")}</legend>
           <label>
-            From
+            {tr("From")}
             <input
               type="time"
               name="quietStart"
@@ -211,7 +232,7 @@ function PreferencesForm({
             />
           </label>
           <label>
-            Until
+            {tr("Until")}
             <input
               type="time"
               name="quietEnd"
@@ -221,7 +242,7 @@ function PreferencesForm({
             />
           </label>
           <label>
-            Time zone
+            {tr("Time zone")}
             <input
               name="timeZone"
               required
@@ -239,8 +260,8 @@ function PreferencesForm({
           values.timeZone.trim() && (
             <p className="quiet-overnight">
               {values.quietStart > values.quietEnd &&
-                "Quiet hours end the following day. "}
-              New alerts can resume at {values.quietEnd} (
+                tr("Quiet hours end the following day.") + " "}
+              {tr("New alerts can resume at")} {values.quietEnd} (
               {values.timeZone.trim()}).
             </p>
           )}
@@ -252,7 +273,9 @@ function PreferencesForm({
           </span>
         )}
         <span role="status">{message}</span>
-        <Button disabled={busy}>{busy ? "Saving…" : "Save preferences"}</Button>
+        <Button disabled={busy}>
+          {busy ? tr("Saving…") : tr("Save preferences")}
+        </Button>
       </div>
     </form>
   );

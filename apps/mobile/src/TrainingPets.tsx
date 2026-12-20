@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { CheckCircle2, Circle } from "lucide-react-native";
@@ -50,9 +51,11 @@ export function SuggestedPets({
   pets: Pet[];
   retry?: boolean;
 }) {
+  const tr = useTranslate();
+
   return (
     <View style={{ gap: 6 }}>
-      {pets.length !== 1 && <Text style={ui.link}>AI suggests</Text>}
+      {pets.length !== 1 && <Text style={ui.link}>{tr("AI suggests")}</Text>}
       {pets.map((p) => (
         <View key={p.id} style={[ui.row, { flexWrap: "nowrap" }]}>
           <PetLabel
@@ -60,8 +63,8 @@ export function SuggestedPets({
             heading={
               pets.length === 1
                 ? retry
-                  ? "Another suggestion"
-                  : "AI suggests"
+                  ? tr("Another suggestion")
+                  : tr("AI suggests")
                 : undefined
             }
           />
@@ -86,16 +89,20 @@ export function PetChoices({
   cancel: () => void;
   still?: boolean;
 }) {
+  const tr = useTranslate();
+
   const [selected, setSelected] = useState(initial);
   return (
     <>
       <Text style={ui.title}>
-        {still ? "Which pet is this?" : "Who’s in this moment?"}
+        {still ? tr("Which pet is this?") : tr("Who’s in this moment?")}
       </Text>
       <Text style={ui.muted}>
         {still
-          ? "Choose the animal shown in the photo only."
-          : "Select everyone you see. Clear every choice if there are no animals."}
+          ? tr("Choose the animal shown in the photo only.")
+          : tr(
+              "Select everyone you see. Clear every choice if there are no animals.",
+            )}
       </Text>
       {pets.map((p) => {
         const checked = selected.includes(p.id);
@@ -140,17 +147,17 @@ export function PetChoices({
         primary
         title={
           busy
-            ? "Saving…"
+            ? tr("Saving…")
             : still
-              ? "Save this photo"
+              ? tr("Save this photo")
               : selected.length
-                ? "Save labels"
-                : "Confirm no animals"
+                ? tr("Save labels")
+                : tr("Confirm no animals")
         }
         disabled={busy || (still && selected.length !== 1)}
         onPress={() => onSave(selected)}
       />
-      <Action title="Cancel" disabled={busy} onPress={cancel} />
+      <Action title={tr("Cancel")} disabled={busy} onPress={cancel} />
     </>
   );
 }

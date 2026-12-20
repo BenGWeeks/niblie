@@ -1,4 +1,7 @@
 "use client";
+import { languageInfo } from "@/lib/language";
+import { useTranslate, useLanguage } from "@/components/language";
+
 import { createContext, useContext, type ReactNode } from "react";
 import useSWR from "swr";
 import {
@@ -7,11 +10,13 @@ import {
 } from "@/lib/display-preferences";
 const Context = createContext(defaultDisplay);
 export function DatePreferences({ children }: { children: ReactNode }) {
+  const tr = useTranslate();
+
   const { data } = useSWR<{ preferences: DisplayPreferences }>(
     "/api/v1/preferences",
     async (url: string) => {
       const r = await fetch(url);
-      if (!r.ok) throw new Error("Could not load display preferences.");
+      if (!r.ok) throw new Error(tr("Could not load display preferences."));
       return r.json();
     },
   );
@@ -24,12 +29,15 @@ export function DatePreferences({ children }: { children: ReactNode }) {
 export function useDates() {
   const preferences = useContext(Context);
   const locale = preferences.dateFormat === "us" ? "en-US" : "en-GB";
+  const language = useLanguage();
+  const displayLocale =
+    language === "en" ? locale : languageInfo(language).locale;
   function date(value: string | Date, options?: Intl.DateTimeFormatOptions) {
     const dateOnly =
       typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
     const d = new Date(dateOnly ? value + "T12:00:00Z" : value);
     if (!Number.isFinite(d.getTime())) return "—";
-    const parts = new Intl.DateTimeFormat(locale, {
+    const parts = new Intl.DateTimeFormat(options ? displayLocale : locale, {
       timeZone: dateOnly ? "UTC" : preferences.timeZone,
       day: "2-digit",
       month: "2-digit",
@@ -46,7 +54,7 @@ export function useDates() {
   function time(value: string | Date) {
     const d = new Date(value);
     return Number.isFinite(d.getTime())
-      ? new Intl.DateTimeFormat(locale, {
+      ? new Intl.DateTimeFormat(displayLocale, {
           timeZone: preferences.timeZone,
           hour: "2-digit",
           minute: "2-digit",

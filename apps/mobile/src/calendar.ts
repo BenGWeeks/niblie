@@ -19,8 +19,11 @@ export function moveDay(day: string, delta: number) {
     .slice(0, 10);
 }
 
-export function createFormats({ dateFormat, clock, timeZone }: Preferences) {
-  const locale = dateFormat === "us" ? "en-US" : "en-GB";
+export function createFormats(
+  { dateFormat, clock, timeZone }: Preferences,
+  displayLocale?: string,
+) {
+  const locale = displayLocale ?? (dateFormat === "us" ? "en-US" : "en-GB");
   const dateParts = new Intl.DateTimeFormat("en-GB", {
     timeZone,
     year: "numeric",

@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { TopbarMenu } from "./topbar-menu";
 import { useState } from "react";
 import useSWR from "swr";
@@ -11,6 +13,8 @@ export function HouseholdSwitcher({
   home?: Household | null;
   userId: string;
 }) {
+  const tr = useTranslate();
+
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -18,23 +22,25 @@ export function HouseholdSwitcher({
     open ? ["household-options", userId] : null,
     async () => {
       const r = await fetch("/api/v1/households");
-      if (!r.ok) throw Error("Could not load homes.");
+      if (!r.ok) throw Error(tr("Could not load homes."));
       return r.json() as Promise<{ households: Household[] }>;
     },
   );
   return (
     <TopbarMenu className="household-switcher" onToggle={setOpen}>
-      <summary aria-label={`Switch home: ${home?.name ?? "Home"}`}>
+      <summary aria-label={tr("Switch home: {0}", home?.name ?? "Home")}>
         <Home size={17} />
-        <span>{home?.name ?? "Home"}</span>
+        <span>{home?.name ?? tr("Home")}</span>
         <ChevronDown size={14} />
       </summary>
       <div className="household-dropdown">
-        <strong>Your homes</strong>
+        <strong>{tr("Your homes")}</strong>
         {error ? (
-          <p role="alert">Could not load homes. Close and reopen to retry.</p>
+          <p role="alert">
+            {tr("Could not load homes. Close and reopen to retry.")}
+          </p>
         ) : !data ? (
-          <p role="status">Loading homes…</p>
+          <p role="status">{tr("Loading homes…")}</p>
         ) : (
           data.households.map((h) => (
             <button
@@ -53,7 +59,7 @@ export function HouseholdSwitcher({
                   if (!r.ok) throw Error();
                   window.location.replace("/app");
                 } catch {
-                  setMessage("Could not switch homes. Please try again.");
+                  setMessage(tr("Could not switch homes. Please try again."));
                   setBusy(false);
                 }
               }}

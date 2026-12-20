@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import {
   Alert,
   Linking,
@@ -42,14 +43,16 @@ export function Action({
   );
 }
 export function WebLink({ path, title }: { path: string; title: string }) {
+  const tr = useTranslate();
+
   return (
     <Pressable
       accessibilityRole="link"
       onPress={() =>
         void Linking.openURL(API_URL + path).catch(() =>
           Alert.alert(
-            "Could not open your browser",
-            "Check your browser settings and try again.",
+            tr("Could not open your browser"),
+            tr("Check your browser settings and try again."),
           ),
         )
       }
@@ -66,19 +69,24 @@ export function RequestState({
   resource: { loading: boolean; error?: Error; refresh: () => Promise<void> };
   name: string;
 }) {
+  const tr = useTranslate();
+
   if (resource.loading)
     return (
       <Text accessibilityLiveRegion="polite" style={ui.muted}>
-        Loading {name}…
+        {tr("Loading {0}…", tr(name))}
       </Text>
     );
   if (!resource.error) return null;
   return (
     <View style={ui.stack}>
       <Text accessibilityRole="alert" style={ui.error}>
-        Couldn’t load {name}. {resource.error.message}
+        {tr("Couldn’t load {0}.", tr(name))} {tr(resource.error.message)}
       </Text>
-      <Action title={"Retry " + name} onPress={() => void resource.refresh()} />
+      <Action
+        title={tr("Retry {0}", tr(name))}
+        onPress={() => void resource.refresh()}
+      />
     </View>
   );
 }

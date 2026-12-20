@@ -1,4 +1,7 @@
 "use client";
+import { speciesLabel } from "@/lib/language";
+import { useTranslate } from "@/components/language";
+
 import { useDates } from "./date-preferences";
 import { calendarDay, weightTimestamp } from "@/lib/calendar-day";
 import { useMinuteClock } from "./use-minute-clock";
@@ -59,6 +62,8 @@ async function save(url: string, data: unknown, method = "POST") {
 }
 type Weight = { id: string; grams: number; measuredAt: string };
 export function PetProfile({ id }: { id: string }) {
+  const tr = useTranslate();
+
   const { date, preferences } = useDates();
   const { mutate: refresh } = useSWRConfig();
   const refreshSummary = () => {
@@ -138,7 +143,7 @@ export function PetProfile({ id }: { id: string }) {
     try {
       await fn();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Could not save.");
+      setMessage(e instanceof Error ? e.message : tr("Could not save."));
     } finally {
       setBusy(false);
     }
@@ -146,14 +151,14 @@ export function PetProfile({ id }: { id: string }) {
   if (error)
     return (
       <div className="animal-profile">
-        <Link href="/app/pets">← Pets</Link>
+        <Link href="/app/pets">{tr("← Pets")}</Link>
         <p role="alert">{error.message}</p>
       </div>
     );
   if (!profile)
     return (
       <div className="animal-profile">
-        <p role="status">Opening their little world…</p>
+        <p role="status">{tr("Opening their little world…")}</p>
       </div>
     );
   const { pet, canEdit } = profile;
@@ -171,7 +176,7 @@ export function PetProfile({ id }: { id: string }) {
   return (
     <div className="animal-profile">
       <Link href="/app/pets" className="section-link profile-back-link">
-        <ArrowLeft size={18} /> Pets
+        <ArrowLeft size={18} /> {tr("Pets")}
       </Link>
       <div className="pet-overview">
         <header className="profile-header">
@@ -182,7 +187,7 @@ export function PetProfile({ id }: { id: string }) {
             editable={canEdit}
           />
           <div className="pet-description">
-            <p className="tiny-label">{pet.species}</p>
+            <p className="tiny-label">{speciesLabel(pet.species, tr)}</p>
             <div className="pet-title-row">
               <h1>{pet.name}</h1>
               {canEdit && (
@@ -193,35 +198,35 @@ export function PetProfile({ id }: { id: string }) {
                     setEditing("details");
                   }}
                 >
-                  <Pencil size={16} /> Edit pet
+                  <Pencil size={16} /> {tr("Edit pet")}
                 </Button>
               )}
             </div>
             <div className="pet-media-links">
               <Button variant="outline" onClick={() => jumpTo("gallery")}>
-                Gallery
+                {tr("Gallery")}
               </Button>
               <Button variant="outline" onClick={() => jumpTo("moments")}>
-                Moments
+                {tr("Moments")}
               </Button>
             </div>
             {pet.notes && <p>{pet.notes}</p>}
             <p className="profile-demographics">
               {pet.sex === "female"
-                ? "Female"
+                ? tr("Female")
                 : pet.sex === "male"
-                  ? "Male"
-                  : "Gender not added"}{" "}
+                  ? tr("Male")
+                  : tr("Gender not added")}{" "}
               ·{" "}
               {pet.dateOfBirth
-                ? `Born ${date(pet.dateOfBirth)}`
-                : "Date of birth not added"}
+                ? tr("Born {0}", date(pet.dateOfBirth))
+                : tr("Date of birth not added")}
             </p>
           </div>
         </header>
         <section className="profile-panel pet-weight">
           <div className="profile-section-heading">
-            <h2>Weight history</h2>
+            <h2>{tr("Weight history")}</h2>
             {canEdit && (
               <Button
                 variant="outline"
@@ -230,22 +235,22 @@ export function PetProfile({ id }: { id: string }) {
                   setEditing("weight");
                 }}
               >
-                <Plus size={16} /> Record weight
+                <Plus size={16} /> {tr("Record weight")}
               </Button>
             )}
           </div>
           <div className="profile-birthday">
             <span>
-              Target weight:{" "}
+              {tr("Target weight:")}{" "}
               {pet.targetWeightGrams != null
                 ? `${pet.targetWeightGrams / 1000} kg`
-                : "Not set"}
+                : tr("Not set")}
             </span>
             {canEdit && (
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label="Edit target weight"
+                aria-label={tr("Edit target weight")}
                 onClick={() => {
                   setMessage("");
                   setEditing("target");
@@ -257,32 +262,32 @@ export function PetProfile({ id }: { id: string }) {
           </div>
           {weightsError && (
             <p role="alert">
-              Couldn’t refresh weight history.{" "}
+              {tr("Couldn’t refresh weight history.")}{" "}
               <button
                 className="section-link"
                 onClick={() => void reloadWeights()}
               >
-                Try again
+                {tr("Try again")}
               </button>
             </p>
           )}
           {!weights && !weightsError && (
-            <p role="status">Loading weight history…</p>
+            <p role="status">{tr("Loading weight history…")}</p>
           )}
           {weights && !history.length && !weightsError && (
-            <p>No measured weights yet.</p>
+            <p>{tr("No measured weights yet.")}</p>
           )}
           {history.length > 0 && (
             <div className="profile-chart">
               <Line
-                aria-label={`${pet.name}'s weight history`}
+                aria-label={tr("{0}'s weight history", pet.name)}
                 plugins={[targetWeightPlugin]}
 
                 data={{
                   labels: history.map((w) => date(w.measuredAt)),
                   datasets: [
                     {
-                      label: "Weight (kg)",
+                      label: tr("Weight (kg)"),
                       data: history.map((w) => w.grams / 1000),
                       borderColor: "#477b61",
                       backgroundColor: "#477b61",
@@ -335,7 +340,7 @@ export function PetProfile({ id }: { id: string }) {
       <div
         className="animal-media-tabs"
         role="tablist"
-        aria-label="Animal media"
+        aria-label={tr("Animal media")}
       >
         {(["gallery", "moments"] as const).map((tab, index, tabs) => (
           <button
@@ -364,7 +369,7 @@ export function PetProfile({ id }: { id: string }) {
             }}
             onClick={() => setMediaTab(tab)}
           >
-            {tab === "gallery" ? "Gallery" : "Moments"}
+            {tab === "gallery" ? tr("Gallery") : tr("Moments")}
           </button>
         ))}
       </div>
@@ -378,28 +383,32 @@ export function PetProfile({ id }: { id: string }) {
       >
         <div className="profile-section-heading">
           <div>
-            <h2>Gallery</h2>
-            <p>Approved photos and confirmed moments help local recognition.</p>
+            <h2>{tr("Gallery")}</h2>
+            <p>
+              {tr(
+                "Approved photos and confirmed moments help local recognition.",
+              )}
+            </p>
             <p>
               {references?.photos.filter((p) => p.approved).length ?? 0}{" "}
-              approved gallery photos ·{" "}
+              {tr("approved gallery photos ·")}{" "}
               {
                 moments.filter(
                   (r) => r.identityReviewedAt && r.animalReview === "animals",
                 ).length
               }{" "}
-              confirmed moments
+              {tr("confirmed moments")}
             </p>
           </div>
           {canEdit && (
             <Button
               variant="outline"
-              aria-label="Add gallery photos"
-              title="Add gallery photos"
+              aria-label={tr("Add gallery photos")}
+              title={tr("Add gallery photos")}
               disabled={busy}
               onClick={() => input.current?.click()}
             >
-              <Plus size={16} /> Add gallery photos
+              <Plus size={16} /> {tr("Add gallery photos")}
             </Button>
           )}
         </div>
@@ -411,7 +420,7 @@ export function PetProfile({ id }: { id: string }) {
               accept="image/jpeg,image/png,image/webp"
               multiple
               hidden
-              aria-label={`Gallery photos for ${pet.name}`}
+              aria-label={tr("Gallery photos for {0}", pet.name)}
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = "";
@@ -427,7 +436,11 @@ export function PetProfile({ id }: { id: string }) {
                     if (!r.ok) {
                       await reloadPhotos();
                       throw new Error(
-                        `${saved} saved. ${(await r.json()).error ?? "Upload failed."}`,
+                        tr(
+                          "{0} saved. {1}",
+                          saved,
+                          (await r.json()).error ?? "Upload failed.",
+                        ),
                       );
                     }
                     saved++;
@@ -439,11 +452,13 @@ export function PetProfile({ id }: { id: string }) {
           </>
         )}
         {galleryError ? (
-          <p role="alert">Could not load the gallery. Refresh to try again.</p>
+          <p role="alert">
+            {tr("Could not load the gallery. Refresh to try again.")}
+          </p>
         ) : !references ? (
-          <p role="status">Loading photos…</p>
+          <p role="status">{tr("Loading photos…")}</p>
         ) : !references.photos.length ? (
-          <p>No photos in this gallery yet.</p>
+          <p>{tr("No photos in this gallery yet.")}</p>
         ) : null}
         <div className="gallery-thumbnails">
           {mediaTab === "gallery" &&
@@ -451,7 +466,14 @@ export function PetProfile({ id }: { id: string }) {
               <button
                 key={item.id}
                 aria-haspopup="dialog"
-                aria-label={`Open photo ${index + 1} of ${references.photos.length}, ${item.approved ? "approved for recognition" : "needs confirmation"}`}
+                aria-label={tr(
+                  "Open photo {0} of {1}, {2}",
+                  index + 1,
+                  references.photos.length,
+                  item.approved
+                    ? "approved for recognition"
+                    : "needs confirmation",
+                )}
                 onClick={() => {
                   setMessage("");
                   setPhotoId(item.id);
@@ -474,22 +496,23 @@ export function PetProfile({ id }: { id: string }) {
             variant="outline"
             onClick={() => setLimit((n) => n + 24)}
           >
-            Show more photos ({references.photos.length - limit} left)
+            {tr("Show more photos (")}
+            {references.photos.length - limit} {tr("left)")}
           </Button>
         )}
         <dialog
           className="gallery-detail"
-          aria-label="Gallery photo"
+          aria-label={tr("Gallery photo")}
           ref={photoDialog}
           onClose={() => setPhotoId(null)}
         >
           <div className="gallery-detail-header">
-            <h2>Gallery photo</h2>
+            <h2>{tr("Gallery photo")}</h2>
             <Button
               variant="outline"
               onClick={() => photoDialog.current?.close()}
             >
-              Close
+              {tr("Close")}
             </Button>
           </div>
           {message && <p role="alert">{message}</p>}
@@ -498,7 +521,7 @@ export function PetProfile({ id }: { id: string }) {
               <figure>
                 <Image
                   src={base + "/references/" + photo.id}
-                  alt={`${pet.name} gallery photo`}
+                  alt={tr("{0} gallery photo", pet.name)}
                   width={240}
                   height={180}
                   unoptimized
@@ -506,9 +529,11 @@ export function PetProfile({ id }: { id: string }) {
                 <figcaption>
                   {photo.width && photo.height
                     ? `${photo.width} × ${photo.height}`
-                    : "Earlier preview upload"}{" "}
+                    : tr("Earlier preview upload")}{" "}
                   ·{" "}
-                  {photo.approved ? "Approved reference" : "Needs confirmation"}
+                  {photo.approved
+                    ? tr("Approved reference")
+                    : tr("Needs confirmation")}
                 </figcaption>
                 {photo.hasOriginal && (
                   <a
@@ -516,7 +541,7 @@ export function PetProfile({ id }: { id: string }) {
                     download
                     className="section-link"
                   >
-                    Download original
+                    {tr("Download original")}
                   </a>
                 )}
                 {canEdit && (
@@ -525,8 +550,8 @@ export function PetProfile({ id }: { id: string }) {
                       aria-pressed={photo.approved}
                       title={
                         photo.approved
-                          ? "Remove recognition approval"
-                          : "Approve for recognition"
+                          ? tr("Remove recognition approval")
+                          : tr("Approve for recognition")
                       }
                       className={`training-approval ${photo.approved ? "is-approved" : ""}`}
                       variant={photo.approved ? "outline" : "default"}
@@ -548,8 +573,8 @@ export function PetProfile({ id }: { id: string }) {
                         <Check size={16} />
                       )}{" "}
                       {photo.approved
-                        ? "Approved for recognition"
-                        : "Approve for recognition"}
+                        ? tr("Approved for recognition")
+                        : tr("Approve for recognition")}
                     </Button>
                     <Button
                       className="gallery-profile"
@@ -561,7 +586,7 @@ export function PetProfile({ id }: { id: string }) {
                             base + "/references/" + photo.id,
                           );
                           if (!response.ok)
-                            throw new Error("Could not load photo.");
+                            throw new Error(tr("Could not load photo."));
                           const form = new FormData();
                           form.set(
                             "photo",
@@ -573,12 +598,14 @@ export function PetProfile({ id }: { id: string }) {
                             body: form,
                           });
                           if (!saved.ok)
-                            throw new Error("Could not change profile photo.");
+                            throw new Error(
+                              tr("Could not change profile photo."),
+                            );
                           await mutate();
                         })
                       }
                     >
-                      <ImagePlus size={15} /> Use as profile photo
+                      <ImagePlus size={15} /> {tr("Use as profile photo")}
                     </Button>
                     <div className="gallery-secondary">
                       <Button
@@ -590,18 +617,18 @@ export function PetProfile({ id }: { id: string }) {
                           setMoving(photo.id);
                         }}
                       >
-                        <ArrowRightLeft size={15} /> Move
+                        <ArrowRightLeft size={15} /> {tr("Move")}
                       </Button>
                       <button
                         className="gallery-remove"
                         disabled={busy}
-                        aria-label="Remove photo"
-                        title="Remove photo"
+                        aria-label={tr("Remove photo")}
+                        title={tr("Remove photo")}
                         onClick={() =>
                           void action(async () => {
                             if (
                               !window.confirm(
-                                "Remove this photo from the gallery?",
+                                tr("Remove this photo from the gallery?"),
                               )
                             )
                               return;
@@ -612,7 +639,7 @@ export function PetProfile({ id }: { id: string }) {
                               },
                             );
                             if (!r.ok)
-                              throw new Error("Could not remove photo.");
+                              throw new Error(tr("Could not remove photo."));
                             await reloadPhotos();
                           })
                         }
@@ -636,10 +663,10 @@ export function PetProfile({ id }: { id: string }) {
       >
         {clipsError ? (
           <p role="alert">
-            Could not load saved moments. Refresh to try again.
+            {tr("Could not load saved moments. Refresh to try again.")}
           </p>
         ) : !clips ? (
-          <p role="status">Loading moments…</p>
+          <p role="status">{tr("Loading moments…")}</p>
         ) : (
           <PetMoments
             name={pet.name}
@@ -658,10 +685,10 @@ export function PetProfile({ id }: { id: string }) {
       >
         <h2 id="profile-entry-heading">
           {editing === "target"
-            ? "Target weight"
+            ? tr("Target weight")
             : editing === "details"
-              ? "Edit pet"
-              : "Record weight"}
+              ? tr("Edit pet")
+              : tr("Record weight")}
         </h2>
         <form
           key={editing ?? "closed"}
@@ -709,10 +736,10 @@ export function PetProfile({ id }: { id: string }) {
         >
           {editing === "target" ? (
             <label>
-              Target weight (kg)
+              {tr("Target weight (kg)")}
               <input
                 name="targetKg"
-                aria-label="Target weight in kilograms"
+                aria-label={tr("Target weight in kilograms")}
                 type="number"
                 min="0.001"
                 max="2000"
@@ -724,14 +751,15 @@ export function PetProfile({ id }: { id: string }) {
                 }
               />
               <small>
-                Leave blank to remove the target. This goal does not change
-                feeding automatically.
+                {tr(
+                  "Leave blank to remove the target. This goal does not change feeding automatically.",
+                )}
               </small>
             </label>
           ) : editing === "details" ? (
             <>
               <label>
-                Name
+                {tr("Name")}
                 <input
                   name="name"
                   required
@@ -740,15 +768,15 @@ export function PetProfile({ id }: { id: string }) {
                 />
               </label>
               <label>
-                Gender
+                {tr("Gender")}
                 <select name="sex" defaultValue={pet.sex ?? "unknown"}>
-                  <option value="unknown">Not specified</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
+                  <option value="unknown">{tr("Not specified")}</option>
+                  <option value="female">{tr("Female")}</option>
+                  <option value="male">{tr("Male")}</option>
                 </select>
               </label>
               <label>
-                Date of birth
+                {tr("Date of birth")}
                 <input
                   type="date"
                   name="dob"
@@ -757,7 +785,7 @@ export function PetProfile({ id }: { id: string }) {
                 />
               </label>
               <label>
-                Description
+                {tr("Description")}
                 <textarea
                   name="notes"
                   rows={3}
@@ -769,9 +797,9 @@ export function PetProfile({ id }: { id: string }) {
           ) : (
             <>
               <label>
-                Weight (kg)
+                {tr("Weight (kg)")}
                 <input
-                  aria-label="Weight in kilograms"
+                  aria-label={tr("Weight in kilograms")}
                   type="number"
                   name="kg"
                   min="0.001"
@@ -781,7 +809,8 @@ export function PetProfile({ id }: { id: string }) {
                 />
               </label>
               <label>
-                Measured on ({preferences.timeZone})
+                {tr("Measured on (")}
+                {preferences.timeZone})
                 <input
                   type="date"
                   name="date"
@@ -799,9 +828,9 @@ export function PetProfile({ id }: { id: string }) {
               variant="outline"
               onClick={() => entryDialog.current?.close()}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
-            <Button disabled={busy}>Save</Button>
+            <Button disabled={busy}>{tr("Save")}</Button>
           </div>
         </form>
       </dialog>
@@ -811,10 +840,11 @@ export function PetProfile({ id }: { id: string }) {
         aria-labelledby="move-photo-heading"
         onClose={() => setMoving(null)}
       >
-        <h2 id="move-photo-heading">Move photo</h2>
+        <h2 id="move-photo-heading">{tr("Move photo")}</h2>
         <p>
-          Choose the animal this photo belongs to. It will need confirmation in
-          the new gallery.
+          {tr(
+            "Choose the animal this photo belongs to. It will need confirmation in the new gallery.",
+          )}
         </p>
         <form
           onSubmit={(event) => {
@@ -834,15 +864,15 @@ export function PetProfile({ id }: { id: string }) {
           }}
         >
           <label>
-            Animal
+            {tr("Animal")}
             <select
               name="petId"
-              aria-label="Destination animal"
+              aria-label={tr("Destination animal")}
               required
               defaultValue=""
             >
               <option value="" disabled>
-                Choose an animal
+                {tr("Choose an animal")}
               </option>
               {animals?.pets
                 .filter((p) => p.id !== id)
@@ -860,9 +890,9 @@ export function PetProfile({ id }: { id: string }) {
               variant="outline"
               onClick={() => moveDialog.current?.close()}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
-            <Button disabled={busy}>Move photo</Button>
+            <Button disabled={busy}>{tr("Move photo")}</Button>
           </div>
         </form>
       </dialog>

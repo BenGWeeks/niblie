@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect, useRef } from "react";
 import { useIsFocused, useRouter } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
@@ -32,6 +33,8 @@ export function AlertActivity({
   tap: string;
   open: (device: Device) => void;
 }) {
+  const tr = useTranslate();
+
   const router = useRouter();
   const focused = useIsFocused();
   const viewing = useCameraOpen();
@@ -79,7 +82,7 @@ export function AlertActivity({
       }}
     >
       <Action
-        title={router.canGoBack() ? "Back" : "Home"}
+        title={router.canGoBack() ? tr("Back") : tr("Home")}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace("/")
         }
@@ -87,8 +90,9 @@ export function AlertActivity({
       <RequestState resource={alert} name="camera alert" />
       {alert.data && !event && (
         <Text style={ui.muted}>
-          This moment is no longer in your alerts. It may have expired or your
-          alert settings may have changed.
+          {tr(
+            "This moment is no longer in your alerts. It may have expired or your alert settings may have changed.",
+          )}
         </Text>
       )}
       {event && (
@@ -96,11 +100,11 @@ export function AlertActivity({
           <View style={ui.stack}>
             <Text style={ui.title}>{event.deviceName}</Text>
             <Text style={ui.muted}>
-              Recorded {formats.dateTime(event.startedAt)}
+              {tr("Recorded")} {formats.dateTime(event.startedAt)}
             </Text>
             {!!event.petNames.length && (
               <Text style={ui.link}>
-                {event.suggested ? "AI suggestion · " : ""}
+                {event.suggested ? tr("AI suggestion ·") + " " : ""}
                 {event.petNames.join(", ")}
               </Text>
             )}
@@ -122,16 +126,16 @@ export function AlertActivity({
               primary
               title={
                 device.recordedPreview
-                  ? "View latest preview"
+                  ? tr("View latest preview")
                   : mode === "live"
-                    ? "Watch live"
-                    : "View camera snapshot"
+                    ? tr("Watch live")
+                    : tr("View camera snapshot")
               }
               onPress={() => open(device)}
             />
           )}
           <Action
-            title="Device details"
+            title={tr("Device details")}
             onPress={() =>
               router.push({
                 pathname: "/devices/[id]",
@@ -142,7 +146,7 @@ export function AlertActivity({
         </>
       )}
       <Action
-        title="All alerts and settings"
+        title={tr("All alerts and settings")}
         onPress={() => router.replace("/notifications")}
       />
     </ScrollView>

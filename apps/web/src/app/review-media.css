@@ -266,12 +266,12 @@
   font-weight: 700;
   border-radius: 12px;
   left: 20px;
-  content: "Yes";
+  content: attr(data-yes);
 }
 .training-page .training-card[data-answer="No"] .training-still:after {
   left: auto;
   right: 20px;
-  content: "No";
+  content: attr(data-no);
   background: #a53632;
 }
 .training-page .training-still .training-missing {

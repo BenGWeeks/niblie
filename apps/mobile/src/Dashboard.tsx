@@ -1,3 +1,5 @@
+import { speciesLabel, roleLabel } from "../../web/src/lib/language";
+import { LanguagePicker, useTranslate } from "./language";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import {
@@ -41,6 +43,8 @@ export function Dashboard({
   onOpenCamera: (device: Device) => void;
   signOut: ReactNode;
 }) {
+  const tr = useTranslate();
+
   const router = useRouter();
   const formats = useDateFormats();
   const { date } = useLocalSearchParams<{ date?: string }>();
@@ -140,12 +144,12 @@ export function Dashboard({
       >
         {view !== "home" && (
           <Text accessibilityRole="header" style={styles.heading}>
-            {tabs.find((t) => t.key === view)?.label ?? "Moments"}
+            {tr(tabs.find((t) => t.key === view)?.label ?? "Moments")}
           </Text>
         )}
         {!!formats.error && (
           <Text style={ui.error}>
-            Date settings unavailable. Using {formats.timeZone}.
+            {tr("Date settings unavailable. Using")} {formats.timeZone}.
           </Text>
         )}
         {view === "home" && (
@@ -153,7 +157,7 @@ export function Dashboard({
             <FeedingAlerts formats={formats} revision={revision} />
             <DaySection formats={formats} revision={revision} />
             <Action
-              title="Browse recent moments"
+              title={tr("Browse recent moments")}
               onPress={() => router.push("/moments")}
             />
           </>
@@ -179,11 +183,12 @@ export function Dashboard({
             {items?.length === 0 && (
               <>
                 <Text style={ui.muted}>
-                  No devices yet. A household admin can connect a feeder,
-                  fountain or camera.
+                  {tr(
+                    "No devices yet. A household admin can connect a feeder, fountain or camera.",
+                  )}
                 </Text>
                 <WebLink
-                  title="Set up devices on the web"
+                  title={tr("Set up devices on the web")}
                   path="/app/devices"
                 />
               </>
@@ -200,7 +205,7 @@ export function Dashboard({
               >
                 <Pressable
                   accessibilityRole="link"
-                  accessibilityLabel={"Open " + p.name + "’s profile"}
+                  accessibilityLabel={tr("Open {0}'s profile", p.name)}
                   onPress={() => router.push("/animals/" + p.id)}
                 >
                   <View
@@ -226,7 +231,9 @@ export function Dashboard({
                   <View style={[ui.stack, { padding: 16 }]}>
                     <Text style={ui.title}>{p.name}</Text>
                     <Text style={ui.muted}>
-                      {[p.species, p.breed].filter(Boolean).join(" · ")}
+                      {[speciesLabel(p.species, tr), p.breed]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </Text>
                     {!!p.notes && (
                       <Text style={ui.muted} numberOfLines={3}>
@@ -236,10 +243,20 @@ export function Dashboard({
                     {p.stats && (
                       <View style={ui.row}>
                         <Text style={ui.muted}>
-                          {p.stats.galleryCount} photos
+                          {tr(
+                            p.stats.galleryCount === 1
+                              ? "{0} photo"
+                              : "{0} photos",
+                            p.stats.galleryCount,
+                          )}
                         </Text>
                         <Text style={ui.muted}>
-                          {p.stats.taggedMomentCount} tagged moments
+                          {tr(
+                            p.stats.taggedMomentCount === 1
+                              ? "{0} tagged moment"
+                              : "{0} tagged moments",
+                            p.stats.taggedMomentCount,
+                          )}
                         </Text>
                         {p.stats.latestWeightGrams != null && (
                           <Text style={ui.muted}>
@@ -250,8 +267,8 @@ export function Dashboard({
                     )}
                     <Text style={[ui.link, { paddingVertical: 8 }]}>
                       {canEdit
-                        ? "Open profile and training photos →"
-                        : "Open profile →"}
+                        ? tr("Open profile and training photos →")
+                        : tr("Open profile →")}
                     </Text>
                   </View>
                 </Pressable>
@@ -259,14 +276,14 @@ export function Dashboard({
             ))}
             {animals?.length === 0 && (
               <Text style={ui.muted}>
-                No pets yet. A household editor can add a profile.
+                {tr("No pets yet. A household editor can add a profile.")}
               </Text>
             )}
             <WebLink
               title={
                 canEdit
-                  ? "Manage pets on the web"
-                  : "View household pets on the web"
+                  ? tr("Manage pets on the web")
+                  : tr("View household pets on the web")
               }
               path="/app/pets"
             />
@@ -275,7 +292,7 @@ export function Dashboard({
         {view === "moments" && (
           <>
             <Action
-              title="Back to Home"
+              title={tr("Back to Home")}
               onPress={() =>
                 router.canGoBack() ? router.back() : router.replace("/")
               }
@@ -295,7 +312,10 @@ export function Dashboard({
               {trainingDay && (
                 <View style={ui.row}>
                   <Text style={ui.link}>{formats.date(trainingDay)}</Text>
-                  <Action title="All dates" onPress={() => setAllDates(true)} />
+                  <Action
+                    title={tr("All dates")}
+                    onPress={() => setAllDates(true)}
+                  />
                 </View>
               )}
               <RequestState resource={suggestions} name="review queue" />
@@ -312,37 +332,47 @@ export function Dashboard({
                 />
               )}
               <View style={ui.card}>
-                <Text style={ui.title}>Training photos</Text>
+                <Text style={ui.title}>{tr("Training photos")}</Text>
                 <Text style={ui.muted}>
-                  Open a pet’s profile to add or review reference photos.
+                  {tr(
+                    "Open a pet’s profile to add or review reference photos.",
+                  )}
                 </Text>
                 <Action
-                  title="Open Pets"
+                  title={tr("Open Pets")}
                   onPress={() => router.replace("/pets")}
                 />
               </View>
             </>
           ) : (
             <Text style={ui.muted}>
-              A household owner, admin or editor can review AI suggestions.
+              {tr(
+                "A household owner, admin or editor can review AI suggestions.",
+              )}
             </Text>
           ))}
         {view === "settings" && (
           <>
             <View style={ui.card}>
+              <LanguagePicker />
+            </View>
+            <View style={ui.card}>
               <Text style={ui.title}>{home.name}</Text>
-              <Text style={ui.muted}>Your role · {home.role}</Text>
-              <Text style={ui.link}>Two-factor authentication</Text>
               <Text style={ui.muted}>
-                Required for everyone. Each member sets up their own
-                authenticator before they can access this household.
+                {tr("Your role ·")} {roleLabel(home.role, tr)}
+              </Text>
+              <Text style={ui.link}>{tr("Two-factor authentication")}</Text>
+              <Text style={ui.muted}>
+                {tr(
+                  "Required for everyone. Each member sets up their own authenticator before they can access this household.",
+                )}
               </Text>
               <WebLink
-                title="Household, sharing and food"
+                title={tr("Household, sharing and food")}
                 path="/app/settings"
               />
               <WebLink
-                title="Profile, dates and time zone"
+                title={tr("Profile, dates and time zone")}
                 path="/app/profile"
               />
               <Text style={ui.muted}>
@@ -350,11 +380,11 @@ export function Dashboard({
               </Text>
             </View>
             <Action
-              title="Notifications"
+              title={tr("Notifications")}
               onPress={() => router.push("/notifications")}
             />
             <View style={ui.card}>
-              <Text style={ui.title}>This phone</Text>
+              <Text style={ui.title}>{tr("This phone")}</Text>
               <ServerSettings />
               {signOut}
             </View>

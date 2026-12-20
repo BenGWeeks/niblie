@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { gramsPerPortion } from "@/lib/manual-feed";
 import { WeighedFoodSample, type FoodSample } from "./weighed-food-sample";
 import { useRef, useState } from "react";
@@ -28,6 +30,8 @@ export function DeviceCalibration({
   editable: boolean;
   onSaved: () => Promise<void>;
 }) {
+  const tr = useTranslate();
+
   const url = `/api/v1/devices/${deviceId}/food`;
   const { data, mutate } = useSWR<{
     assignments: {
@@ -38,7 +42,7 @@ export function DeviceCalibration({
     portionCalibrations: Portion[];
   }>(url, async (u: string) => {
     const r = await fetch(u);
-    if (!r.ok) throw Error("Could not load calibration.");
+    if (!r.ok) throw Error(tr("Could not load calibration."));
     return r.json();
   });
   const dialog = useRef<HTMLDialogElement>(null),
@@ -59,25 +63,25 @@ export function DeviceCalibration({
   return (
     <div className="device-calibration">
       <h4>
-        <Scale size={17} /> Portion calibration
+        <Scale size={17} /> {tr("Portion calibration")}
       </h4>
       {portion ? (
         <p>
-          1 portion ≈{" "}
+          {tr("1 portion ≈")}{" "}
           {[
-            count != null ? `${Number(count.toFixed(1))} biscuits` : null,
+            count != null ? tr("{0} biscuits", Number(count.toFixed(1))) : null,
             weight != null ? `${weight.toFixed(2)} g` : null,
           ]
             .filter(Boolean)
             .join(" · ")}
           <small>
             {portion.sampleMilligrams == null && weight != null
-              ? "Weight estimated from your weighed biscuit sample."
-              : "Actual portions can vary."}
+              ? tr("Weight estimated from your weighed biscuit sample.")
+              : tr("Actual portions can vary.")}
           </small>
         </p>
       ) : (
-        <p>No portion sample saved for this device and food.</p>
+        <p>{tr("No portion sample saved for this device and food.")}</p>
       )}
       {editable && (
         <Button
@@ -89,19 +93,21 @@ export function DeviceCalibration({
             dialog.current?.showModal();
           }}
         >
-          <Pencil size={15} /> Calibrate food & portions
+          <Pencil size={15} /> {tr("Calibrate food & portions")}
         </Button>
       )}
       <dialog
         ref={dialog}
         className="move-photo-dialog"
-        aria-label="Calibrate food and portions"
+        aria-label={tr("Calibrate food and portions")}
       >
-        <h2>Calibrate food & portions</h2>
+        <h2>{tr("Calibrate food & portions")}</h2>
         <div className="calibration-context">
-          <span>Calibrating food</span>
+          <span>{tr("Calibrating food")}</span>
           <strong>{foodName}</strong>
-          <span>Feeder: {deviceName ?? "This feeder"}</span>
+          <span>
+            {tr("Feeder:")} {deviceName ?? tr("This feeder")}
+          </span>
         </div>
         <form
           key={dialogSession}
@@ -135,14 +141,16 @@ export function DeviceCalibration({
               });
               if (!r.ok)
                 throw Error(
-                  (await r.json()).error ?? "Could not save calibration.",
+                  (await r.json()).error ?? tr("Could not save calibration."),
                 );
               await onSaved();
               await mutate();
               dialog.current?.close();
             } catch (e) {
               setError(
-                e instanceof Error ? e.message : "Could not save calibration.",
+                e instanceof Error
+                  ? e.message
+                  : tr("Could not save calibration."),
               );
             } finally {
               setBusy(false);
@@ -150,17 +158,17 @@ export function DeviceCalibration({
           }}
         >
           <label>
-            What are you measuring?
+            {tr("What are you measuring?")}
             <select value={mode} onChange={(e) => setMode(e.target.value)}>
-              <option value="portion">Dispensed portions</option>
-              <option value="biscuit">Biscuit weight and count</option>
+              <option value="portion">{tr("Dispensed portions")}</option>
+              <option value="biscuit">{tr("Biscuit weight and count")}</option>
             </select>
           </label>
           <fieldset key={mode} className="calibration-fields">
             {mode === "portion" ? (
               <>
                 <label>
-                  Number of portions dispensed
+                  {tr("Number of portions dispensed")}
                   <input
                     name="portions"
                     type="number"
@@ -172,7 +180,7 @@ export function DeviceCalibration({
                   />
                 </label>
                 <label>
-                  Total biscuits counted, across all bowls
+                  {tr("Total biscuits counted, across all bowls")}
                   <input
                     name="pieces"
                     type="number"
@@ -182,7 +190,7 @@ export function DeviceCalibration({
                   />
                 </label>
                 <label>
-                  Total measured weight (g), if weighed
+                  {tr("Total measured weight (g), if weighed")}
                   <input
                     name="grams"
                     type="number"
@@ -192,7 +200,7 @@ export function DeviceCalibration({
                   />
                 </label>
                 <label>
-                  Notes (optional)
+                  {tr("Notes (optional)")}
                   <textarea name="notes" maxLength={1000} rows={2} />
                 </label>
               </>
@@ -200,7 +208,7 @@ export function DeviceCalibration({
               <WeighedFoodSample sample={calibration} />
             )}
           </fieldset>
-          <p>Saving a calibration does not dispense food.</p>
+          <p>{tr("Saving a calibration does not dispense food.")}</p>
           {error && (
             <div className="inline-error" role="alert">
               <AlertCircle size={18} />
@@ -214,10 +222,10 @@ export function DeviceCalibration({
               disabled={busy}
               onClick={() => dialog.current?.close()}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button disabled={busy}>
-              {busy ? "Saving…" : "Save calibration"}
+              {busy ? tr("Saving…") : tr("Save calibration")}
             </Button>
           </div>
         </form>

@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import { useMinuteClock } from "./use-minute-clock";
 import useSWR from "swr";
@@ -64,6 +66,8 @@ export function TodayDashboard({
   };
   onSaved?: () => Promise<unknown>;
 }) {
+  const tr = useTranslate();
+
   const { preferences, date } = useDates(),
     now = useMinuteClock(),
     [chosen, setChosen] = useState<string | null>(null),
@@ -90,7 +94,7 @@ export function TodayDashboard({
       : null,
     async (u: string) => {
       const r = await fetch(u);
-      if (!r.ok) throw Error("Could not load this day.");
+      if (!r.ok) throw Error(tr("Could not load this day."));
       return r.json();
     },
     { refreshInterval: 15000 },
@@ -130,7 +134,7 @@ export function TodayDashboard({
   const twelve = preferences.clock === "12";
   const heading =
     zoom === 0
-      ? "Moments from the day"
+      ? tr("Moments from the day")
       : minuteLabel(start, twelve) +
         "–" +
         minuteLabel(start + ranges[zoom], twelve);
@@ -172,15 +176,15 @@ export function TodayDashboard({
         <Button
           variant="outline"
           size="icon"
-          aria-label="Previous day"
+          aria-label={tr("Previous day")}
           onClick={() => moveDay(-1)}
         >
           <ChevronLeft />
         </Button>
         <label>
-          <span className="sr-only">Choose day</span>
+          <span className="sr-only">{tr("Choose day")}</span>
           <input
-            aria-label="Choose day"
+            aria-label={tr("Choose day")}
             type="date"
             value={day}
             max={today}
@@ -190,7 +194,7 @@ export function TodayDashboard({
         <Button
           variant="outline"
           size="icon"
-          aria-label="Next day"
+          aria-label={tr("Next day")}
           disabled={day >= today}
           onClick={() => moveDay(1)}
         >
@@ -199,7 +203,7 @@ export function TodayDashboard({
       </div>
       {day !== today && !demo && (
         <Button variant="ghost" onClick={() => pickDay(today)}>
-          Today
+          {tr("Today")}
         </Button>
       )}
     </div>
@@ -209,10 +213,12 @@ export function TodayDashboard({
       {!demo && !scoped && <FeedingWarnings />}
       {scoped ? (
         <div className="profile-section-heading pet-day-heading">
-          <h2>{pet ? pet.name + "’s daily activity" : "Daily activity"}</h2>
+          <h2>
+            {pet ? tr("{0}’s daily activity", pet.name) : tr("Daily activity")}
+          </h2>
           {device && (
             <Button variant="ghost" onClick={device.showRecent}>
-              Last 24 hours
+              {tr("Last 24 hours")}
             </Button>
           )}
           {navigation}
@@ -220,10 +226,10 @@ export function TodayDashboard({
       ) : (
         <header className="page-heading">
           <div>
-            <p className="eyebrow">THEIR DAY, TOGETHER</p>
+            <p className="eyebrow">{tr("THEIR DAY, TOGETHER")}</p>
             <h1>
               {day === today
-                ? "Today"
+                ? tr("Today")
                 : date(day, { weekday: "long", day: "numeric", month: "long" })}
             </h1>
           </div>
@@ -233,8 +239,9 @@ export function TodayDashboard({
       {demo && sampleDay && (
         <div className="demo-banner">
           <span>
-            You’re looking around a sample day. Events and pets shown here are
-            illustrative.
+            {tr(
+              "You’re looking around a sample day. Events and pets shown here are illustrative.",
+            )}
           </span>
           {day !== sampleDay && (
             <Button
@@ -244,37 +251,39 @@ export function TodayDashboard({
                 pickDay(sampleDay);
               }}
             >
-              Return to sample day
+              {tr("Return to sample day")}
             </Button>
           )}
         </div>
       )}
       {error ? (
-        <p role="alert">Could not load this day. Refresh to try again.</p>
+        <p role="alert">
+          {tr("Could not load this day. Refresh to try again.")}
+        </p>
       ) : !data ? (
-        <p role="status">Loading the day…</p>
+        <p role="status">{tr("Loading the day…")}</p>
       ) : (
         <>
           {!scoped && (
             <div className="today-kpis">
               {[
                 {
-                  label: "Moments",
+                  label: tr("Moments"),
                   value: events.length,
                   Icon: Film,
                 },
                 {
-                  label: "Pets seen",
+                  label: tr("Pets seen"),
                   value: petCount,
                   Icon: PawPrint,
                 },
                 {
-                  label: "Active cameras",
+                  label: tr("Active cameras"),
                   value: cameraCount,
                   Icon: Camera,
                 },
                 {
-                  label: "AI to review",
+                  label: tr("AI to review"),
                   value: toReview,
                   Icon: Sparkles,
                 },
@@ -295,7 +304,11 @@ export function TodayDashboard({
                     key={label}
                     className="today-kpi-link"
                     href={`/app/training?date=${day}`}
-                    aria-label={`Review ${value} AI guesses from ${date(day)}`}
+                    aria-label={tr(
+                      "Review {0} AI guesses from {1}",
+                      value,
+                      date(day),
+                    )}
                   >
                     {content}
                   </Link>
@@ -304,9 +317,9 @@ export function TodayDashboard({
                     key={label}
                     title={
                       label === "Pets seen"
-                        ? "Pets with confirmed sightings"
+                        ? tr("Pets with confirmed sightings")
                         : label === "Active cameras"
-                          ? "Cameras with saved moments"
+                          ? tr("Cameras with saved moments")
                           : undefined
                     }
                   >
@@ -341,7 +354,7 @@ export function TodayDashboard({
               <div className="profile-section-heading">
                 <h2>{heading}</h2>
                 <label>
-                  <span className="sr-only">Event type</span>
+                  <span className="sr-only">{tr("Event type")}</span>
                   <select
                     value={filter}
                     onChange={(e) => {
@@ -349,20 +362,20 @@ export function TodayDashboard({
                       setVisible(12);
                     }}
                   >
-                    <option value="">All events</option>
-                    <option value="animal">Animals</option>
-                    <option value="person">People</option>
-                    <option value="vehicle">Vehicles</option>
-                    <option value="motion">Other movement</option>
-                    <option value="feed">Feed windows</option>
+                    <option value="">{tr("All events")}</option>
+                    <option value="animal">{tr("Animals")}</option>
+                    <option value="person">{tr("People")}</option>
+                    <option value="vehicle">{tr("Vehicles")}</option>
+                    <option value="motion">{tr("Other movement")}</option>
+                    <option value="feed">{tr("Feed windows")}</option>
                   </select>
                 </label>
               </div>
               {!filtered.length ? (
                 <div className="today-empty">
                   <Clock3 size={30} />
-                  <h3>A quiet stretch</h3>
-                  <p>No saved events match this day and selection.</p>
+                  <h3>{tr("A quiet stretch")}</h3>
+                  <p>{tr("No saved events match this day and selection.")}</p>
                 </div>
               ) : (
                 <MomentGrid
@@ -381,7 +394,7 @@ export function TodayDashboard({
                   variant="outline"
                   onClick={() => setVisible((n) => n + 20)}
                 >
-                  Show more events
+                  {tr("Show more events")}
                 </Button>
               )}
             </section>

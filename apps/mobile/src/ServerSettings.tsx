@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useSubmission } from "./resource";
 import { useState } from "react";
 import {
@@ -12,6 +13,8 @@ import { API_URL, configureServer } from "./api";
 import { Action, ui } from "./ui";
 
 export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
+  const tr = useTranslate();
+
   const [address, setAddress] = useState(API_URL);
   const { busy, begin, finish } = useSubmission();
   const [error, setError] = useState("");
@@ -23,8 +26,8 @@ export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
     } catch (e) {
       setError(
         e instanceof Error
-          ? e.message
-          : "Couldn’t connect. Check your address.",
+          ? tr(e.message)
+          : tr("Couldn’t connect. Check your address."),
       );
     } finally {
       finish();
@@ -33,15 +36,16 @@ export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
   const form = (
     <View style={ui.card}>
       <Text accessibilityRole="header" style={ui.title}>
-        Your Niblie server
+        {tr("Your Niblie server")}
       </Text>
       <Text style={ui.muted}>
-        Use the website address from your family invitation. Leave out the part
-        starting with /invite/.
+        {tr(
+          "Use the website address from your family invitation. Leave out the part starting with /invite/.",
+        )}
       </Text>
-      <Text style={ui.link}>Server address</Text>
+      <Text style={ui.link}>{tr("Server address")}</Text>
       <TextInput
-        accessibilityLabel="Niblie server address"
+        accessibilityLabel={tr("Niblie server address")}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
@@ -64,11 +68,13 @@ export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
       )}
       <Action
         primary
-        title={busy ? "Checking server…" : "Connect"}
+        title={busy ? tr("Checking server…") : tr("Connect")}
         disabled={busy || !address.trim()}
         onPress={() => void connect()}
       />
-      {onCancel && <Action title="Cancel" disabled={busy} onPress={onCancel} />}
+      {onCancel && (
+        <Action title={tr("Cancel")} disabled={busy} onPress={onCancel} />
+      )}
     </View>
   );
   if (!onCancel) return form;
@@ -98,6 +104,8 @@ export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
 }
 
 export function ServerSettings() {
+  const tr = useTranslate();
+
   const [open, setOpen] = useState(false);
   function close() {
     setOpen(false);
@@ -110,7 +118,8 @@ export function ServerSettings() {
         onPress={() => setOpen(true)}
       >
         <Text style={ui.link}>
-          Server · {API_URL.replace(/^https?:\/\//, "")} · Change
+          {tr("Server ·")} {API_URL.replace(/^https?:\/\//, "")}{" "}
+          {tr("· Change")}
         </Text>
       </Pressable>
       {open && <ServerSetup onCancel={close} />}

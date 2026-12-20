@@ -1,3 +1,4 @@
+import { LanguagePicker, useTranslate } from "./src/language";
 import { useEffect, useState, type ReactNode } from "react";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -51,7 +52,18 @@ function Form({ children }: { children: ReactNode }) {
           alignSelf: "center",
         }}
       >
-        <Brand />
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            gap: 6,
+            flexWrap: "wrap",
+            alignItems: "center",
+          }}
+        >
+          <Brand compact />
+          <LanguagePicker compact />
+        </View>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -59,6 +71,8 @@ function Form({ children }: { children: ReactNode }) {
 }
 
 function Invitation() {
+  const tr = useTranslate();
+
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
@@ -79,28 +93,31 @@ function Invitation() {
       setValue("");
     } catch {
       setError(
-        "Use the full invitation link for this server. Check the server address and your browser.",
+        tr(
+          "Use the full invitation link for this server. Check the server address and your browser.",
+        ),
       );
     }
   }
   return (
     <View style={ui.stack}>
       <Text style={ui.muted}>
-        Access is by invitation. Open your family’s link in a browser, use the
-        invited email and join the household. Then return here.
+        {tr(
+          "Access is by invitation. Open your family’s link in a browser, use the invited email and join the household. Then return here.",
+        )}
       </Text>
       {!open ? (
         <Action
-          title="I have an invitation link"
+          title={tr("I have an invitation link")}
           onPress={() => setOpen(true)}
         />
       ) : (
         <>
-          <Text style={ui.link}>Invitation link</Text>
+          <Text style={ui.link}>{tr("Invitation link")}</Text>
           <TextInput
             style={ui.input}
-            accessibilityLabel="Invitation link"
-            placeholder="Paste your family’s link"
+            accessibilityLabel={tr("Invitation link")}
+            placeholder={tr("Paste your family’s link")}
             value={value}
             autoCorrect={false}
             autoCapitalize="none"
@@ -113,7 +130,7 @@ function Invitation() {
             </Text>
           )}
           <Action
-            title="Open invitation in browser"
+            title={tr("Open invitation in browser")}
             onPress={() => void follow()}
           />
         </>
@@ -123,6 +140,8 @@ function Invitation() {
 }
 
 function Login({ isPending }: { isPending: boolean }) {
+  const tr = useTranslate();
+
   const authClient = getAuthClient();
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
@@ -148,24 +167,28 @@ function Login({ isPending }: { isPending: boolean }) {
         if (!input.code || (!backup && !/^\d{6}$/.test(input.code)))
           throw Error(
             backup
-              ? "Enter your recovery code."
-              : "Enter the six digits from your authenticator.",
+              ? tr("Enter your recovery code.")
+              : tr("Enter the six digits from your authenticator."),
           );
         const result = backup
           ? await authClient.twoFactor.verifyBackupCode(input)
           : await authClient.twoFactor.verifyTotp(input);
         if (result.error)
-          throw Error(result.error.message || "Check your code and try again.");
+          throw Error(
+            result.error.message || tr("Check your code and try again."),
+          );
         await refetch();
       } else {
         if (!email.trim() || !password)
-          throw Error("Enter your email and password.");
+          throw Error(tr("Enter your email and password."));
         const result = await authClient.signIn.email({
           email: email.trim(),
           password,
         });
         if (result.error)
-          throw Error(result.error.message || "Check your email and password.");
+          throw Error(
+            result.error.message || tr("Check your email and password."),
+          );
         if (
           result.data &&
           "twoFactorRedirect" in result.data &&
@@ -175,7 +198,7 @@ function Login({ isPending }: { isPending: boolean }) {
         else await refetch();
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not sign in.");
+      setError(e instanceof Error ? e.message : tr("Could not sign in."));
     } finally {
       finish();
     }
@@ -186,7 +209,7 @@ function Login({ isPending }: { isPending: boolean }) {
     return (
       <Form>
         <ActivityIndicator color="#346550" />
-        <Text style={ui.muted}>Checking your account…</Text>
+        <Text style={ui.muted}>{tr("Checking your account…")}</Text>
       </Form>
     );
   return (
@@ -198,16 +221,16 @@ function Login({ isPending }: { isPending: boolean }) {
       >
         {verify
           ? backup
-            ? "Use a recovery code"
-            : "Check your authenticator"
-          : "Welcome back"}
+            ? tr("Use a recovery code")
+            : tr("Check your authenticator")
+          : tr("Welcome back")}
       </Text>
       {verify ? (
         <>
           <Text style={ui.muted}>
             {backup
-              ? "Enter one unused recovery code for "
-              : "Enter the six-digit code for "}
+              ? tr("Enter one unused recovery code for") + " "
+              : tr("Enter the six-digit code for") + " "}
             {email.trim()}.
           </Text>
           <TextInput
@@ -217,7 +240,9 @@ function Login({ isPending }: { isPending: boolean }) {
             autoComplete={backup ? "off" : "one-time-code"}
             keyboardType={backup ? "default" : "number-pad"}
             maxLength={backup ? undefined : 6}
-            accessibilityLabel={backup ? "Recovery code" : "Authenticator code"}
+            accessibilityLabel={
+              backup ? tr("Recovery code") : tr("Authenticator code")
+            }
             style={ui.input}
             onChangeText={setCode}
             value={code}
@@ -227,10 +252,10 @@ function Login({ isPending }: { isPending: boolean }) {
         </>
       ) : (
         <>
-          <Text style={ui.link}>Email address</Text>
+          <Text style={ui.link}>{tr("Email address")}</Text>
           <TextInput
             style={ui.input}
-            accessibilityLabel="Email address"
+            accessibilityLabel={tr("Email address")}
             autoComplete="email"
             autoCapitalize="none"
             autoCorrect={false}
@@ -239,10 +264,10 @@ function Login({ isPending }: { isPending: boolean }) {
             onChangeText={setEmail}
             editable={!busy}
           />
-          <Text style={ui.link}>Password</Text>
+          <Text style={ui.link}>{tr("Password")}</Text>
           <TextInput
             style={ui.input}
-            accessibilityLabel="Password"
+            accessibilityLabel={tr("Password")}
             autoComplete="password"
             secureTextEntry
             value={password}
@@ -259,19 +284,29 @@ function Login({ isPending }: { isPending: boolean }) {
       )}
       <Action
         primary
-        title={busy ? "Checking…" : verify ? "Verify and continue" : "Sign in"}
+        title={
+          busy
+            ? tr("Checking…")
+            : verify
+              ? tr("Verify and continue")
+              : tr("Sign in")
+        }
         disabled={busy}
         onPress={() => void login()}
       />
       {verify ? (
         <>
           <Action
-            title={backup ? "Use authenticator instead" : "Use a recovery code"}
+            title={
+              backup
+                ? tr("Use authenticator instead")
+                : tr("Use a recovery code")
+            }
             disabled={busy}
             onPress={() => change(backup ? "totp" : "backup")}
           />
           <Action
-            title="Back to sign in"
+            title={tr("Back to sign in")}
             disabled={busy}
             onPress={() => change("login")}
           />
@@ -284,6 +319,8 @@ function Login({ isPending }: { isPending: boolean }) {
 }
 
 function SignOut() {
+  const tr = useTranslate();
+
   const authClient = getAuthClient();
   const { busy, begin, finish } = useSubmission(),
     [failed, setFailed] = useState(false);
@@ -312,7 +349,11 @@ function SignOut() {
       onPress={() => void signOut()}
     >
       <Text style={ui.link}>
-        {busy ? "Signing out…" : failed ? "Retry sign out" : "Sign out"}
+        {busy
+          ? tr("Signing out…")
+          : failed
+            ? tr("Retry sign out")
+            : tr("Sign out")}
       </Text>
     </Pressable>
   );
@@ -335,6 +376,8 @@ export default function App(props: AppProps) {
 }
 
 function ConnectedApp({ view = "home", children }: AppProps) {
+  const tr = useTranslate();
+
   const authClient = getAuthClient();
   const {
     data: session,
@@ -354,20 +397,24 @@ function ConnectedApp({ view = "home", children }: AppProps) {
   if (!session.user.twoFactorEnabled)
     return (
       <Form>
-        <Text style={ui.title}>Set up your authenticator</Text>
+        <Text style={ui.title}>{tr("Set up your authenticator")}</Text>
         <Text style={ui.muted}>
-          Sign in as {session.user.email} in your browser. Save the recovery
-          codes and come back here to continue.
+          {tr("Sign in as")} {session.user.email}{" "}
+          {tr(
+            "in your browser. Save the recovery codes and come back here to continue.",
+          )}
         </Text>
-        <WebLink title="Open security setup" path="/security" />
+        <WebLink title={tr("Open security setup")} path="/security" />
         {!!error && (
           <Text accessibilityRole="alert" style={ui.error}>
-            Couldn’t check your setup. Please try again.
+            {tr("Couldn’t check your setup. Please try again.")}
           </Text>
         )}
         <Action
           primary
-          title={isRefetching ? "Checking…" : "I’ve finished setup · refresh"}
+          title={
+            isRefetching ? tr("Checking…") : tr("I’ve finished setup · refresh")
+          }
           disabled={isRefetching}
           onPress={() => void refetch()}
         />
@@ -395,6 +442,8 @@ function Membership({
   view: Tab;
   children?: AppProps["children"];
 }) {
+  const tr = useTranslate();
+
   const authClient = getAuthClient();
   const { data, error, loading, refresh } = useResource<{
     id: string;
@@ -418,14 +467,16 @@ function Membership({
       return (
         <Form>
           <ActivityIndicator color="#346550" />
-          <Text style={ui.muted}>Opening your household…</Text>
+          <Text style={ui.muted}>{tr("Opening your household…")}</Text>
         </Form>
       );
     const invited = error instanceof ApiError && error.status === 409;
     return (
       <Form>
         <Text style={ui.title}>
-          {invited ? "Join your household" : "Couldn’t open your household"}
+          {invited
+            ? tr("Join your household")
+            : tr("Couldn’t open your household")}
         </Text>
         {invited ? (
           <Invitation />
@@ -438,10 +489,10 @@ function Membership({
           primary
           title={
             loading
-              ? "Checking…"
+              ? tr("Checking…")
               : invited
-                ? "I’ve joined · check again"
-                : "Try again"
+                ? tr("I’ve joined · check again")
+                : tr("Try again")
           }
           disabled={loading}
           onPress={() => void Promise.all([refetch(), refresh()])}

@@ -1,4 +1,6 @@
 "use client";
+import { LanguagePicker, useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
@@ -7,6 +9,8 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "./ui/button";
 import { BrandLogo } from "./brand";
 export function SecuritySetup({ next }: { next: string }) {
+  const tr = useTranslate();
+
   const router = useRouter();
   const [uri, setUri] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
@@ -22,7 +26,8 @@ export function SecuritySetup({ next }: { next: string }) {
     const result = await authClient.twoFactor.enable({ password });
     if (result.error)
       setError(
-        result.error.message ?? "Could not set up two-factor authentication.",
+        result.error.message ??
+          tr("Could not set up two-factor authentication."),
       );
     else if (result.data && "totpURI" in result.data) {
       setUri(result.data.totpURI);
@@ -38,14 +43,18 @@ export function SecuritySetup({ next }: { next: string }) {
       code: String(new FormData(event.currentTarget).get("code")),
     });
     if (result.error)
-      setError(result.error.message ?? "Check the code and try again.");
+      setError(result.error.message ?? tr("Check the code and try again."));
     else setVerified(true);
     setBusy(false);
   }
   function download() {
     const url = URL.createObjectURL(
       new Blob(
-        ["Niblie recovery codes — store safely\n\n" + codes.join("\n")],
+        [
+          tr("Niblie recovery codes — store safely") +
+            "\n\n" +
+            codes.join("\n"),
+        ],
         {
           type: "text/plain",
         },
@@ -63,20 +72,29 @@ export function SecuritySetup({ next }: { next: string }) {
         <BrandLogo />
       </div>
       <div className="auth-card security-card">
-        <span className="auth-icon">
-          <ShieldCheck />
-        </span>
-        <div className="eyebrow">A LITTLE EXTRA PEACE OF MIND</div>
-        <h1>{verified ? "You’re all set." : "Keep your home private."}</h1>
+        <div className="auth-tools">
+          <span className="auth-icon">
+            <ShieldCheck />
+          </span>
+          <LanguagePicker compact />
+        </div>
+        <div className="eyebrow">{tr("A LITTLE EXTRA PEACE OF MIND")}</div>
+        <h1>
+          {verified ? tr("You’re all set.") : tr("Keep your home private.")}
+        </h1>
         <p>
           {verified
-            ? "Save your recovery codes somewhere safe before continuing. Each code can be used once."
-            : "Set up an authenticator to protect your cameras, recordings and household."}
+            ? tr(
+                "Save your recovery codes somewhere safe before continuing. Each code can be used once.",
+              )
+            : tr(
+                "Set up an authenticator to protect your cameras, recordings and household.",
+              )}
         </p>
         {!uri ? (
           <form onSubmit={enable}>
             <label>
-              Confirm your password
+              {tr("Confirm your password")}
               <input
                 name="password"
                 type="password"
@@ -85,7 +103,7 @@ export function SecuritySetup({ next }: { next: string }) {
               />
             </label>
             <Button disabled={busy}>
-              Set up authenticator <ArrowRight size={17} />
+              {tr("Set up authenticator")} <ArrowRight size={17} />
             </Button>
           </form>
         ) : !verified ? (
@@ -94,15 +112,16 @@ export function SecuritySetup({ next }: { next: string }) {
               <QRCodeSVG value={uri} size={190} />
             </div>
             <p>
-              Scan this QR code with your authenticator app, then enter its
-              code.
+              {tr(
+                "Scan this QR code with your authenticator app, then enter its code.",
+              )}
             </p>
             <details>
-              <summary>Can’t scan the code?</summary>
+              <summary>{tr("Can’t scan the code?")}</summary>
               <p>
-                If you’re on the same phone, add a time-based account in your
-                authenticator app using this setup key. Return here and enter
-                the six-digit code. Keep the key private.
+                {tr(
+                  "If you’re on the same phone, add a time-based account in your authenticator app using this setup key. Return here and enter the six-digit code. Keep the key private.",
+                )}
               </p>
               <code className="secret-code">
                 {new URL(uri).searchParams.get("secret")}
@@ -110,7 +129,7 @@ export function SecuritySetup({ next }: { next: string }) {
             </details>
             <form onSubmit={verify}>
               <label>
-                Six-digit code
+                {tr("Six-digit code")}
                 <input
                   name="code"
                   inputMode="numeric"
@@ -119,7 +138,7 @@ export function SecuritySetup({ next }: { next: string }) {
                   required
                 />
               </label>
-              <Button disabled={busy}>Verify authenticator</Button>
+              <Button disabled={busy}>{tr("Verify authenticator")}</Button>
             </form>
           </>
         ) : (
@@ -130,7 +149,7 @@ export function SecuritySetup({ next }: { next: string }) {
               ))}
             </div>
             <Button variant="outline" onClick={download}>
-              <Download size={16} /> Download recovery codes
+              <Download size={16} /> {tr("Download recovery codes")}
             </Button>
             <label className="checkbox-label">
               <input
@@ -138,12 +157,12 @@ export function SecuritySetup({ next }: { next: string }) {
                 checked={saved}
                 onChange={(e) => setSaved(e.target.checked)}
               />
-              I’ve stored my recovery codes safely.
+              {tr("I’ve stored my recovery codes safely.")}
             </label>
             <Button disabled={!saved} onClick={() => router.push(next)}>
               {next.startsWith("/invite/")
-                ? "Return to invitation"
-                : "Meet your household"}{" "}
+                ? tr("Return to invitation")
+                : tr("Meet your household")}{" "}
               <ArrowRight size={17} />
             </Button>
           </>
