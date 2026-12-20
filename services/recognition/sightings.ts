@@ -191,8 +191,8 @@ export async function checkFrames(
             "23",
             "-threads",
             "1",
-            "-fps_mode",
-            "vfr",
+            "-fpsmax",
+            "15",
           ]
         : ["-r", "10"]),
       "-c:v",
@@ -222,7 +222,7 @@ export async function checkFrames(
       filename,
       startedAt: startedAt.toISOString(),
       durationSeconds: movie
-        ? Math.round((+endedAt - +startedAt) / 1000)
+        ? Math.floor((+endedAt - +startedAt + 100) / 1000)
         : frames.length,
       source: hit >= 0 ? "animal-camera" : "motion-camera",
       homeAssistantSighting: true,
@@ -262,11 +262,13 @@ export async function videoBatch(
   deviceId: string,
   after: number,
   request: RequestBridge,
+  signal: AbortSignal = AbortSignal.timeout(35000),
 ): Promise<CaptureBatch | undefined> {
   const response = await request(
     path +
       "?" +
       new URLSearchParams({ deviceId, video: "1", after: String(after) }),
+    { signal },
   );
   if (response.status === 204) return;
   const start = Number(response.headers.get("X-Niblie-Start"));
@@ -279,7 +281,7 @@ export async function videoBatch(
     start > Date.now() ||
     start < Date.now() - 60000 ||
     !Number.isSafeInteger(duration) ||
-    duration < 2000 ||
+    duration < 4000 ||
     duration > 12000
   ) {
     await response.body?.cancel();
@@ -304,14 +306,20 @@ async function snapshotBatch(
   deviceId: string,
   request: RequestBridge,
   active: () => boolean,
+  signal?: AbortSignal,
 ): Promise<CaptureBatch | undefined> {
   const startedAt = new Date(),
     frames: Buffer[] = [];
   let motionAllowed = true;
   for (let i = 0; i < 10; i++) {
-    if (!active()) return;
+    if (!active() || signal?.aborted) return;
     const start = Date.now();
-    const response = await request(path + "?deviceId=" + deviceId);
+    const response = await request(
+      path + "?deviceId=" + deviceId,
+      signal
+        ? { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) }
+        : undefined,
+    );
     if (!response.ok || response.headers.get("content-type") !== "image/jpeg")
       throw Error("Camera unavailable.");
     if (response.headers.get("X-Niblie-Motion") !== "1") motionAllowed = false;
@@ -321,8 +329,38 @@ async function snapshotBatch(
   return { startedAt, endedAt: new Date(), frames, motionAllowed };
 }
 
-// Each camera has at most one batch in inference and one in memory. Slow
-// detectors apply backpressure rather than accumulating private frames.
+// A camera can advertise HLS yet never finish a segment. Start taking
+// snapshots during warm-up, and cancel the losing request. Only one batch
+// goes to inference, even when both sources become available together.
+export async function streamOrSnapshots(
+  deviceId: string,
+  after: number,
+  request: RequestBridge,
+  active: () => boolean,
+): Promise<CaptureBatch | undefined> {
+  if (!active()) return;
+  const stop = new AbortController();
+  const live = videoBatch(
+    deviceId,
+    after,
+    request,
+    AbortSignal.any([stop.signal, AbortSignal.timeout(35000)]),
+  ).then((batch) => {
+    if (!batch) throw Error("No complete video segment.");
+    return batch;
+  });
+  const backup = async () => {
+    await Bun.sleep(1000);
+    return snapshotBatch(deviceId, request, active, stop.signal);
+  };
+  try {
+    return await Promise.any([live, backup()]);
+  } finally {
+    stop.abort();
+  }
+}
+
+// Slow detectors apply backpressure instead of accumulating private frames.
 async function capture(
   deviceId: string,
   request: RequestBridge,
@@ -333,34 +371,30 @@ async function capture(
   let after = Date.now(),
     retry = 0,
     nextCheck = 0;
-  let waiting = Date.now();
+  let backoff = 10000;
   try {
     while (active()) {
-      let batch: CaptureBatch | undefined;
-      if (streams() && Date.now() >= retry) {
-        if (nextCheck > Date.now()) await Bun.sleep(nextCheck - Date.now());
-        if (!active()) return;
-        try {
-          batch = await videoBatch(deviceId, after, request);
-          if (!batch) {
-            if (Date.now() - waiting > 35000) throw Error("Stale stream.");
-            await Bun.sleep(1600);
-            continue;
-          }
-        } catch {
-          // Keep cameras working if their stream is offline, unsupported or
-          // stalls. The server still checks snapshot eligibility separately.
-          retry = Date.now() + 120000;
-          console.warn(
-            "Live camera video unavailable. Using snapshots temporarily.",
-          );
-        }
-      }
-      if (!batch) batch = await snapshotBatch(deviceId, request, active);
+      const tryStream = streams() && Date.now() >= retry;
+      if (tryStream && nextCheck > Date.now())
+        await Bun.sleep(nextCheck - Date.now());
+      if (!active()) return;
+      const batch =
+        tryStream && streams()
+          ? await streamOrSnapshots(deviceId, after, request, active)
+          : await snapshotBatch(deviceId, request, active);
       if (!batch) return;
       const { startedAt, endedAt, frames, motionAllowed, movie } = batch;
+      if (movie) {
+        backoff = 10000;
+        retry = 0;
+      } else if (tryStream) {
+        retry = Date.now() + backoff;
+        backoff = Math.min(120000, backoff * 2);
+        console.warn(
+          "Live camera video unavailable. Using snapshots temporarily.",
+        );
+      }
       after = movie ? +startedAt + 1 : +endedAt;
-      waiting = Date.now();
       nextCheck = movie
         ? +endedAt + Math.min(8000, (+endedAt - +startedAt) * 0.7)
         : 0;

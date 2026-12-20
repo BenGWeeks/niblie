@@ -5,7 +5,7 @@ import {
   parseCameraSource,
   motionDuring,
 } from "./camera-signals";
-import { cameraVideo, nextSegment } from "./camera-stream";
+import { cameraVideo, nextSegment, videoAfter } from "./camera-stream";
 import { eventKind, matchesEvent } from "./moment-activity";
 import { cameraKindsFor, cameraSubjects } from "./camera-events";
 import type { Recording } from "./types";
@@ -221,6 +221,20 @@ test("use only complete, timely local video segments after consent, in order", (
     duration: 8020,
     name: "./segment/1.m4s",
   });
+  expect(videoAfter(null)).toBe(0);
+  const boundary = videoAfter(new Date(start - 1000));
+  expect(boundary).toBe(start + 11000);
+  expect(nextSegment(media, boundary, start + 17000)).toBeUndefined();
+  expect(() =>
+    nextSegment(
+      media.replace("#EXTINF:8.020", "#EXT-X-DISCONTINUITY\n#EXTINF:8.020"),
+      start + 1,
+      start + 17000,
+    ),
+  ).toThrow();
+  expect(() =>
+    nextSegment(media.replace("7.998", "3"), start, start + 17000),
+  ).toThrow();
   expect(nextSegment(media, start + 8000, start + 17000)).toBeUndefined();
   expect(nextSegment(media, start, start + 40000)).toBeUndefined();
   expect(nextSegment(media, start, start - 10000)).toBeUndefined();
@@ -258,7 +272,7 @@ test("the bridge uses the configured HA origin and keeps temporary streaming pat
   const prefix = "/api/hls/" + "a".repeat(32) + "/";
   const sent: string[] = [];
   const downloads: string[] = [];
-  let mode: "ok" | "invalid" | "redirect" = "ok";
+  let mode: "ok" | "invalid" | "redirect" | "skew" = "ok";
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -280,6 +294,13 @@ test("the bridge uses the configured HA origin and keeps temporary streaming pat
               "#EXTINF:8.0,",
               "segment/1.m4s",
             ].join("\n"),
+            {
+              headers: {
+                Date: new Date(
+                  Date.now() + (mode === "skew" ? 10000 : 0),
+                ).toUTCString(),
+              },
+            },
           );
         case "init.mp4":
           return new Response("init");
@@ -342,6 +363,13 @@ test("the bridge uses the configured HA origin and keeps temporary streaming pat
     mode = "invalid";
     await expect(read()).rejects.toThrow();
     expect(downloads).toHaveLength(6);
+    mode = "skew";
+    // An ahead-of-time HA host can make an old recording look newly captured.
+    await expect(read(start - 1000)).rejects.toThrow();
+    expect(downloads.slice(6)).toEqual([
+      prefix + "master_playlist.m3u8",
+      prefix + "playlist.m3u8",
+    ]);
     mode = "redirect";
     await expect(read()).rejects.toThrow();
     expect(downloads).not.toContain("/unexpected");

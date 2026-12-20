@@ -62,7 +62,8 @@ Run the [local recognition service](recognition.md) and its worker
 recording storage. On cameras that expose a compatible live stream, the server
 requests short video segments from Home Assistant over the local network. The
 worker samples the video about once a second to look for activity. When a
-segment qualifies, it saves a silent clip using the original video frames.
+segment qualifies, it re-encodes the video as a silent clip at up to 720p and
+15 frames per second. Keep the Home Assistant and Niblie clocks in sync.
 This can use more bandwidth, storage and processing time than snapshots.
 Temporary stream addresses stay on the server.
 

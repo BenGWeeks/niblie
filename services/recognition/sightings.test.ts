@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { replayFrames, nextReplay } from "./replays";
-import { checkFrames, videoBatch } from "./sightings";
+import { checkFrames, videoBatch, streamOrSnapshots } from "./sightings";
 
 function colourFrame(colour: string) {
   const jpeg = Bun.spawnSync([
@@ -451,3 +451,29 @@ test("motion saves all 80 camera frames, discards audio and respects opt-outs", 
     await rm(dir, { recursive: true, force: true });
   }
 }, 15000);
+
+test("snapshot capture continues during a stalled stream and cancels on opt-out", async () => {
+  let enabled = true;
+  let pending: AbortSignal | null | undefined;
+  let snapshots = 0;
+  const request = async (path: string, init?: RequestInit) => {
+    if (path.includes("video=1")) {
+      pending = init?.signal;
+      return new Promise<Response>((_resolve, reject) =>
+        pending?.addEventListener("abort", () => reject(Error("stopped"))),
+      );
+    }
+    snapshots++;
+    enabled = false;
+    return new Response("image", { headers: { "Content-Type": "image/jpeg" } });
+  };
+  expect(
+    await streamOrSnapshots("demo", Date.now(), request, () => enabled),
+  ).toBeUndefined();
+  expect(snapshots).toBe(1);
+  expect(pending?.aborted).toBe(true);
+  expect(
+    await streamOrSnapshots("demo", Date.now(), request, () => enabled),
+  ).toBeUndefined();
+  expect(snapshots).toBe(1);
+});

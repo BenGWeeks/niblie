@@ -1,8 +1,15 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { cameraEntity, homeAssistantUrl } from "./home-assistant";
 
 type Connection = { url: string; token: string };
 const unavailable = () => Error("Live camera video unavailable.");
 const segment = /^(?:\.\/)?segment\/\d{1,16}\.m4s$/;
+// Reject video for one whole segment after a settings change. The worker
+// can still analyse fresh camera snapshots during this interval.
+export function videoAfter(consent: Date | null) {
+  return consent ? +consent + 12000 : 0;
+}
+
 const master = /^\/api\/hls\/[a-f0-9]{16,128}\/master_playlist\.m3u8$/;
 
 // Only the web server contacts HA. Stream paths are temporary secrets and
@@ -69,6 +76,10 @@ export function nextSegment(playlist: string, after: number, now = Date.now()) {
   let mapped = false;
   let supported = false;
   for (const line of playlist.split(/\r?\n/)) {
+    if (line === "#EXT-X-DISCONTINUITY") {
+      start = NaN;
+      seconds = NaN;
+    }
     if (line.startsWith("#EXT-X-MAP:"))
       mapped = /^#EXT-X-MAP:URI="(?:\.\/)?init\.mp4"$/.test(line);
     if (line.startsWith("#EXT-X-PROGRAM-DATE-TIME:"))
@@ -80,7 +91,7 @@ export function nextSegment(playlist: string, after: number, now = Date.now()) {
       !mapped ||
       !segment.test(line) ||
       !Number.isFinite(start) ||
-      !(seconds >= 2 && seconds <= 12)
+      !(seconds >= 4 && seconds <= 12)
     )
       throw unavailable();
     supported = true;
@@ -106,7 +117,12 @@ async function read(url: URL, limit: number, signal: AbortSignal) {
     redirect: "error",
     signal,
   });
+  // Require a current HA response time before trusting its media timestamps.
+  // If the clock is missing or skewed, stay on fresh snapshots.
+  const sentAt = Date.parse(response.headers.get("date") ?? "");
   if (
+    (url.pathname.endsWith("/playlist.m3u8") &&
+      !(Math.abs(Date.now() - sentAt) <= 2000)) ||
     !response.ok ||
     !response.body ||
     Number(response.headers.get("content-length")) > limit
@@ -136,6 +152,7 @@ export async function cameraVideo(
   entity: string,
   after: number,
   request: AbortSignal,
+  waitForSegment = false,
 ) {
   const origin = homeAssistantUrl(connection.url);
   const id = cameraEntity.parse(entity);
@@ -144,10 +161,16 @@ export async function cameraVideo(
   const base = new URL(path, origin);
   const manifest = (await read(base, 131072, signal)).toString("utf8");
   if (!/^(?:\.\/)?playlist\.m3u8\r?$/m.test(manifest)) throw unavailable();
-  const media = (
-    await read(new URL("playlist.m3u8", base), 131072, signal)
-  ).toString("utf8");
-  const next = nextSegment(media, after);
+  // While HA finishes the next segment, reuse this request's authenticated
+  // session. Never persist a stream URL between requests or across devices.
+  const playlist = new URL("playlist.m3u8", base);
+  const poll = async () =>
+    nextSegment((await read(playlist, 131072, signal)).toString("utf8"), after);
+  let next = await poll();
+  for (let i = 0; waitForSegment && !next && i < 6; i++) {
+    await delay(1500, undefined, { signal });
+    next = await poll();
+  }
   if (!next) return;
   const video = Buffer.concat(
     await Promise.all([

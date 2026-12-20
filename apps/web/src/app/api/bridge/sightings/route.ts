@@ -8,7 +8,7 @@ import {
   cameraSource,
   currentReplay,
 } from "@/lib/camera-signals";
-import { cameraVideo } from "@/lib/camera-stream";
+import { cameraVideo, videoAfter } from "@/lib/camera-stream";
 import { motionPresets } from "@/lib/recording-settings";
 import {
   devices,
@@ -68,7 +68,7 @@ export async function GET(request: Request) {
                 : { deviceId };
             if (!source.recorded) {
               if (recorded || /_live_view$/.test(entity)) return;
-              return source.streaming
+              return source.streaming && Date.now() >= videoAfter(after)
                 ? { deviceId, video: true }
                 : { deviceId };
             }
@@ -153,14 +153,19 @@ export async function GET(request: Request) {
       const entity = d.homeAssistantEntityId;
       if (/_live_view$/.test(entity))
         throw new HttpError(409, "Live video unavailable.");
-      const source = await cameraSource(connection, entity, request.signal);
+      const signal = AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(32000),
+      ]);
+      const source = await cameraSource(connection, entity, signal);
       if (!source.streaming || source.recorded)
         throw new HttpError(409, "Live video unavailable.");
       const segment = await cameraVideo(
         connection,
         entity,
-        Math.max(after, d.replayAfter?.getTime() ?? 0),
-        request.signal,
+        Math.max(after, videoAfter(d.replayAfter)),
+        signal,
+        true,
       ).catch(() => {
         throw new HttpError(502, "Camera video unavailable.");
       });
@@ -183,7 +188,7 @@ export async function GET(request: Request) {
             eq(devices.recordedPreview, false),
           ),
         );
-      if (!current || segment.start < (current.after?.getTime() ?? 0))
+      if (!current || segment.start < videoAfter(current.after))
         throw new HttpError(409, "Recording source changed.");
       return new Response(new Uint8Array(segment.video), {
         headers: {
