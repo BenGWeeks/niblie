@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import {
   Image,
@@ -8,12 +8,17 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type LayoutChangeEvent,
 } from "react-native";
 import type { Device, Pet, Recording } from "./api";
 import { useResource } from "./resource";
 import { Action, RequestState, ui, WebLink } from "./ui";
 import { useDateFormats } from "./dates";
 import { AnimalPhoto } from "./AnimalPhoto";
+import { CameraPreview } from "./CameraView";
+import { visiblePreviews, type PreviewLayout } from "./camera-visibility";
 import { ManualFeed } from "./ManualFeed";
 import { SavedSchedule } from "./SavedSchedule";
 import { FeedingAlerts } from "./FeedingAlerts";
@@ -25,6 +30,43 @@ import { DaySection } from "./DaySection";
 import { dayPath } from "./day-activity";
 import { ServerSettings } from "./ServerSettings";
 import { validDay } from "./calendar";
+
+function useCameraPreviews() {
+  const viewport = useRef({ top: 0, height: 0 });
+  const layouts = useRef(new Map<string, PreviewLayout>());
+  const [visible, setVisible] = useState<string[]>([]);
+  function update() {
+    const { top, height } = viewport.current;
+    const ids = visiblePreviews(layouts.current, top, height);
+    setVisible((prev) =>
+      prev.length === ids.length && prev.every((id, i) => id === ids[i])
+        ? prev
+        : ids,
+    );
+  }
+  function measure(id: string, bounds: PreviewLayout) {
+    layouts.current.set(id, { ...layouts.current.get(id), ...bounds });
+    update();
+  }
+  return {
+    visible,
+    measure,
+    scrollProps: {
+      scrollEventThrottle: 90,
+      onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        viewport.current = {
+          top: nativeEvent.contentOffset.y,
+          height: nativeEvent.layoutMeasurement.height,
+        };
+        update();
+      },
+      onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
+        viewport.current.height = nativeEvent.layout.height;
+        update();
+      },
+    },
+  };
+}
 
 export function Dashboard({
   view,
@@ -43,6 +85,7 @@ export function Dashboard({
   const formats = useDateFormats();
   const { date } = useLocalSearchParams<{ date?: string }>();
   const [deviceId, setDeviceId] = useState<string | null>(null);
+  const previews = useCameraPreviews();
   const [allDates, setAllDates] = useState(false);
   const trainingDay =
     view === "training" && !allDates && date && validDay(date) ? date : null;
@@ -94,6 +137,7 @@ export function Dashboard({
   return (
     <>
       <ScrollView
+        {...(view === "devices" ? previews.scrollProps : {})}
         contentContainerStyle={{
           padding: 14,
           gap: 14,
@@ -144,8 +188,30 @@ export function Dashboard({
                 d.localFeeding?.supported ??
                 (d.kind === "feeder" && d.model === "PLAF103");
               return (
-                <View key={d.id} style={ui.card}>
-                  {mode === "snapshot" || d.kind === "camera" ? (
+                <View
+                  key={d.id}
+                  style={ui.card}
+                  onLayout={
+                    mode
+                      ? ({ nativeEvent }) =>
+                          previews.measure(d.id, {
+                            cardTop: nativeEvent.layout.y,
+                          })
+                      : undefined
+                  }
+                >
+                  {mode ? (
+                    <CameraPreview
+                      key={mode + revision}
+                      device={d}
+                      visible={previews.visible.includes(d.id)}
+                      onLayout={({ nativeEvent }) => {
+                        const { y, height } = nativeEvent.layout;
+                        previews.measure(d.id, { offset: y, height });
+                      }}
+                      onOpen={() => onOpenCamera(d)}
+                    />
+                  ) : d.kind === "camera" ? (
                     <View style={styles.device}>
                       <Text style={ui.title}>Camera</Text>
                       <Text style={ui.muted}>
@@ -182,22 +248,6 @@ export function Dashboard({
                       .filter(Boolean)
                       .join(" · ") || "At home"}
                   </Text>
-                  {mode && (
-                    <Action
-                      primary
-                      label={
-                        (mode === "live"
-                          ? "Open live camera for "
-                          : "Open snapshot for ") + d.name
-                      }
-                      title={
-                        mode === "live"
-                          ? "Open live camera"
-                          : "View camera snapshot"
-                      }
-                      onPress={() => onOpenCamera(d)}
-                    />
-                  )}
                   {d.kind.includes("camera") && (
                     <Pressable
                       accessibilityRole="button"

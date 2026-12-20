@@ -1,5 +1,7 @@
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -14,22 +16,25 @@ import {
   Text,
   ScrollView,
   useWindowDimensions,
+  type LayoutChangeEvent,
 } from "react-native";
 import { useEvent } from "expo";
-import { Stack } from "expo-router";
+import { Stack, useIsFocused } from "expo-router";
 import { VideoView, useVideoPlayer } from "expo-video";
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { X } from "lucide-react-native";
+import { Maximize2, Radio, X } from "lucide-react-native";
 import { WebView } from "react-native-webview";
 import { API_URL, getAuthClient, type Device } from "./api";
 import { cameraMode } from "./labels";
 import { AnimalPhoto, useMediaCookie } from "./AnimalPhoto";
 import { Action, ui } from "./ui";
 
-const html = `<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#000}video{display:block;width:100vw;height:100vh;object-fit:contain}</style><video id="video" autoplay playsinline controls muted></video><script>
+const rtcPage = (
+  preview: boolean,
+) => `<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#000}video{display:block;width:100vw;height:100vh;object-fit:contain}</style><video id="video" autoplay playsinline ${preview ? "" : "controls"} muted></video><script>
 const send=(type,sdp)=>window.ReactNativeWebView.postMessage(JSON.stringify({type,sdp}));
 (async()=>{
  const pc=new RTCPeerConnection();
@@ -46,6 +51,8 @@ const send=(type,sdp)=>window.ReactNativeWebView.postMessage(JSON.stringify({typ
  await pc.setLocalDescription(await pc.createOffer());
  await new Promise(r=>{if(pc.iceGatheringState==='complete')r();else{const t=setTimeout(r,2500);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r();}};}});send("offer",pc.localDescription.sdp);
 })().catch(()=>send('error'));</script></html>`;
+
+const ViewerOpen = createContext(false);
 
 // Stay in the current native window so rotating can hide both system bars
 // without re-presenting a modal or interrupting the active player.
@@ -81,12 +88,54 @@ export function CameraHost({
         importantForAccessibility={camera ? "no-hide-descendants" : "auto"}
         pointerEvents={camera ? "none" : "auto"}
       >
-        {children(setCamera)}
+        <ViewerOpen value={!!camera}>{children(setCamera)}</ViewerOpen>
       </SafeAreaView>
       {camera && (
         <CameraView device={camera} fullscreen={fullscreen} onClose={close} />
       )}
     </>
+  );
+}
+
+export function CameraPreview({
+  device,
+  visible,
+  onLayout,
+  onOpen,
+}: {
+  device: Device;
+  visible: boolean;
+  onLayout: (event: LayoutChangeEvent) => void;
+  onOpen: () => void;
+}) {
+  const viewerOpen = useContext(ViewerOpen);
+  const focused = useIsFocused();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        (cameraMode(device) === "live"
+          ? "Open live camera for "
+          : "Open snapshot for ") + device.name
+      }
+      onPress={onOpen}
+      onLayout={onLayout}
+      style={styles.preview}
+    >
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={StyleSheet.absoluteFill}
+      >
+        {visible && focused && !viewerOpen && (
+          <Connection device={device} preview />
+        )}
+        <View style={styles.expand}>
+          <Maximize2 size={18} color="white" />
+        </View>
+      </View>
+    </Pressable>
   );
 }
 
@@ -153,6 +202,7 @@ function CameraView({
 type HlsProps = {
   device: Device;
   fullscreen: boolean;
+  preview: boolean;
   onReady: () => void;
   onFailure: () => void;
 };
@@ -164,6 +214,7 @@ function HlsVideo(props: HlsProps) {
 function HlsPlayer({
   device,
   fullscreen,
+  preview,
   cookie,
   onReady,
   onFailure,
@@ -181,6 +232,7 @@ function HlsPlayer({
     },
     (p) => {
       p.muted = true;
+      if (preview) p.audioMixingMode = "mixWithOthers";
       p.play();
     },
   );
@@ -195,21 +247,21 @@ function HlsPlayer({
       player={player}
       style={{ flex: 1, width: "100%" }}
       contentFit="contain"
-      nativeControls
-      fullscreenOptions={{ enable: !fullscreen }}
+      surfaceType={preview ? "textureView" : "surfaceView"}
+      nativeControls={!preview}
+      fullscreenOptions={{ enable: !preview && !fullscreen }}
       onFirstFrameRender={onReady}
     />
   );
 }
 type Mode = "hls" | "rtc" | "snapshot";
-type ConnectionProps = {
-  device: Device;
-  retry: () => void;
-  fullscreen: boolean;
-};
-function Connection({ device, retry, fullscreen }: ConnectionProps) {
+type ConnectionProps = { device: Device } & (
+  | { preview: true; fullscreen?: false; retry?: never }
+  | { preview?: false; fullscreen: boolean; retry: () => void }
+);
+function Connection(props: ConnectionProps) {
   const [mode, setMode] = useState<Mode>(() =>
-    cameraMode(device) === "snapshot" ? "snapshot" : "hls",
+    cameraMode(props.device) === "snapshot" ? "snapshot" : "hls",
   );
   const [active, setActive] = useState(AppState.currentState === "active");
   useEffect(() => {
@@ -219,21 +271,13 @@ function Connection({ device, retry, fullscreen }: ConnectionProps) {
     return () => subscription.remove();
   }, []);
   if (!active) return null;
-  return (
-    <Stream
-      key={mode}
-      device={device}
-      retry={retry}
-      fullscreen={fullscreen}
-      mode={mode}
-      onFallback={setMode}
-    />
-  );
+  return <Stream key={mode} {...props} mode={mode} onFallback={setMode} />;
 }
 function Stream({
   device,
   retry,
-  fullscreen,
+  fullscreen = false,
+  preview,
   mode,
   onFallback,
 }: ConnectionProps & {
@@ -245,7 +289,8 @@ function Stream({
   const [error, setError] = useState("");
   const [controller] = useState(() => new AbortController());
   const snapshot = mode === "snapshot";
-  const path = "/api/v1/devices/" + device.id;
+  const refreshImages = snapshot && cameraMode(device) === "snapshot";
+  const path = "/api/v1/devices/" + encodeURIComponent(device.id);
   const failed = useCallback(() => {
     if (controller.signal.aborted) return;
     if (mode === "hls") onFallback("rtc");
@@ -253,10 +298,10 @@ function Stream({
     else setError("Camera unavailable. Check the connection and try again.");
   }, [controller, mode, onFallback]);
   useEffect(() => {
-    if (ready || error) return;
+    if (snapshot || ready || error) return;
     const timeout = setTimeout(failed, mode === "rtc" ? 6500 : 15000);
     return () => clearTimeout(timeout);
-  }, [error, ready, mode, failed]);
+  }, [error, ready, snapshot, mode, failed]);
   useEffect(() => () => controller.abort(), [controller]);
   return (
     <>
@@ -265,15 +310,16 @@ function Stream({
           <HlsVideo
             device={device}
             fullscreen={fullscreen}
+            preview={!!preview}
             onReady={() => setReady(true)}
             onFailure={failed}
           />
         ) : snapshot ? (
           <View style={{ flex: 1, justifyContent: "center" }}>
-            <AnimalPhoto
+            <CameraSnapshot
               path={path + "/snapshot"}
               label={device.name + " snapshot"}
-              style={{ height: "100%", width: "100%" }}
+              refresh={refreshImages}
               onReady={() => setReady(true)}
               onFailure={failed}
             />
@@ -283,7 +329,7 @@ function Stream({
             ref={ref}
             style={{ flex: 1, backgroundColor: "#000" }}
             originWhitelist={["about:blank"]}
-            source={{ html }}
+            source={{ html: rtcPage(!!preview) }}
             javaScriptEnabled
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}
@@ -323,52 +369,149 @@ function Stream({
             }}
           />
         ))}
-      {(!fullscreen || !ready || snapshot || !!error) && (
-        <ScrollView
-          style={[
-            { flexGrow: error ? 1 : 0 },
-            fullscreen && !error && styles.notice,
-          ]}
-          contentContainerStyle={[
-            { padding: 18, gap: 12 },
-            fullscreen && styles.compact,
-            !!error && { flexGrow: 1, justifyContent: "center" },
-          ]}
-        >
-          <Text
-            accessibilityLiveRegion="polite"
-            style={{
-              color: error ? "#ffd8bb" : "#f2f6ec",
-              fontSize: 16,
-              flexShrink: 1,
-            }}
+      {preview ? (
+        <PreviewStatus
+          ready={ready}
+          error={!!error}
+          still={snapshot && !refreshImages}
+          images={refreshImages}
+        />
+      ) : (
+        (!fullscreen || !ready || snapshot || !!error) && (
+          <ScrollView
+            style={[
+              { flexGrow: error ? 1 : 0 },
+              fullscreen && !error && styles.notice,
+            ]}
+            contentContainerStyle={[
+              { padding: 18, gap: 12 },
+              fullscreen && styles.compact,
+              !!error && { flexGrow: 1, justifyContent: "center" },
+            ]}
           >
-            {error ||
-              (ready
-                ? snapshot
-                  ? cameraMode(device) === "live"
-                    ? "Live video is unavailable. Showing a still image."
-                    : "Still image · refresh to check again"
-                  : "Live camera"
-                : "Connecting to camera…")}
-          </Text>
-          {(!!error || snapshot) && (
-            <Action
-              title={
-                error || cameraMode(device) === "live"
-                  ? "Try again"
-                  : "Refresh snapshot"
-              }
-              onPress={retry}
-            />
-          )}
-        </ScrollView>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{
+                color: error ? "#ffd8bb" : "#f2f6ec",
+                fontSize: 16,
+                flexShrink: 1,
+              }}
+            >
+              {error ||
+                (ready
+                  ? snapshot
+                    ? refreshImages
+                      ? "Live images · refreshed every 2 seconds"
+                      : "Live video is unavailable. Showing a still image."
+                    : "Live camera"
+                  : "Connecting to camera…")}
+            </Text>
+            {(!!error || (snapshot && !refreshImages)) && (
+              <Action title="Try again" onPress={retry} />
+            )}
+          </ScrollView>
+        )
       )}
     </>
   );
 }
 
+// Request the next image only after the last one loaded. A fallback still
+// from a video camera stays a single, clearly labelled snapshot.
+function CameraSnapshot({
+  path,
+  label,
+  refresh,
+  onReady,
+  onFailure,
+}: {
+  path: string;
+  label: string;
+  refresh: boolean;
+  onReady: () => void;
+  onFailure: () => void;
+}) {
+  const [frame, setFrame] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    timer.current = setTimeout(onFailure, 15000);
+    return () => clearTimeout(timer.current);
+  }, [frame, onFailure]);
+  return (
+    <AnimalPhoto
+      path={refresh ? path + "?frame=" + frame : path}
+      label={label}
+      style={{ height: "100%", width: "100%" }}
+      onReady={() => {
+        clearTimeout(timer.current);
+        onReady();
+        if (refresh)
+          timer.current = setTimeout(() => setFrame((n) => n + 1), 2000);
+      }}
+      onFailure={onFailure}
+    />
+  );
+}
+
+function PreviewStatus({
+  ready,
+  error,
+  still,
+  images,
+}: {
+  ready: boolean;
+  error: boolean;
+  still: boolean;
+  images: boolean;
+}) {
+  const live = ready && !error && !still;
+  const title = error
+    ? "Preview unavailable"
+    : !ready
+      ? "Connecting…"
+      : still
+        ? "Still image"
+        : images
+          ? "Live images"
+          : "Live";
+  return (
+    <View style={[styles.badge, live && { backgroundColor: "#245c44" }]}>
+      {live && <Radio color="white" size={15} />}
+      <Text style={styles.status}>{title}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  preview: {
+    width: "100%",
+    aspectRatio: 16 / 9,
+    backgroundColor: "#152e25",
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  expand: {
+    position: "absolute",
+    right: 10,
+    bottom: 10,
+    padding: 9,
+    backgroundColor: "rgba(0,0,0,0.65)",
+    borderRadius: 20,
+  },
+  badge: {
+    position: "absolute",
+    left: 10,
+    top: 10,
+    maxWidth: "90%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    backgroundColor: "rgba(0,0,0,0.65)",
+  },
+  status: { color: "#fff", fontWeight: "700", fontSize: 13, flexShrink: 1 },
   close: {
     position: "absolute",
     width: 46,

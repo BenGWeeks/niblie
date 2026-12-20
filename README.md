@@ -220,8 +220,14 @@ numbered marker to show the matching clips. **Clear** returns to the day.
 Use **Browse recent moments** for the full list. The same daily timeline
 appears on a pet’s profile and under **View daily activity** on a camera.
 
-In **Devices**, tap **Open live camera** and turn your phone sideways for
-full-screen video. Turn it upright to bring back the camera name and controls.
+In **Devices**, cameras show muted previews on their cards. **Live** means video.
+**Live images** means a Home Assistant camera refreshes its image about every
+two seconds. If video fails and only a snapshot is available, the card says
+**Still image**. Previews pause when you scroll them out of view, open a
+camera or leave the app.
+
+Tap a preview and turn your phone sideways for full-screen viewing.
+Turn it upright to bring back the camera name and controls.
 Tap **×** in landscape or **Close** in portrait to return to Devices. If the
 screen stays upright, check that your phone allows screen rotation.
 
@@ -270,8 +276,7 @@ EXPO_PUBLIC variables. Add native modules through `bunx expo install`.
 
 After joining in your browser, return to the app and select **I’ve joined · check
 again** if needed. The verification screen accepts an authenticator code or a
-recovery code. Use **Sign out** to change accounts. Home Assistant cameras offer
-a refreshable snapshot. A camera with a local stream can also offer playback.
+recovery code. Use **Sign out** to change accounts.
 
 See [Home Assistant setup](docs/home-assistant.md), the [roadmap](docs/ROADMAP.md), [food profiles](docs/food-profiles.md),
 [bridge setup](docs/bridge.md), [architecture](docs/architecture.md),

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { initialServer, serverOrigin } from "./server-url";
 import { cameraMode, identity, swipeDecision } from "./labels";
 import { createFormats, validDay } from "./calendar";
+import { visiblePreviews } from "./camera-visibility";
 
 test("an unconfigured phone asks for the family server before sign-in", () => {
   expect(initialServer(null, undefined, false)).toBe("");
@@ -86,6 +87,22 @@ test("camera capabilities are independent of the device thumbnail", () => {
     cameraMode({ kind: "camera", streamKey: "demo", enabled: false }),
   ).toBeNull();
   expect(cameraMode({ kind: "fountain" })).toBeNull();
+});
+test("previews play only where their video overlaps the viewport", () => {
+  const layouts = new Map([
+    ["feeder", { cardTop: 12, offset: 8, height: 180 }],
+    ["door", { cardTop: 392, offset: 8, height: 180 }],
+    ["unmeasured", { cardTop: 118 }],
+  ]);
+  expect(visiblePreviews(layouts, 0, 0)).toEqual([]);
+  expect(visiblePreviews(layouts, 0, 400)).toEqual(["feeder"]);
+  expect(visiblePreviews(layouts, 100, 400)).toEqual(["feeder", "door"]);
+  expect(visiblePreviews(layouts, 200, 400)).toEqual(["door"]);
+  expect(visiblePreviews(layouts, 580, 400)).toEqual([]);
+  // Expanding activity pushes the second camera below the screen.
+  layouts.set("door", { cardTop: 1100, offset: 8, height: 180 });
+  expect(visiblePreviews(layouts, 200, 400)).toEqual([]);
+  expect(visiblePreviews(layouts, 0, 1500)).toEqual(["feeder", "door"]);
 });
 test("all reviewed labels take precedence over unconfirmed matches", () => {
   const suggestion = {
