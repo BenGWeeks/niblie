@@ -33,7 +33,8 @@ import {
   Plus,
   ArrowLeft,
 } from "lucide-react";
-import { momentAnimalIds, type Pet, type Recording } from "@/lib/types";
+import type { Pet, Recording } from "@/lib/types";
+import { petProfileMoments } from "@/lib/moment-activity";
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -157,9 +158,7 @@ export function PetProfile({ id }: { id: string }) {
     );
   const { pet, canEdit } = profile;
   const history = weights?.weights ?? [];
-  const moments = (clips?.recordings ?? []).filter((clip) =>
-    momentAnimalIds(clip).includes(id),
-  );
+  const moments = petProfileMoments(clips?.recordings ?? [], id);
   function savedMoment() {
     refreshSummary();
     return Promise.all([

@@ -1,4 +1,5 @@
 import {
+  confirmedAnimalIds,
   momentAnimalIds,
   type Device,
   type Pet,
@@ -88,6 +89,17 @@ export type ActivityLane = {
   pet?: Pet;
   moments: TimedMoment[];
 };
+
+/** Only pet rows distinguish confirmed sightings from pending identities.
+ * The recording itself remains a single moment on the device row. */
+export function laneCounts(row: ActivityLane) {
+  const total = row.moments.length;
+  if (!row.pet) return { count: total, suggestions: 0 };
+  const count = row.moments.filter(({ clip }) =>
+    confirmedAnimalIds(clip).includes(row.id),
+  ).length;
+  return { count, suggestions: total - count };
+}
 
 export function activityLanes(
   mode: LaneMode,

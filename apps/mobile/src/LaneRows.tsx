@@ -13,6 +13,7 @@ import {
 } from "lucide-react-native";
 import {
   laneMarkers,
+  laneCounts,
   minuteLabel,
   ranges,
   type ActivityLane,
@@ -78,7 +79,7 @@ export function LaneRows({
         </View>
       </View>
       {lanes.map((row) => {
-        const count = row.moments.length;
+        const { count, suggestions } = laneCounts(row);
         const Icon =
           mode === "cameras" ? Camera : row.pet ? PawPrint : Activity;
         return (
@@ -87,7 +88,13 @@ export function LaneRows({
               style={styles.name}
               accessible
               accessibilityLabel={
-                hasClips ? row.name + ", " + count + " moments" : row.name
+                hasClips
+                  ? row.name +
+                    ", " +
+                    count +
+                    (row.pet ? " confirmed sightings" : " moments") +
+                    (suggestions ? ", " + suggestions + " AI suggestions" : "")
+                  : row.name
               }
             >
               {hasClips &&
@@ -107,7 +114,17 @@ export function LaneRows({
                 <Text numberOfLines={2} style={styles.nameText}>
                   {row.name}
                 </Text>
-                {hasClips && <Text style={styles.tick}>{count}</Text>}
+                {hasClips && (
+                  <Text style={styles.tick}>
+                    {count}
+                    {suggestions > 0 && (
+                      <Text style={{ color: "#70479d" }}>
+                        {" "}
+                        · {suggestions} AI
+                      </Text>
+                    )}
+                  </Text>
+                )}
               </View>
             </View>
             <View style={styles.chart}>

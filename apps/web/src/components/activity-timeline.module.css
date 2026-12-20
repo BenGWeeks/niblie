@@ -235,6 +235,11 @@
   letter-spacing: -0.01em;
   font-size: 15px;
 }
+.name small.suggestions {
+  color: #70479d;
+  white-space: normal;
+  line-height: 1.1;
+}
 .name small {
   display: block;
   white-space: nowrap;

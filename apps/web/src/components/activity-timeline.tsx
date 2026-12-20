@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import {
   activityLanes,
+  laneCounts,
   laneMarkers,
   groupMoments,
   type ActivityGroup,
@@ -679,7 +680,7 @@ export function ActivityTimeline({
                 const source = sources.get(row.id);
                 const RowIcon =
                   mode === "cameras" ? (source?.Icon ?? Camera) : Activity;
-                const count = row.moments.length;
+                const { count, suggestions } = laneCounts(row);
                 const noun = row.pet ? "sighting" : "moment";
                 return (
                   <div
@@ -709,6 +710,14 @@ export function ActivityTimeline({
                           {count} {noun}
                           {count === 1 ? "" : "s"}
                         </small>
+                        {suggestions > 0 && (
+                          <small className={s.suggestions}>
+                            {suggestions}{" "}
+                            {suggestions === 1
+                              ? "AI suggestion"
+                              : "AI suggestions"}
+                          </small>
+                        )}
                       </div>
                     </div>
                     <div className={s.track}>

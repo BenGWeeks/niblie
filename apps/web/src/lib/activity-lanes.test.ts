@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   activityView,
   activityLanes,
+  laneCounts,
   laneMarkers,
   groupMoments,
   fullDay,
@@ -10,7 +11,11 @@ import {
   ranges,
   zoomAround,
 } from "./activity-lanes";
-import { hasSuggestedIdentity } from "./moment-activity";
+import {
+  hasSuggestedIdentity,
+  petProfileMoments,
+  needsIdentityReview,
+} from "./moment-activity";
 import type { Device, Pet, Recording } from "./types";
 
 const pets: Pet[] = ["one", "two"].map((id) => ({
@@ -103,6 +108,48 @@ test("review replaces suggestions, while unassigned clips remain reachable", () 
     expect(hasSuggestedIdentity(recording)).toBe(suggested);
   }
 });
+test("a confirmed still for one pet keeps another pet's pending guess in Training only", () => {
+  const part: Recording = {
+    ...guess,
+    id: "shared-still",
+    petId: "one",
+    petIds: ["one"],
+    animalReview: "animals",
+    identityReviewedAt: clip.startedAt,
+    recognition: {
+      ...guess.recognition!,
+      stillLabels: [
+        {
+          petId: "one",
+          preview: {
+            frame: 2,
+            phase: "middle",
+            box: [5, 6, 40, 50],
+            detectionScore: 0.78,
+          },
+        },
+      ],
+    },
+  };
+  expect(needsIdentityReview(part)).toBe(true);
+  expect(petProfileMoments([part], "one")).toEqual([part]);
+  expect(petProfileMoments([part], "two")).toEqual([]);
+  const ordinary = { ...guess, id: "ordinary" };
+  expect(petProfileMoments([part, ordinary, shared], "two")).toEqual([
+    ordinary,
+    shared,
+  ]);
+  const view = activityView([part, ordinary, shared], fullDay, "UTC");
+  const rows = activityLanes("pets", view.moments, pets, devices);
+  expect(rows.map(laneCounts)).toEqual([
+    { count: 2, suggestions: 0 },
+    { count: 1, suggestions: 1 },
+  ]);
+  expect(
+    laneCounts(activityLanes("cameras", view.moments, pets, devices)[0]),
+  ).toEqual({ count: 3, suggestions: 0 });
+});
+
 test("a dense hour preserves every moment and pins the selection on both axes", () => {
   const clips = Array.from({ length: 1002 }, (_, i) => ({
     ...shared,

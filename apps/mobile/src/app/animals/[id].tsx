@@ -20,6 +20,10 @@ import { ClipPreview, MomentCorrection } from "../../Moments";
 import { useResource, useSubmission } from "../../resource";
 import { Action, RequestState, ui, WebLink } from "../../ui";
 import { identity } from "../../labels";
+import {
+  petProfileMoments,
+  hasSuggestedIdentity,
+} from "../../../../web/src/lib/moment-activity";
 
 type Weight = { id: string; grams: number; measuredAt: string };
 
@@ -52,7 +56,9 @@ function Profile({ id }: { id: string }) {
   }
   const [open, setOpen] = useState<string>();
   const [limit, setLimit] = useState(8);
-  const visible = clips.data?.recordings;
+  const visible = clips.data && petProfileMoments(clips.data.recordings, id);
+  const suggestions = visible?.filter(hasSuggestedIdentity).length ?? 0;
+  const confirmed = (visible?.length ?? 0) - suggestions;
   const details = profile.data;
   return (
     <ScrollView
@@ -143,8 +149,11 @@ function Profile({ id }: { id: string }) {
           <RequestState resource={pets} name="pets for label editing" />
           {visible && (
             <Text style={ui.muted}>
-              {visible.length} {visible.length === 1 ? "moment" : "moments"}.
-              Visits do not measure food eaten.
+              {confirmed}{" "}
+              {confirmed === 1 ? "confirmed moment" : "confirmed moments"}
+              {suggestions > 0 &&
+                ` · ${suggestions} ${suggestions === 1 ? "AI suggestion" : "AI suggestions"}`}
+              . Visits do not measure food eaten.
             </Text>
           )}
           {visible?.slice(0, limit).map((c) => (
@@ -388,7 +397,7 @@ function MomentLabel({
 }) {
   const { busy: saving, begin, finish } = useSubmission();
   const [error, setError] = useState("");
-  const confirmed = clip.petIds?.includes(pet.id) || clip.petId === pet.id;
+  const confirmed = identity(clip).confirmed.includes(pet.id);
   const guess = identity(clip).expectedGuess ? clip.recognition : null;
   if (!confirmed && !guess?.matches.some((m) => m.petId === pet.id))
     return null;

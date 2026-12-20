@@ -7,14 +7,15 @@ the app never invents dates, weights or food intake.
 
 Little moments can be filtered by device or animal, including unidentified clips.
 Owners, admins and editors can change a recording's animal label in the library or on the
-animal profile. Corrections verify identity only; they do not approve food intake
-estimates. The database records who last corrected identity and when. Only clips
-currently labelled as an animal appear in that animal's profile.
+animal profile. Corrections verify identity only. The database records who last
+corrected identity and when. Pet profiles show confirmed clips and clearly
+marked suggestions. If a reviewer confirms one pet in a shared clip, remaining
+guesses for other pets stay in AI Training until reviewed.
 
-The feeding activity chart counts labelled recordings over 14 UTC days, from the
-latest 100 matching clips. It does not count meals or show grams eaten. Experimental local identity suggestions are available; calibrated food-intake
-estimation is not implemented. See [recognition](recognition.md) for the models
-and their limits.
+The timeline counts confirmed sightings separately from suggestions. A device
+row counts each saved clip once, even if several pets appear. These counts
+cannot establish how much food an animal ate. See [recognition](recognition.md)
+for the models and their limits.
 
 ## Add gallery references
 
