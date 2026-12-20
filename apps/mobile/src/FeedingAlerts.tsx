@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useSubmission } from "./resource";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -62,15 +63,21 @@ function AlertAction({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const tr = useTranslate();
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        title === "Undo" ? "Undo dismissal" : title + " alert for " + name
+        title === "Undo"
+          ? tr("Undo dismissal")
+          : title === "Dismiss"
+            ? tr("Dismiss alert for {0}", name)
+            : tr("Restore alert for {0}", name)
       }
       accessibilityHint={
         title === "Dismiss"
-          ? "Hides this alert for your account only"
+          ? tr("Hides this alert for your account only")
           : undefined
       }
       disabled={disabled}
@@ -83,7 +90,7 @@ function AlertAction({
         opacity: pressed || disabled ? 0.55 : 1,
       })}
     >
-      <Text style={ui.link}>{title}</Text>
+      <Text style={ui.link}>{tr(title)}</Text>
     </Pressable>
   );
 }
@@ -133,6 +140,8 @@ export function FeedingAlerts({
   revision: number;
   settings?: boolean;
 }) {
+  const tr = useTranslate();
+
   const [data, setData] = useState<State>();
   const router = useRouter();
   const [access, setAccess] = useState<Permission>("unknown");
@@ -191,10 +200,10 @@ export function FeedingAlerts({
       setUndo(dismissed ? alertId : undefined);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setBannerError("The report has changed. Check the latest alerts.");
+        setBannerError(tr("The report has changed. Check the latest alerts."));
         await refresh();
       } else {
-        setBannerError("Couldn’t update this alert. Try again.");
+        setBannerError(tr("Couldn’t update this alert. Try again."));
       }
     } finally {
       finish();
@@ -208,7 +217,7 @@ export function FeedingAlerts({
       else await registerPhone();
     } catch (e) {
       setMessage(
-        e instanceof Error ? e.message : "Couldn’t update phone alerts.",
+        e instanceof Error ? e.message : tr("Couldn’t update phone alerts."),
       );
     } finally {
       await refresh();
@@ -219,12 +228,12 @@ export function FeedingAlerts({
     return failed ? (
       <View style={ui.card}>
         <Text accessibilityRole="alert" style={ui.error}>
-          Couldn’t check for failed feeds.
+          {tr("Couldn’t check for failed feeds.")}
         </Text>
-        <Action title="Check again" onPress={() => void refresh()} />
+        <Action title={tr("Check again")} onPress={() => void refresh()} />
       </View>
     ) : (
-      <Text style={ui.muted}>Checking feeding reports…</Text>
+      <Text style={ui.muted}>{tr("Checking feeding reports…")}</Text>
     );
   const registered = data.registered ?? data.subscribed;
   const enabled = data.ready && registered && access === "allowed";
@@ -239,7 +248,7 @@ export function FeedingAlerts({
       {lastDismissed && (
         <View style={actions}>
           <Text accessibilityLiveRegion="polite" style={ui.muted}>
-            Alert dismissed for you.
+            {tr("Alert dismissed for you.")}
           </Text>
           <AlertAction
             title="Undo"
@@ -258,27 +267,28 @@ export function FeedingAlerts({
             style={alertStyle}
           >
             <Text style={alertTitle}>
-              {feedAlertTitle(report, formats.wallTime)}
+              {feedAlertTitle(report, formats.wallTime, tr)}
             </Text>
             {"requestedAt" in report ? (
               <Text>
-                Manual feed requested {formats.dateTime(report.requestedAt)}.
-                Check the feeder and bowl before sending more.
+                {tr("Manual feed requested")}{" "}
+                {formats.dateTime(report.requestedAt)}
+                {tr(". Check the feeder and bowl before sending more.")}
               </Text>
             ) : (
               <>
                 <Text>
                   {report.output
-                    ? "Check the bowl and feeder."
-                    : "Check the feeder and food supply."}
+                    ? tr("Check the bowl and feeder.")
+                    : tr("Check the feeder and food supply.")}
                 </Text>
                 <Text style={ui.muted}>
                   {report.capturedAt
                     ? (report.output
-                        ? "Reported locally "
-                        : "Saved report from ") +
+                        ? tr("Reported locally") + " "
+                        : tr("Saved report from") + " ") +
                       formats.dateTime(report.capturedAt)
-                    : "Last report time unknown"}
+                    : tr("Last report time unknown")}
                 </Text>
               </>
             )}
@@ -290,7 +300,7 @@ export function FeedingAlerts({
                 }
                 style={{ minHeight: 44, justifyContent: "center" }}
               >
-                <Text style={ui.link}>View feeder</Text>
+                <Text style={ui.link}>{tr("View feeder")}</Text>
               </Pressable>
               {alertId && (
                 <AlertAction
@@ -307,25 +317,31 @@ export function FeedingAlerts({
       {settings && !data.ready && <LocalPhoneDelivery />}
       {settings && data.ready && (
         <View style={ui.card}>
-          <Text style={ui.title}>Alerts on this phone</Text>
+          <Text style={ui.title}>{tr("Alerts on this phone")}</Text>
           <Text style={ui.muted}>
             {enabled
-              ? "Enabled for this sign-in and household. Choose the alerts you want above."
+              ? tr(
+                  "Enabled for this sign-in and household. Choose the alerts you want above.",
+                )
               : access === "blocked"
-                ? "Notifications are blocked on this phone."
+                ? tr("Notifications are blocked on this phone.")
                 : access === "unknown"
-                  ? "Couldn’t verify phone permission."
+                  ? tr("Couldn’t verify phone permission.")
                   : registered
-                    ? "This account is subscribed. Phone permission is still needed."
-                    : "Off for this sign-in. Phone alerts use your saved preferences."}
+                    ? tr(
+                        "This account is subscribed. Phone permission is still needed.",
+                      )
+                    : tr(
+                        "Off for this sign-in. Phone alerts use your saved preferences.",
+                      )}
           </Text>
           {access === "blocked" || access === "unknown" ? (
             <Action
-              title="Open phone settings"
+              title={tr("Open phone settings")}
               onPress={() =>
                 void Linking.openSettings().catch(() =>
                   setMessage(
-                    "Open your phone’s notification settings for Niblie.",
+                    tr("Open your phone’s notification settings for Niblie."),
                   ),
                 )
               }
@@ -333,7 +349,7 @@ export function FeedingAlerts({
           ) : (
             !enabled && (
               <Action
-                title={busy ? "Updating…" : "Enable phone alerts"}
+                title={busy ? tr("Updating…") : tr("Enable phone alerts")}
                 disabled={busy}
                 onPress={() => void toggle(false)}
               />
@@ -343,8 +359,8 @@ export function FeedingAlerts({
             <Action
               title={
                 enabled
-                  ? "Turn off alerts on this phone"
-                  : "Remove this phone’s subscription"
+                  ? tr("Turn off alerts on this phone")
+                  : tr("Remove this phone’s subscription")
               }
               disabled={busy}
               onPress={() => void toggle(true)}
@@ -359,9 +375,9 @@ export function FeedingAlerts({
       )}
       {settings && !!data.dismissed?.length && (
         <View style={ui.card}>
-          <Text style={ui.title}>Dismissed alerts</Text>
+          <Text style={ui.title}>{tr("Dismissed alerts")}</Text>
           <Text style={ui.muted}>
-            Hidden for you only. Any required bowl checks still apply.
+            {tr("Hidden for you only. Any required bowl checks still apply.")}
           </Text>
           {data.dismissed.map((report) => {
             const at =
@@ -369,11 +385,11 @@ export function FeedingAlerts({
             return (
               <View key={report.alertId}>
                 <Text style={[ui.actionText, { textAlign: "left" }]}>
-                  {feedAlertTitle(report, formats.wallTime)}
+                  {feedAlertTitle(report, formats.wallTime, tr)}
                 </Text>
                 <View style={actions}>
                   <Text style={ui.muted}>
-                    {at ? formats.dateTime(at) : "Time unknown"}
+                    {at ? formats.dateTime(at) : tr("Time unknown")}
                   </Text>
                   <AlertAction
                     title="Restore"

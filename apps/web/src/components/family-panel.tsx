@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import useSWR from "swr";
 import { Users, Send, Copy, Trash2 } from "lucide-react";
@@ -14,9 +16,10 @@ const permissions: Record<Role, string> = {
     "Can edit household content and manage devices, recording settings and household access.",
 };
 function RoleOptions() {
+  const tr = useTranslate();
   return Object.entries(roleLabels).map(([value, label]) => (
     <option key={value} value={value}>
-      {label}
+      {tr(label)}
     </option>
   ));
 }
@@ -38,6 +41,8 @@ export function FamilyPanel({
   householdId?: string;
   demo?: boolean;
 }) {
+  const tr = useTranslate();
+
   const [message, setMessage] = useState("");
   const [action, setAction] = useState<"invite" | "role" | "cancel" | null>(
     null,
@@ -54,7 +59,7 @@ export function FamilyPanel({
     demo || !householdId ? null : ["family", householdId],
     async () => {
       const r = await fetch("/api/v1/family");
-      if (!r.ok) throw new Error("Could not load family.");
+      if (!r.ok) throw new Error(tr("Could not load family."));
       return r.json();
     },
   );
@@ -75,14 +80,16 @@ export function FamilyPanel({
       );
       if (!response.ok)
         throw new Error(
-          (await response.json()).error ?? "Could not change access.",
+          (await response.json()).error ?? tr("Could not change access."),
         );
       await mutate();
-      setMessage(`${member.name} now has ${roleLabels[role]} access.`);
+      setMessage(
+        tr("{0} now has {1} access.", member.name, tr(roleLabels[role])),
+      );
       setChange(null);
     } catch (error) {
       setChangeError(
-        error instanceof Error ? error.message : "Could not change access.",
+        error instanceof Error ? error.message : tr("Could not change access."),
       );
     } finally {
       setAction(null);
@@ -92,7 +99,10 @@ export function FamilyPanel({
   async function cancelInvitation(invite: Family["invitations"][number]) {
     if (
       !window.confirm(
-        `Cancel the invitation for ${invite.email}? The current link will stop working.`,
+        tr(
+          "Cancel the invitation for {0}? The current link will stop working.",
+          invite.email,
+        ),
       )
     )
       return;
@@ -106,7 +116,8 @@ export function FamilyPanel({
       if (!response.ok) {
         if (response.status === 404) await mutate();
         throw new Error(
-          (await response.json()).error ?? "Could not cancel the invitation.",
+          (await response.json()).error ??
+            tr("Could not cancel the invitation."),
         );
       }
       if (!email || email.toLowerCase() === invite.email.toLowerCase()) {
@@ -118,14 +129,16 @@ export function FamilyPanel({
         );
       }
       setMessage(
-        "Invitation cancelled. You can invite this person again with a new link.",
+        tr(
+          "Invitation cancelled. You can invite this person again with a new link.",
+        ),
       );
       await mutate();
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Could not cancel the invitation.",
+          : tr("Could not cancel the invitation."),
       );
     } finally {
       setAction(null);
@@ -135,39 +148,41 @@ export function FamilyPanel({
   return (
     <section className="panel family-panel" id="family" tabIndex={-1}>
       <h2>
-        <Users size={20} /> Family & sharing
+        <Users size={20} /> {tr("Family & sharing")}
       </h2>
       <p className="muted">
-        <strong>Two-factor authentication is required for everyone.</strong>{" "}
-        Each member uses their own password and authenticator. Anyone without an
-        authenticator must set one up when they sign in before they can access
-        the household.
+        <strong>
+          {tr("Two-factor authentication is required for everyone.")}
+        </strong>{" "}
+        {tr(
+          "Each member uses their own password and authenticator. Anyone without an authenticator must set one up when they sign in before they can access the household.",
+        )}
       </p>
       {error && (
         <p role="alert">
-          Family details are unavailable.{" "}
+          {tr("Family details are unavailable.")}{" "}
           <Button type="button" variant="outline" onClick={() => void mutate()}>
-            Try again
+            {tr("Try again")}
           </Button>
         </p>
       )}
       {!demo && householdId && !error && !data && (
-        <p role="status">Loading family members…</p>
+        <p role="status">{tr("Loading family members…")}</p>
       )}
       {demo ? (
         <p className="notice">
-          Sample household. Invitations are not sent from the demo.
+          {tr("Sample household. Invitations are not sent from the demo.")}
         </p>
       ) : (
         <>
           {data?.canInvite && (
             <details className="family-roles">
-              <summary>What can each role do?</summary>
+              <summary>{tr("What can each role do?")}</summary>
               <dl>
                 {(["viewer", "editor", "admin"] as const).map((role) => (
                   <div key={role}>
-                    <dt>{roleLabels[role]}</dt>
-                    <dd>{permissions[role]}</dd>
+                    <dt>{tr(roleLabels[role])}</dt>
+                    <dd>{tr(permissions[role])}</dd>
                   </div>
                 ))}
               </dl>
@@ -182,7 +197,7 @@ export function FamilyPanel({
                 </div>
                 {data.canInvite && !m.role.split(",").includes("owner") ? (
                   <select
-                    aria-label={`Access for ${m.name}`}
+                    aria-label={tr("Access for {0}", m.name)}
                     value={m.role === "member" ? "viewer" : m.role}
                     disabled={busy}
                     onChange={(e) => {
@@ -198,8 +213,8 @@ export function FamilyPanel({
                 ) : (
                   <span className="family-role-readonly">
                     {m.role === "member"
-                      ? "Viewer"
-                      : m.role.charAt(0).toUpperCase() + m.role.slice(1)}
+                      ? tr("Viewer")
+                      : tr(m.role.charAt(0).toUpperCase() + m.role.slice(1))}
                   </span>
                 )}
               </li>
@@ -207,7 +222,9 @@ export function FamilyPanel({
           </ul>
           {data?.invitations.map((i) => (
             <div className="family-invite" key={i.id}>
-              <span>{i.email} · Pending</span>
+              <span>
+                {i.email} {tr("· Pending")}
+              </span>
               <div className="family-invite-actions">
                 <Button
                   variant="outline"
@@ -215,22 +232,22 @@ export function FamilyPanel({
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(i.url);
-                      setMessage("Invitation link copied.");
+                      setMessage(tr("Invitation link copied."));
                     } catch {
                       setMessage(i.url);
                     }
                   }}
                 >
                   <Copy size={14} />
-                  Copy link
+                  {tr("Copy link")}
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   className="cancel-invite"
-                  title="Cancel invitation"
-                  aria-label={`Cancel invitation for ${i.email}`}
+                  title={tr("Cancel invitation")}
+                  aria-label={tr("Cancel invitation for {0}", i.email)}
                   disabled={busy}
                   onClick={() => cancelInvitation(i)}
                 >
@@ -255,30 +272,32 @@ export function FamilyPanel({
                   const result = await r.json();
                   if (!r.ok)
                     throw new Error(
-                      result.error ?? "Could not create invitation.",
+                      result.error ?? tr("Could not create invitation."),
                     );
                   setEmail("");
                   setRole("viewer");
                   setMessage(
                     result.emailSent
-                      ? "Invitation email sent."
-                      : "Invitation created. Use Copy link to share it. Email delivery is off.",
+                      ? tr("Invitation email sent.")
+                      : tr(
+                          "Invitation created. Use Copy link to share it. Email delivery is off.",
+                        ),
                   );
                   await mutate();
                 } catch (err) {
                   setMessage(
                     err instanceof Error
                       ? err.message
-                      : "Could not create invitation.",
+                      : tr("Could not create invitation."),
                   );
                 } finally {
                   setAction(null);
                 }
               }}
             >
-              <h3>Invite someone</h3>
+              <h3>{tr("Invite someone")}</h3>
               <label>
-                Email address
+                {tr("Email address")}
                 <input
                   name="email"
                   type="email"
@@ -290,7 +309,7 @@ export function FamilyPanel({
                 />
               </label>
               <label>
-                Access
+                {tr("Access")}
                 <select
                   name="role"
                   disabled={busy}
@@ -303,7 +322,9 @@ export function FamilyPanel({
               </label>
               <Button disabled={busy}>
                 <Send size={15} />
-                {action === "invite" ? "Creating invitation…" : "Invite"}
+                {action === "invite"
+                  ? tr("Creating invitation…")
+                  : tr("Invite")}
               </Button>
               <p id="invite-role-help">{permissions[role]}</p>
             </form>
@@ -318,13 +339,14 @@ export function FamilyPanel({
           busy={busy}
           onClose={() => setChange(null)}
         >
-          <h2 id="family-change-title">Change household access?</h2>
+          <h2 id="family-change-title">{tr("Change household access?")}</h2>
           <p>
-            Change {change.member.name} ({change.member.email}) from{" "}
-            {roleLabels[change.member.role as Role] ?? "Viewer"} to{" "}
-            <strong>{roleLabels[change.role]}</strong>?
+            {tr("Change")} {change.member.name} ({change.member.email}
+            {tr(") from")}{" "}
+            {tr(roleLabels[change.member.role as Role] ?? "Viewer")} {tr("to")}{" "}
+            <strong>{tr(roleLabels[change.role])}</strong>?
           </p>
-          <p>{permissions[change.role]}</p>
+          <p>{tr(permissions[change.role])}</p>
           {changeError && <p role="alert">{changeError}</p>}
           <div className="dialog-actions">
             <Button
@@ -333,10 +355,10 @@ export function FamilyPanel({
               disabled={busy}
               onClick={() => setChange(null)}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="button" disabled={busy} onClick={applyChange}>
-              {busy ? "Updating…" : "Change access"}
+              {busy ? tr("Updating…") : tr("Change access")}
             </Button>
           </div>
         </ModalDialog>

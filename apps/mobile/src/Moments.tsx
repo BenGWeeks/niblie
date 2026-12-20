@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useRef, useState } from "react";
 import {
   Alert,
@@ -45,11 +46,13 @@ export function Media({
   backToPhoto?: () => void;
   toggleZoom?: () => void;
 }) {
+  const tr = useTranslate();
+
   const cookie = useMediaCookie();
   if (!playing)
     return (
       <AnimalPhoto
-        label="Moment preview"
+        label={tr("Moment preview")}
         path={"/api/v1/recordings/" + clip.id + "/thumbnail"}
         style={{ width: "100%", height: "100%" }}
       />
@@ -60,8 +63,8 @@ export function Media({
         backToPhoto={backToPhoto}
         message={
           cookie === ""
-            ? "Sign in again to play this moment."
-            : "Opening moment…"
+            ? tr("Sign in again to play this moment.")
+            : tr("Opening moment…")
         }
       />
     );
@@ -88,6 +91,8 @@ export function ClipPreview({
   startPlaying?: boolean;
   inset?: number;
 }) {
+  const tr = useTranslate();
+
   const [playing, setPlaying] = useState(startPlaying);
   const [videoAspect, setVideoAspect] = useState(16 / 9);
   const [viewWidth, setViewWidth] = useState(0);
@@ -111,11 +116,11 @@ export function ClipPreview({
         <Media clip={clip} playing={playing} onAspect={setVideoAspect} />
       </View>
       <Action
-        title={playing ? "Show thumbnail" : "Play moment"}
+        title={playing ? tr("Show thumbnail") : tr("Play moment")}
         onPress={() => setPlaying(!playing)}
       />
       <WebLink
-        title="Open this moment on the web"
+        title={tr("Open this moment on the web")}
         path={"/moments/" + clip.id}
       />
     </>
@@ -142,6 +147,8 @@ export function Moments({
   onSaved,
 }: ReviewProps &
   QueuePage & { recordings?: Recording[]; suggestions?: Recording[] }) {
+  const tr = useTranslate();
+
   const [review, setReview] = useState(false);
   const [open, setOpen] = useState<string>();
   const [limit, setLimit] = useState(12);
@@ -151,23 +158,26 @@ export function Moments({
     <>
       {queue && (
         <View style={ui.card}>
-          <Text style={ui.title}>Review guesses</Text>
+          <Text style={ui.title}>{tr("Review guesses")}</Text>
           {queue.length ? (
             <Action
               primary
               title={
-                "Review " +
+                tr("Review") +
+                " " +
                 total +
                 (total === 1 ? " suggestion" : " suggestions")
               }
               onPress={() => setReview(true)}
             />
           ) : (
-            <Text style={ui.muted}>No suggestions waiting for review.</Text>
+            <Text style={ui.muted}>
+              {tr("No suggestions waiting for review.")}
+            </Text>
           )}
           {!!before && (
             <Action
-              title="Return to all guesses"
+              title={tr("Return to all guesses")}
               onPress={() => setBefore?.("")}
             />
           )}
@@ -191,28 +201,29 @@ export function Moments({
       {recordings?.slice(0, limit).map((r) => {
         const { status, ids } = identity(r);
         const names = ids.map(
-          (id) => pets.find((p) => p.id === id)?.name ?? "Unknown animal",
+          (id) => pets.find((p) => p.id === id)?.name ?? tr("Unknown animal"),
         );
         return (
           <View style={ui.card} key={r.id}>
-            <Text style={ui.link}>{status}</Text>
+            <Text style={ui.link}>{tr(status)}</Text>
             {!!names.length && (
-              <Text style={ui.title}>{names.join(" and ")}</Text>
+              <Text style={ui.title}>{names.join(" " + tr("and") + " ")}</Text>
             )}
             <Text style={ui.muted}>
               {formats.dateTime(r.startedAt)} · {r.durationSeconds}s
             </Text>
             {r.estimatedGrams != null && (
               <Text style={ui.muted}>
-                Estimated intake · ~{r.estimatedGrams} g
+                {tr("Estimated intake · ~")}
+                {r.estimatedGrams} g
                 {r.confidence != null
-                  ? " · " + r.confidence + "% confidence"
+                  ? " · " + r.confidence + tr("% confidence")
                   : ""}
               </Text>
             )}
             {open === r.id && <ClipPreview clip={r} />}
             <Action
-              title={open === r.id ? "Close preview" : "View moment"}
+              title={open === r.id ? tr("Close preview") : tr("View moment")}
               onPress={() => setOpen(open === r.id ? undefined : r.id)}
             />
           </View>
@@ -220,14 +231,15 @@ export function Moments({
       })}
       {recordings && recordings.length > limit && (
         <Action
-          title="Show more moments"
+          title={tr("Show more moments")}
           onPress={() => setLimit(limit + 12)}
         />
       )}
       {recordings?.length === 0 && (
         <Text style={ui.muted}>
-          No moments yet. Recorded visits appear here after a recorder is
-          connected.
+          {tr(
+            "No moments yet. Recorded visits appear here after a recorder is connected.",
+          )}
         </Text>
       )}
     </>
@@ -242,6 +254,8 @@ function ReviewQueue({
   close,
   ...props
 }: ReviewProps & QueuePage & { clips: Recording[]; close: () => void }) {
+  const tr = useTranslate();
+
   const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -334,21 +348,25 @@ function ReviewQueue({
           <>
             <Text style={ui.title}>
               {older
-                ? "More guesses to review"
+                ? tr("More guesses to review")
                 : skipped.length || before
-                  ? "All remaining guesses skipped"
-                  : "No more guesses to review"}
+                  ? tr("All remaining guesses skipped")
+                  : tr("No more guesses to review")}
             </Text>
             {!!older && (
               <Action
                 primary
-                title={"Review " + remaining + " older guesses"}
+                title={
+                  remaining === 1
+                    ? tr("Review 1 older guess")
+                    : tr("Review {0} older guesses", remaining)
+                }
                 onPress={() => setBefore?.(older)}
               />
             )}
             {(skipped.length > 0 || !!before) && (
               <Action
-                title="Show skipped guesses"
+                title={tr("Show skipped guesses")}
                 onPress={() => {
                   setSkipped([]);
                   setBefore?.("");
@@ -383,6 +401,8 @@ function ReviewCard({
   setBusy: (value: boolean) => void;
   skip: () => void;
 }) {
+  const tr = useTranslate();
+
   const { width, height, fontScale } = useWindowDimensions();
   const [ready, setReady] = useState(false);
   const [zoomed, setZoomed] = useState(false);
@@ -390,7 +410,7 @@ function ReviewCard({
   const [editing, setEditing] = useState(false),
     [error, setError] = useState("");
   const { expectedGuess } = trainingExpectation(clip);
-  const evidence = reviewEvidence(clip);
+  const evidence = reviewEvidence(clip, tr);
   const target = evidence?.target;
   const ids = target ? [target.petId] : expectedGuess.petIds;
   const known = pets.filter((p) => ids.includes(p.id));
@@ -438,19 +458,23 @@ function ReviewCard({
     try {
       const result = await saveLabels(clip, choice);
       if (result.retry)
-        setNotice("Niblie will look for another match for that photo.");
+        setNotice(tr("Niblie will look for another match for that photo."));
       else if (target && expectedGuess.petIds.length > 1)
-        setNotice("Another animal in the same clip.");
+        setNotice(tr("Another animal in the same clip."));
       await onSaved();
     } catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
         setNotice(
-          "This moment changed. Your choice wasn’t saved. Check the refreshed queue before deciding.",
+          tr(
+            "This moment changed. Your choice wasn’t saved. Check the refreshed queue before deciding.",
+          ),
         );
         setEditing(false);
         await onSaved();
       } else
-        setError(e instanceof Error ? e.message : "Couldn’t save the review.");
+        setError(
+          e instanceof Error ? e.message : tr("Couldn’t save the review."),
+        );
     } finally {
       saving.current = false;
       setBusy(false);
@@ -463,8 +487,10 @@ function ReviewCard({
       {playing ? (
         <Text style={ui.muted}>
           {target
-            ? "Watch for context. Return to the photo to identify the animal."
-            : "Watch the full clip before labelling this moment."}
+            ? tr(
+                "Watch for context. Return to the photo to identify the animal.",
+              )
+            : tr("Watch the full clip before labelling this moment.")}
         </Text>
       ) : editing ? (
         <PetChoices
@@ -497,25 +523,26 @@ function ReviewCard({
         <>
           <SuggestedPets pets={known} retry={evidence?.retry} />
           <Text style={ui.muted}>
-            There’s no saved close-up for this older guess. Check the clip to
-            label the whole moment.
+            {tr(
+              "There’s no saved close-up for this older guess. Check the clip to label the whole moment.",
+            )}
           </Text>
           <Action
-            title={"Watch the clip · " + clip.durationSeconds + "s"}
+            title={tr("Watch the clip ·") + " " + clip.durationSeconds + "s"}
             disabled={busy}
             onPress={() => setPlaying(true)}
           />
           <Action
-            title="Label the whole moment"
+            title={tr("Label the whole moment")}
             disabled={busy}
             onPress={() => setEditing(true)}
           />
           <Action
-            title="Dismiss suggestion"
+            title={tr("Dismiss suggestion")}
             disabled={busy}
             onPress={() => void save("reject")}
           />
-          <Action title="Skip" disabled={busy} onPress={skip} />
+          <Action title={tr("Skip")} disabled={busy} onPress={skip} />
         </>
       )}
       {!!error && (
@@ -524,7 +551,7 @@ function ReviewCard({
             {error}
           </Text>
           <Action
-            title="Reload guesses"
+            title={tr("Reload guesses")}
             disabled={busy}
             onPress={() => void onSaved()}
           />
@@ -637,7 +664,7 @@ function ReviewCard({
               </Text>
               <WebLink
                 path={"/moments/" + clip.id}
-                title="Open this moment on the web"
+                title={tr("Open this moment on the web")}
               />
             </>
           )}
@@ -683,6 +710,8 @@ export function MomentCorrection({
   pets: Pet[];
   onSaved: () => Promise<void>;
 }) {
+  const tr = useTranslate();
+
   // Freeze the snapshot the reviewer saw. Never apply a pending choice to new labels.
   const [editing, setEditing] = useState<Recording | null>(null);
   const [error, setError] = useState("");
@@ -701,12 +730,15 @@ export function MomentCorrection({
       if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
         setEditing(null);
         Alert.alert(
-          "This moment changed",
-          "Your choice wasn’t saved. Refresh the list to see the latest labels.",
-          [{ text: "Refresh", onPress: () => void onSaved() }],
+          tr("This moment changed"),
+          tr(
+            "Your choice wasn’t saved. Refresh the list to see the latest labels.",
+          ),
+          [{ text: tr("Refresh"), onPress: () => void onSaved() }],
           { cancelable: false },
         );
-      } else setError(e instanceof Error ? e.message : "Couldn’t save labels.");
+      } else
+        setError(e instanceof Error ? e.message : tr("Couldn’t save labels."));
     } finally {
       finish();
     }
@@ -731,7 +763,7 @@ export function MomentCorrection({
         />
       ) : (
         <Action
-          title="Edit labels"
+          title={tr("Edit labels")}
           disabled={busy}
           onPress={() => {
             setError("");

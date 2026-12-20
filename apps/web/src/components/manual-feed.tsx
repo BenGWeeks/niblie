@@ -1,4 +1,5 @@
 "use client";
+import { useTranslate } from "@/components/language";
 
 import { useRef, useState } from "react";
 import useSWR from "swr";
@@ -15,7 +16,6 @@ import {
   type FeedLink,
   type FeedReceipt,
   type FeedReview,
-  portionLabel,
 } from "@/lib/manual-feed";
 import { useDates } from "./date-preferences";
 import { ModalDialog } from "./modal-dialog";
@@ -48,13 +48,15 @@ export function FeedHistory({
   items: FeedReceipt[];
   devices?: { id: string; name: string }[];
 }) {
+  const tr = useTranslate();
+
   const { dateTime, time } = useDates();
   if (!items.length) return null;
   return (
-    <section aria-label="Manual feeds" className={css.history}>
+    <section aria-label={tr("Manual feeds")} className={css.history}>
       <h3>
         <History size={17} aria-hidden />
-        Manual feeds
+        {tr("Manual feeds")}
       </h3>
       <ul>
         {items.map((item) => {
@@ -71,12 +73,19 @@ export function FeedHistory({
                 <strong data-warning={item.needsCheck}>{item.summary}</strong>
                 <small>
                   {item.purpose === "empty-test"
-                    ? "No food loaded"
-                    : portionLabel(item.requestedPortions) + " requested"}
-                  {item.reportedAt && " · Reported " + time(item.reportedAt)}
+                    ? tr("No food loaded")
+                    : item.requestedPortions === 1
+                      ? tr("1 portion requested")
+                      : tr("{0} portions requested", item.requestedPortions)}
+                  {item.reportedAt &&
+                    " " + tr("· Reported") + " " + time(item.reportedAt)}
                   {item.estimatedGrams != null &&
-                    " · about " + Number(item.estimatedGrams.toFixed(2)) + " g"}
-                  {item.checkedAt && " · Bowl checked"}
+                    " " +
+                      tr("· about") +
+                      " " +
+                      Number(item.estimatedGrams.toFixed(2)) +
+                      " g"}
+                  {item.checkedAt && " " + tr("· Bowl checked")}
                 </small>
               </div>
             </li>
@@ -88,38 +97,40 @@ export function FeedHistory({
 }
 
 function ConnectionDetails({ link }: { link: FeedLink }) {
+  const tr = useTranslate();
+
   const { dateTime } = useDates();
   const report = link.lastOutput;
   return (
     <details className={css.connection}>
       <summary>
         <ChevronRight size={16} aria-hidden />
-        Connection details
+        {tr("Connection details")}
         <span data-state={link.state}>
           {link.state === "online"
-            ? "Online"
+            ? tr("Online")
             : link.state === "offline"
-              ? "Offline"
-              : "Unverified"}
+              ? tr("Offline")
+              : tr("Unverified")}
         </span>
       </summary>
       <dl>
         <div>
-          <dt>Local connection</dt>
+          <dt>{tr("Local connection")}</dt>
           <dd>Home Assistant</dd>
         </div>
         <div>
-          <dt>Last status check</dt>
+          <dt>{tr("Last status check")}</dt>
           <dd>
             {link.checkedAt ? (
               <time dateTime={link.checkedAt}>{dateTime(link.checkedAt)}</time>
             ) : (
-              "Check unavailable"
+              tr("Check unavailable")
             )}
           </dd>
         </div>
         <div>
-          <dt>Last output report</dt>
+          <dt>{tr("Last output report")}</dt>
           <dd>
             {report ? (
               <>
@@ -127,9 +138,9 @@ function ConnectionDetails({ link }: { link: FeedLink }) {
                 <time dateTime={report.at}>{dateTime(report.at)}</time>
               </>
             ) : link.state === "online" ? (
-              "No output reported yet"
+              tr("No output reported yet")
             ) : (
-              "Report unavailable"
+              tr("Report unavailable")
             )}
           </dd>
         </div>
@@ -139,6 +150,8 @@ function ConnectionDetails({ link }: { link: FeedLink }) {
 }
 
 export function ManualFeed({ id, name }: { id: string; name: string }) {
+  const tr = useTranslate();
+
   const url = "/api/v1/devices/" + id + "/dispense";
   const { time } = useDates();
   const { data, error, mutate } = useSWR<FeedControls>(
@@ -191,17 +204,19 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
       const report = await request<FeedReceipt>(url, body);
       setNotice(
         action === "checked"
-          ? "Bowl check recorded. No food was requested."
+          ? tr("Bowl check recorded. No food was requested.")
           : report.summary,
       );
       setAmount(1);
     } catch (e) {
       setProblem(
         action === "confirm"
-          ? "No confirmed result. Check the feeder and the latest report before sending more food."
+          ? tr(
+              "No confirmed result. Check the feeder and the latest report before sending more food.",
+            )
           : e instanceof Error
             ? e.message
-            : "Couldn’t check the feeder.",
+            : tr("Couldn’t check the feeder."),
       );
     } finally {
       if (action !== "review") close();
@@ -212,20 +227,20 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
   }
 
   return (
-    <section aria-label="Manual dispensing" className={css.control}>
+    <section aria-label={tr("Manual dispensing")} className={css.control}>
       <h3>
         <Utensils size={18} aria-hidden />
-        Dispense food
+        {tr("Dispense food")}
       </h3>
       {error ? (
-        <p role="alert">Couldn’t load the feeder controls.</p>
+        <p role="alert">{tr("Couldn’t load the feeder controls.")}</p>
       ) : !data ? (
-        <p role="status">Checking local control…</p>
+        <p role="status">{tr("Checking local control…")}</p>
       ) : data.ready ? (
         <div className={css.options}>
           {data.maxPortions > 1 ? (
             <label>
-              Portions
+              {tr("Portions")}
               <select
                 value={count}
                 disabled={busy}
@@ -244,27 +259,28 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
           ) : (
             <strong>
               {data.emptyHopper
-                ? "Empty hopper test"
+                ? tr("Empty hopper test")
                 : data.supervisedUntil
-                  ? "Supervised test · 1 portion"
-                  : "1 portion"}
+                  ? tr("Supervised test · 1 portion")
+                  : tr("1 portion")}
             </strong>
           )}
           <p>
             {data.emptyHopper
-              ? "Check that the hopper is empty. The motor will run once."
+              ? tr("Check that the hopper is empty. The motor will run once.")
               : data.gramsPerPortion === null
-                ? "Weight unknown · no portion calibration"
-                : "About " +
+                ? tr("Weight unknown · no portion calibration")
+                : tr("About") +
+                  " " +
                   Number((data.gramsPerPortion * count).toFixed(2)) +
                   " g"}
           </p>
           {data.supervisedUntil && (
             <p className={css.trial}>
               {data.emptyHopper
-                ? "One test only."
-                : "One request only. Check the bowl after dispensing."}{" "}
-              Available until{" "}
+                ? tr("One test only.")
+                : tr("One request only. Check the bowl after dispensing.")}{" "}
+              {tr("Available until")}{" "}
               <time dateTime={data.supervisedUntil}>
                 {time(data.supervisedUntil)}
               </time>
@@ -276,7 +292,7 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
             disabled={busy}
             onClick={() => void perform("review")}
           >
-            {data.emptyHopper ? "Review motor test" : "Review feed"}
+            {data.emptyHopper ? tr("Review motor test") : tr("Review feed")}
           </Button>
         </div>
       ) : (
@@ -289,7 +305,7 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
           disabled={busy}
           onClick={() => setCheck(current)}
         >
-          Record bowl check
+          {tr("Record bowl check")}
         </Button>
       )}
       {(error || !data?.ready) && (
@@ -299,7 +315,7 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
           disabled={busy}
           onClick={() => void mutate()}
         >
-          Refresh status
+          {tr("Refresh status")}
         </button>
       )}
       {problem && (
@@ -319,17 +335,19 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
       {(review || check) && (
         <ModalDialog
           className={css.dialog}
-          aria-label={review ? "Confirm manual feed" : "Record bowl check"}
+          aria-label={
+            review ? tr("Confirm manual feed") : tr("Record bowl check")
+          }
           initialFocus="[data-cancel]"
           busy={busy}
           onClose={close}
         >
           <h2>
             {review?.emptyHopper
-              ? "Run the motor once?"
+              ? tr("Run the motor once?")
               : review
-                ? "Dispense food now?"
-                : "Have you checked the bowl?"}
+                ? tr("Dispense food now?")
+                : tr("Have you checked the bowl?")}
           </h2>
           <div className={css.summary}>
             <strong>{review?.deviceName ?? name}</strong>
@@ -337,16 +355,22 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
           </div>
           <p>
             {review?.emptyHopper
-              ? "This sends a real one-portion command. Any food left in the feeder may come out."
+              ? tr(
+                  "This sends a real one-portion command. Any food left in the feeder may come out.",
+                )
               : review
-                ? "This sends one request now. It won’t change the feeding schedule."
-                : "Check the bowl, hopper and feeder in person. This clears the hold without sending food or changing the original report."}
+                ? tr(
+                    "This sends one request now. It won’t change the feeding schedule.",
+                  )
+                : tr(
+                    "Check the bowl, hopper and feeder in person. This clears the hold without sending food or changing the original report.",
+                  )}
           </p>
           {busy && (
             <p role="status">
               {check
-                ? "Saving check…"
-                : "Waiting for a report. Don’t send another portion."}
+                ? tr("Saving check…")
+                : tr("Waiting for a report. Don’t send another portion.")}
             </p>
           )}
           <div className={css.actions}>
@@ -357,7 +381,7 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
               disabled={busy}
               onClick={close}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button
               type="button"
@@ -368,12 +392,15 @@ export function ManualFeed({ id, name }: { id: string; name: string }) {
                 <>
                   <Utensils size={16} aria-hidden />
                   {review.emptyHopper
-                    ? "Run motor once"
-                    : "Dispense " + portionLabel(review.portions)}
+                    ? tr("Run motor once")
+                    : review.portions === 1
+                      ? tr("Dispense 1 portion")
+                      : tr("Dispense {0} portions", review.portions)}
                 </>
               ) : (
                 <>
-                  <CircleAlert size={16} aria-hidden />I checked the bowl
+                  <CircleAlert size={16} aria-hidden />
+                  {tr("I checked the bowl")}
                 </>
               )}
             </Button>

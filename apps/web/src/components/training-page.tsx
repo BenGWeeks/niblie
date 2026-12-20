@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useState } from "react";
 import { suggestionsPath } from "@/lib/training-queue";
 import useSWR from "swr";
@@ -11,6 +13,8 @@ async function read<T>(u: string): Promise<T> {
   return r.json();
 }
 export function TrainingPage({ day }: { day?: string }) {
+  const tr = useTranslate();
+
   const [before, setBefore] = useState("");
   const { preferences, date } = useDates();
   const {
@@ -35,18 +39,21 @@ export function TrainingPage({ day }: { day?: string }) {
     <section className="training-page">
       <header className="page-heading">
         <div>
-          <h1>AI Training</h1>
+          <h1>{tr("AI Training")}</h1>
           <p>
-            Identify the animal in the photo. You can watch the clip for
-            context.
+            {tr(
+              "Identify the animal in the photo. You can watch the clip for context.",
+            )}
             {day ? ` · ${date(day)}` : ""}
           </p>
         </div>
       </header>
       {error || animalsError || homeError ? (
-        <p role="alert">Could not load training reviews. Refresh to retry.</p>
+        <p role="alert">
+          {tr("Could not load training reviews. Refresh to retry.")}
+        </p>
       ) : !clips || !animals || !home ? (
-        <p role="status">Loading guesses…</p>
+        <p role="status">{tr("Loading guesses…")}</p>
       ) : (
         <section className="profile-panel">
           <AITraining

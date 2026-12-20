@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useRef, useState } from "react";
 import useSWR from "swr";
 import {
@@ -12,6 +14,8 @@ import {
 import { Button } from "./ui/button";
 const path = "/api/v1/integrations/home-assistant";
 export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
+  const tr = useTranslate();
+
   const { data, error, mutate } = useSWR<{
     connected: boolean;
     canManage: boolean;
@@ -56,24 +60,27 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
             body: JSON.stringify({ url: f.get("url"), token: f.get("token") }),
           });
           const result = await r.json();
-          if (!r.ok) throw Error(result.error ?? "Could not connect.");
+          if (!r.ok) throw Error(result.error ?? tr("Could not connect."));
           element.reset();
           edit.current?.close();
           await mutate();
           await reloadCameras();
           setMessage(
-            `Connection verified · ${result.cameraCount} cameras available.`,
+            tr(
+              "Connection verified · {0} cameras available.",
+              result.cameraCount,
+            ),
           );
         } catch (e) {
           setFailed(true);
-          setMessage(e instanceof Error ? e.message : "Could not connect.");
+          setMessage(e instanceof Error ? e.message : tr("Could not connect."));
         } finally {
           setBusy(false);
         }
       }}
     >
       <label>
-        Home Assistant URL
+        {tr("Home Assistant URL")}
         <input
           name="url"
           type="url"
@@ -83,7 +90,7 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
         />
       </label>
       <label>
-        Long-Lived Access Token
+        {tr("Long-Lived Access Token")}
         <input
           name="token"
           type="password"
@@ -93,14 +100,15 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
           autoComplete="off"
           placeholder={
             data?.connected
-              ? "Enter a new token to replace the connection"
-              : "Paste your token"
+              ? tr("Enter a new token to replace the connection")
+              : tr("Paste your token")
           }
         />
       </label>
       <p className="muted">
-        Create a token in Home Assistant → your profile → Security. It is
-        encrypted on this server and never returned after saving.
+        {tr(
+          "Create a token in Home Assistant → your profile → Security. It is encrypted on this server and never returned after saving.",
+        )}
       </p>
       {failed && message && (
         <div role="alert" className="inline-error">
@@ -116,15 +124,15 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
             disabled={busy}
             onClick={() => edit.current?.close()}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
         )}
         <Button disabled={busy}>
           {busy
-            ? "Connecting…"
+            ? tr("Connecting…")
             : data?.connected
-              ? "Update connection"
-              : "Connect Home Assistant"}
+              ? tr("Update connection")
+              : tr("Connect Home Assistant")}
         </Button>
       </div>
     </form>
@@ -140,13 +148,15 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
             size="icon"
             variant="ghost"
             className="integration-disconnect"
-            aria-label="Disconnect Home Assistant"
-            title="Disconnect Home Assistant"
+            aria-label={tr("Disconnect Home Assistant")}
+            title={tr("Disconnect Home Assistant")}
             disabled={busy}
             onClick={async () => {
               if (
                 !window.confirm(
-                  "Disconnect Home Assistant? Imported cameras will be kept, but their images will stop until you reconnect.",
+                  tr(
+                    "Disconnect Home Assistant? Imported cameras will be kept, but their images will stop until you reconnect.",
+                  ),
                 )
               )
                 return;
@@ -157,10 +167,10 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
                 if (!r.ok) throw Error();
                 await mutate();
                 setFailed(false);
-                setMessage("Home Assistant disconnected.");
+                setMessage(tr("Home Assistant disconnected."));
               } catch {
                 setFailed(true);
-                setMessage("Could not disconnect.");
+                setMessage(tr("Could not disconnect."));
               } finally {
                 setBusy(false);
               }
@@ -172,10 +182,10 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
       </div>
       {error ? (
         <p role="alert" className="inline-error">
-          Could not load the connection.
+          {tr("Could not load the connection.")}
         </p>
       ) : !data ? (
-        <p role="status">Loading connection…</p>
+        <p role="status">{tr("Loading connection…")}</p>
       ) : (
         <>
           {data.connected ? (
@@ -187,17 +197,17 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
                 <div>
                   <strong>
                     {cameraError
-                      ? "Connection needs attention"
+                      ? tr("Connection needs attention")
                       : data.canManage && !cameras
-                        ? "Checking connection…"
-                        : "Connected"}
+                        ? tr("Checking connection…")
+                        : tr("Connected")}
                   </strong>
                   <span>
                     {cameraError
-                      ? "Check the connection and token."
+                      ? tr("Check the connection and token.")
                       : cameras
-                        ? `${cameras.cameras.length} cameras available`
-                        : "Home Assistant is configured."}
+                        ? tr("{0} cameras available", cameras.cameras.length)
+                        : tr("Home Assistant is configured.")}
                   </span>
                   {data.url && <small>{data.url}</small>}
                 </div>
@@ -205,7 +215,7 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
               {data.canManage && (
                 <div className="actions">
                   <Button variant="outline" onClick={onAdd}>
-                    <Plus size={16} /> Choose cameras
+                    <Plus size={16} /> {tr("Choose cameras")}
                   </Button>
                   <Button
                     variant="ghost"
@@ -216,7 +226,7 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
                       edit.current?.showModal();
                     }}
                   >
-                    <Pencil size={16} /> Edit connection
+                    <Pencil size={16} /> {tr("Edit connection")}
                   </Button>
                 </div>
               )}
@@ -224,13 +234,16 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
           ) : (
             <>
               <p>
-                Connect Home Assistant to choose cameras. This connection is
-                optional.
+                {tr(
+                  "Connect Home Assistant to choose cameras. This connection is optional.",
+                )}
               </p>
               {data.canManage ? (
                 form
               ) : (
-                <p>A household owner or admin can create the connection.</p>
+                <p>
+                  {tr("A household owner or admin can create the connection.")}
+                </p>
               )}
             </>
           )}
@@ -249,9 +262,9 @@ export function HomeAssistantSettings({ onAdd }: { onAdd: () => void }) {
       <dialog
         ref={edit}
         className="move-photo-dialog integration-edit-dialog"
-        aria-label="Edit Home Assistant connection"
+        aria-label={tr("Edit Home Assistant connection")}
       >
-        <h2>Edit connection</h2>
+        <h2>{tr("Edit connection")}</h2>
         {data?.connected && form}
       </dialog>
     </section>

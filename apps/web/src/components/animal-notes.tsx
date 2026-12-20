@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { useRef, useState } from "react";
 import useSWR from "swr";
 import { Plus, Pencil, Trash2, AlertCircle } from "lucide-react";
@@ -14,13 +16,15 @@ export function AnimalNotes({
   editable: boolean;
   onSaved?: () => void;
 }) {
+  const tr = useTranslate();
+
   const url = `/api/v1/pets/${id}/notes`,
     { date } = useDates();
   const { data, error, mutate } = useSWR<{ notes: Note[] }>(
     url,
     async (u: string) => {
       const r = await fetch(u);
-      if (!r.ok) throw Error("Could not load notes.");
+      if (!r.ok) throw Error(tr("Could not load notes."));
       return r.json();
     },
   );
@@ -41,21 +45,23 @@ export function AnimalNotes({
     <section className="profile-panel animal-notes">
       <div className="profile-section-heading">
         <div>
-          <h2>Notes</h2>
-          <p>Health, behaviour and anything else worth remembering.</p>
+          <h2>{tr("Notes")}</h2>
+          <p>{tr("Health, behaviour and anything else worth remembering.")}</p>
         </div>
         {editable && (
           <Button variant="outline" onClick={() => open(null)}>
-            <Plus size={16} /> Add note
+            <Plus size={16} /> {tr("Add note")}
           </Button>
         )}
       </div>
       {error ? (
-        <p role="alert">Could not load notes. Please refresh to try again.</p>
+        <p role="alert">
+          {tr("Could not load notes. Please refresh to try again.")}
+        </p>
       ) : !data ? (
-        <p>Loading notes…</p>
+        <p>{tr("Loading notes…")}</p>
       ) : !data.notes.length ? (
-        <p>No notes yet.</p>
+        <p>{tr("No notes yet.")}</p>
       ) : (
         data.notes.map((n) => (
           <article className="animal-note" key={n.id}>
@@ -69,7 +75,7 @@ export function AnimalNotes({
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label="Edit note"
+                    aria-label={tr("Edit note")}
                     onClick={() => open(n)}
                   >
                     <Pencil size={16} />
@@ -77,7 +83,7 @@ export function AnimalNotes({
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label="Remove note"
+                    aria-label={tr("Remove note")}
                     onClick={() => open(n, true)}
                   >
                     <Trash2 size={16} />
@@ -95,7 +101,11 @@ export function AnimalNotes({
         aria-labelledby={`note-title-${id}`}
       >
         <h2 id={`note-title-${id}`}>
-          {removing ? "Remove note?" : note ? "Edit note" : "Add note"}
+          {removing
+            ? tr("Remove note?")
+            : note
+              ? tr("Edit note")
+              : tr("Add note")}
         </h2>
         <form
           key={dialogSession}
@@ -119,13 +129,15 @@ export function AnimalNotes({
                     }),
               });
               if (!r.ok)
-                throw Error((await r.json()).error ?? "Could not save note.");
+                throw Error(
+                  (await r.json()).error ?? tr("Could not save note."),
+                );
               await mutate();
               onSaved?.();
               dialog.current?.close();
             } catch (e) {
               setMessage(
-                e instanceof Error ? e.message : "Could not save note.",
+                e instanceof Error ? e.message : tr("Could not save note."),
               );
             } finally {
               setBusy(false);
@@ -133,11 +145,11 @@ export function AnimalNotes({
           }}
         >
           {removing ? (
-            <p>This will permanently remove this note.</p>
+            <p>{tr("This will permanently remove this note.")}</p>
           ) : (
             <>
               <label>
-                Date
+                {tr("Date")}
                 <input
                   name="date"
                   type="date"
@@ -148,16 +160,16 @@ export function AnimalNotes({
                 />
               </label>
               <label>
-                Source (optional)
+                {tr("Source (optional)")}
                 <input
                   name="source"
                   maxLength={200}
                   defaultValue={note?.source ?? ""}
-                  placeholder="e.g. Vet visit, family observation"
+                  placeholder={tr("e.g. Vet visit, family observation")}
                 />
               </label>
               <label>
-                Note
+                {tr("Note")}
                 <textarea
                   name="body"
                   required
@@ -181,10 +193,14 @@ export function AnimalNotes({
               disabled={busy}
               onClick={() => dialog.current?.close()}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button disabled={busy}>
-              {busy ? "Saving…" : removing ? "Remove note" : "Save note"}
+              {busy
+                ? tr("Saving…")
+                : removing
+                  ? tr("Remove note")
+                  : tr("Save note")}
             </Button>
           </div>
         </form>

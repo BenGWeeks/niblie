@@ -1,5 +1,8 @@
 "use client";
 import { isGoat } from "@/lib/animal-species";
+import { speciesLabel, roleLabel } from "@/lib/language";
+import { LanguagePicker, useTranslate } from "@/components/language";
+
 import { cameraSubjects } from "@/lib/camera-events";
 import { matchesEvent } from "@/lib/moment-activity";
 import { useDates } from "./date-preferences";
@@ -105,6 +108,8 @@ export function Dashboard({
   demo?: boolean;
   children?: ReactNode;
 }) {
+  const tr = useTranslate();
+
   const { dateTime } = useDates();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [deviceSource, setDeviceSource] = useState<"manual" | "home-assistant">(
@@ -198,7 +203,9 @@ export function Dashboard({
     if (saving) return;
     if (demo) {
       setMessage(
-        "This is a sample household. Sign in to manage your family’s animals and devices.",
+        tr(
+          "This is a sample household. Sign in to manage your family’s animals and devices.",
+        ),
       );
       return;
     }
@@ -234,7 +241,9 @@ export function Dashboard({
         });
         if (!response.ok)
           setMessage(
-            "Animal added. The profile photo could not be saved; open their profile to try again.",
+            tr(
+              "Animal added. The profile photo could not be saved; open their profile to try again.",
+            ),
           );
         if (fields.get("addReference")) {
           const reference = await fetch(
@@ -243,14 +252,16 @@ export function Dashboard({
           );
           if (!reference.ok)
             setMessage(
-              "Animal added. The reference photo could not be saved; add it from their profile.",
+              tr(
+                "Animal added. The reference photo could not be saved; add it from their profile.",
+              ),
             );
         }
       }
       setForm(null);
       await load();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Could not save.");
+      setMessage(e instanceof Error ? e.message : tr("Could not save."));
     } finally {
       setSaving(false);
     }
@@ -258,7 +269,9 @@ export function Dashboard({
   function openCamera(device: Device) {
     if (demo)
       setMessage(
-        "This is an illustrated demo. A connected household opens its real camera here.",
+        tr(
+          "This is an illustrated demo. A connected household opens its real camera here.",
+        ),
       );
     else setCamera(device);
   }
@@ -273,15 +286,15 @@ export function Dashboard({
     );
   }
   const title = {
-    overview: "Home",
-    devices: "Devices",
-    cameras: "Cameras",
-    pets: "Pets",
-    recordings: "Recordings",
-    settings: "Settings",
-    training: "AI Training",
-    foods: "Food",
-    tv: "TV view",
+    overview: tr("Home"),
+    devices: tr("Devices"),
+    cameras: tr("Cameras"),
+    pets: tr("Pets"),
+    recordings: tr("Recordings"),
+    settings: tr("Settings"),
+    training: tr("AI Training"),
+    foods: tr("Food"),
+    tv: tr("TV view"),
   }[view];
   const activeView =
     view === "foods" ? "settings" : view === "cameras" ? "devices" : view;
@@ -296,13 +309,13 @@ export function Dashboard({
       <aside className="sidebar">
         <Link
           className="wordmark"
-          aria-label="Niblie Home"
-          title="Home"
+          aria-label={tr("Niblie Home")}
+          title={tr("Home")}
           href={prefix}
         >
           <BrandLogo compactSidebar />
         </Link>
-        <nav aria-label="Main navigation">
+        <nav aria-label={tr("Main navigation")}>
           {nav
             .filter((item) => !demo || item.key !== "training")
             .map((item) => (
@@ -310,13 +323,13 @@ export function Dashboard({
                 key={item.key}
                 className={item.key === activeView ? "active" : undefined}
                 aria-current={item.key === activeView ? "page" : undefined}
-                aria-label={item.label}
+                aria-label={tr(item.label)}
                 href={
                   item.key === "overview" ? prefix : `${prefix}/${item.key}`
                 }
               >
                 <item.icon size={19} />
-                <span className="nav-label">{item.label}</span>
+                <span className="nav-label">{tr(item.label)}</span>
               </Link>
             ))}
         </nav>
@@ -325,12 +338,12 @@ export function Dashboard({
         <header className="topbar">
           <div>
             {view === "overview" ? <Home size={16} /> : <Sprout size={16} />}
-            <span>{view === "foods" ? "Settings / Food" : title}</span>
+            <span>{view === "foods" ? tr("Settings / Food") : title}</span>
           </div>
           <div className="actions">
             {demo ? (
               <Link className="demo-pill" href="/demo/about">
-                SAMPLE HOUSEHOLD <ArrowRight size={13} />
+                {tr("SAMPLE HOUSEHOLD")} <ArrowRight size={13} />
               </Link>
             ) : session?.user ? (
               <HouseholdSwitcher home={home} userId={session.user.id} />
@@ -341,7 +354,7 @@ export function Dashboard({
               <Link
                 href={`${prefix}/settings`}
                 className="account-avatar"
-                aria-label="Household settings"
+                aria-label={tr("Household settings")}
               >
                 {home?.name.charAt(0) ?? "H"}
               </Link>
@@ -354,19 +367,21 @@ export function Dashboard({
           ) : !home ? (
             loading ? (
               <p className="loading-note" role="status">
-                Loading your household…
+                {tr("Loading your household…")}
               </p>
             ) : (
               <section className="panel">
-                <h1>Household access</h1>
+                <h1>{tr("Household access")}</h1>
                 <p role="alert">
                   {error ||
-                    "Open your family’s invitation link to join their household."}
+                    tr(
+                      "Open your family’s invitation link to join their household.",
+                    )}
                 </p>
                 <div className="actions">
-                  <Button onClick={load}>Try again</Button>
+                  <Button onClick={load}>{tr("Try again")}</Button>
                   <Button variant="outline" onClick={signOutAndReset}>
-                    Sign out
+                    {tr("Sign out")}
                   </Button>
                 </div>
               </section>
@@ -377,20 +392,21 @@ export function Dashboard({
                 <div>
                   <h1>{title}</h1>
                   {view === "settings" && (
-                    <p>Manage your household, devices and access.</p>
+                    <p>{tr("Manage your household, devices and access.")}</p>
                   )}
                   {view === "pets" && (
                     <p>
-                      {pets.length} {pets.length === 1 ? "pet" : "pets"} in this
-                      household
+                      {pets.length} {pets.length === 1 ? tr("pet") : tr("pets")}{" "}
+                      {tr("in this household")}
                     </p>
                   )}
                   {(view === "devices" || view === "cameras") && (
                     <p>
                       {shownDevices.length}{" "}
-                      {shownDevices.length === 1 ? "device" : "devices"} ·{" "}
-                      {cameraCount} {cameraCount === 1 ? "camera" : "cameras"}{" "}
-                      configured
+                      {shownDevices.length === 1 ? tr("device") : tr("devices")}{" "}
+                      · {cameraCount}{" "}
+                      {cameraCount === 1 ? tr("camera") : tr("cameras")}{" "}
+                      {tr("configured")}
                     </p>
                   )}
                 </div>
@@ -399,7 +415,7 @@ export function Dashboard({
                     {view === "devices" && (
                       <Button asChild variant="outline">
                         <Link href={prefix + "/tv"}>
-                          <Monitor size={16} /> TV view
+                          <Monitor size={16} /> {tr("TV view")}
                         </Link>
                       </Button>
                     )}
@@ -412,7 +428,9 @@ export function Dashboard({
                       }}
                     >
                       <Plus size={17} />
-                      {view === "pets" ? "Add an animal" : "Add a device"}
+                      {view === "pets"
+                        ? tr("Add an animal")
+                        : tr("Add a device")}
                     </Button>
                   </div>
                 )}
@@ -422,20 +440,22 @@ export function Dashboard({
                   <SettingsTabs view="settings" />
                   <nav
                     className="settings-shortcuts"
-                    aria-label="Jump to settings"
+                    aria-label={tr("Jump to settings")}
                   >
-                    <a href="#family">Family &amp; sharing</a>
-                    <a href="#recording">Recording settings</a>
-                    <a href="#account-security">Account security</a>
+                    <a href="#family">{tr("Family & sharing")}</a>
+                    <a href="#recording">{tr("Recording settings")}</a>
+                    <a href="#account-security">{tr("Account security")}</a>
                   </nav>
                 </>
               )}
               {demo && (
                 <div className="demo-banner">
-                  <span>✦</span> You’re looking around a sample home. Cameras,
-                  animals and estimates shown here are illustrative.
+                  <span>✦</span>{" "}
+                  {tr(
+                    "You’re looking around a sample home. Cameras, animals and estimates shown here are illustrative.",
+                  )}
                   <Link href="/login">
-                    Sign in <ArrowRight size={14} />
+                    {tr("Sign in")} <ArrowRight size={14} />
                   </Link>
                 </div>
               )}
@@ -448,7 +468,7 @@ export function Dashboard({
                 <div className="notice" role="status">
                   {message}
                   <button
-                    aria-label="Dismiss message"
+                    aria-label={tr("Dismiss message")}
                     onClick={() => setMessage("")}
                   >
                     <X size={15} />
@@ -459,25 +479,32 @@ export function Dashboard({
                 <div className="settings-grid">
                   <div className="settings-column">
                     <section className="panel">
+                      <LanguagePicker />
+                    </section>
+                    <section className="panel">
                       <div className="section-title">
                         <h2>
-                          <Home size={20} /> Your household
+                          <Home size={20} /> {tr("Your household")}
                         </h2>
                       </div>
                       <h3>{home.name}</h3>
                       <p className="muted">
-                        Your role: {home.role}. Household membership protects
-                        every animal, camera and recording.
+                        {tr("Your role:")} {roleLabel(home.role, tr)}
+                        {tr(
+                          ". Household membership protects every animal, camera and recording.",
+                        )}
                       </p>
                     </section>
                     <section className="panel">
                       <div className="section-title">
                         <h2>
-                          <Camera size={20} /> Connect your devices
+                          <Camera size={20} /> {tr("Connect your devices")}
                         </h2>
                       </div>
                       <p className="muted">
-                        Get help connecting a camera or choosing a stream key.
+                        {tr(
+                          "Get help connecting a camera or choosing a stream key.",
+                        )}
                       </p>
                       <div className="actions">
                         <DeviceHelp />
@@ -497,25 +524,28 @@ export function Dashboard({
                       tabIndex={-1}
                     >
                       <h2>
-                        <ShieldCheck size={20} /> Account security
+                        <ShieldCheck size={20} /> {tr("Account security")}
                       </h2>
                       <p className="muted">
-                        Authenticator-app verification is required for access to
-                        your household. Keep your recovery codes somewhere safe.
+                        {tr(
+                          "Authenticator-app verification is required for access to your household. Keep your recovery codes somewhere safe.",
+                        )}
                       </p>
                       <Button
                         variant="outline"
                         onClick={async () => {
                           if (demo)
                             setMessage(
-                              "Demo account: no security settings are changed.",
+                              tr(
+                                "Demo account: no security settings are changed.",
+                              ),
                             );
                           else {
                             await signOutAndReset();
                           }
                         }}
                       >
-                        <LogOut size={16} /> Sign out
+                        <LogOut size={16} /> {tr("Sign out")}
                       </Button>
                     </section>
                   </div>
@@ -554,7 +584,9 @@ export function Dashboard({
                                   <Image
                                     loading={index < 3 ? "eager" : "lazy"}
                                     src="/devices/petlibro-dockstream-2-black.png"
-                                    alt="PETLIBRO Dockstream 2 fountain product photo"
+                                    alt={tr(
+                                      "PETLIBRO Dockstream 2 fountain product photo",
+                                    )}
                                     width={800}
                                     height={854}
                                     className="device-product-photo"
@@ -563,7 +595,7 @@ export function Dashboard({
                                   <Image
                                     loading={index < 3 ? "eager" : "lazy"}
                                     src="/devices/petlibro-granary-white.png"
-                                    alt="White PETLIBRO Granary feeder"
+                                    alt={tr("White PETLIBRO Granary feeder")}
                                     width={800}
                                     height={854}
                                     className="device-product-photo"
@@ -571,8 +603,8 @@ export function Dashboard({
                                 )}
                                 <small>
                                   {d.kind === "fountain"
-                                    ? "A fresh little pause."
-                                    : "Good things grow here."}
+                                    ? tr("A fresh little pause.")
+                                    : tr("Good things grow here.")}
                                 </small>
                               </div>
                             )}
@@ -600,10 +632,10 @@ export function Dashboard({
                                 )}
                                 <span className="configured-pill">
                                   {demo
-                                    ? "DEMO"
+                                    ? tr("DEMO")
                                     : d.streamKey || d.homeAssistantEntityId
-                                      ? "CONFIGURED"
-                                      : "NO CAMERA"}
+                                      ? tr("CONFIGURED")
+                                      : tr("NO CAMERA")}
                                 </span>
                               </div>
                               <h3>
@@ -637,18 +669,18 @@ export function Dashboard({
                                 <span>
                                   <Wifi size={13} />
                                   {d.kind === "fountain"
-                                    ? "PETLIBRO cloud"
+                                    ? tr("PETLIBRO cloud")
                                     : d.homeAssistantEntityId
                                       ? "Home Assistant"
                                       : d.streamKey
-                                        ? "Local camera bridge"
-                                        : "Device registered"}
+                                        ? tr("Local camera bridge")
+                                        : tr("Device registered")}
                                 </span>
                                 {d.enabled &&
                                   (d.streamKey || d.homeAssistantEntityId) && (
                                     <button
                                       onClick={() => openCamera(d)}
-                                      aria-label={`Open ${d.name}`}
+                                      aria-label={tr("Open {0}", d.name)}
                                     >
                                       <ArrowRight size={17} />
                                     </button>
@@ -661,8 +693,10 @@ export function Dashboard({
                       {!shownDevices.length && (
                         <Empty
                           icon="camera"
-                          title="A little window, waiting to open."
-                          text="Connect your first camera to drop in on everyday life."
+                          title={tr("A little window, waiting to open.")}
+                          text={tr(
+                            "Connect your first camera to drop in on everyday life.",
+                          )}
                           action="Add a device"
                           onClick={() => {
                             setDeviceSource("manual");
@@ -675,7 +709,7 @@ export function Dashboard({
                   {view === "pets" && (
                     <section
                       className="pets-section pets-section--detailed"
-                      aria-label="Pets"
+                      aria-label={tr("Pets")}
                     >
                       <div className="pets-grid">
                         {pets.map((pet, index) => (
@@ -685,14 +719,16 @@ export function Dashboard({
                             ) : (
                               <Link
                                 href={`/app/pets/${pet.id}`}
-                                aria-label={`Open ${pet.name}'s profile`}
+                                aria-label={tr("Open {0}'s profile", pet.name)}
                                 className="pet-profile-link"
                               >
                                 <PetPortrait pet={pet} eager={index === 0} />
                               </Link>
                             )}
                             <div className="pet-card-info">
-                              <span className="pet-species">{pet.species}</span>
+                              <span className="pet-species">
+                                {speciesLabel(pet.species, tr)}
+                              </span>
                               <h3>
                                 {demo ? (
                                   pet.name
@@ -708,12 +744,12 @@ export function Dashboard({
                               )}
                               <dl
                                 className="pet-card-stats"
-                                aria-label={`${pet.name}'s stats`}
+                                aria-label={tr("{0}'s stats", pet.name)}
                               >
                                 <div>
                                   <dt>
                                     <Images size={16} aria-hidden="true" />{" "}
-                                    Gallery photos
+                                    {tr("Gallery photos")}
                                   </dt>
                                   <dd>
                                     {pet.stats?.galleryCount?.toLocaleString() ??
@@ -722,8 +758,8 @@ export function Dashboard({
                                 </div>
                                 <div>
                                   <dt>
-                                    <Film size={16} aria-hidden="true" /> Tagged
-                                    moments
+                                    <Film size={16} aria-hidden="true" />{" "}
+                                    {tr("Tagged moments")}
                                   </dt>
                                   <dd>
                                     {pet.stats?.taggedMomentCount?.toLocaleString() ??
@@ -733,24 +769,24 @@ export function Dashboard({
                                 <div>
                                   <dt>
                                     <Scale size={16} aria-hidden="true" />{" "}
-                                    Latest weight
+                                    {tr("Latest weight")}
                                   </dt>
                                   <dd>
                                     {(pet.stats?.latestWeightGrams ??
                                       pet.weightKg) != null
                                       ? `${((pet.stats?.latestWeightGrams ?? pet.weightKg)! / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`
-                                      : "Not recorded"}
+                                      : tr("Not recorded")}
                                   </dd>
                                 </div>
                                 <div>
                                   <dt>
                                     <Target size={16} aria-hidden="true" />{" "}
-                                    Target weight
+                                    {tr("Target weight")}
                                   </dt>
                                   <dd>
                                     {pet.targetWeightGrams != null
                                       ? `${(pet.targetWeightGrams / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`
-                                      : "Not set"}
+                                      : tr("Not set")}
                                   </dd>
                                 </div>
                               </dl>
@@ -761,8 +797,10 @@ export function Dashboard({
                       {!pets.length && (
                         <Empty
                           icon="heart"
-                          title="There’s room for everyone."
-                          text="Add your cats, goats and every other member of the family."
+                          title={tr("There’s room for everyone.")}
+                          text={tr(
+                            "Add your cats, goats and every other member of the family.",
+                          )}
                           action="Add an animal"
                           onClick={() => setForm("pet")}
                         />
@@ -772,17 +810,17 @@ export function Dashboard({
                   {view === "recordings" && (
                     <section
                       className="moments-section"
-                      aria-label="Recordings"
+                      aria-label={tr("Recordings")}
                     >
                       <div className="moment-filters">
                         <label>
-                          Device
+                          {tr("Device")}
                           <select
-                            aria-label="Filter moments by device"
+                            aria-label={tr("Filter moments by device")}
                             value={momentDevice}
                             onChange={(e) => setMomentDevice(e.target.value)}
                           >
-                            <option value="">All devices</option>
+                            <option value="">{tr("All devices")}</option>
                             {devices.map((d) => (
                               <option key={d.id} value={d.id}>
                                 {d.name}
@@ -791,15 +829,19 @@ export function Dashboard({
                           </select>
                         </label>
                         <label>
-                          Animal
+                          {tr("Animal")}
                           <select
-                            aria-label="Filter moments by animal"
+                            aria-label={tr("Filter moments by animal")}
                             value={momentPet}
                             onChange={(e) => setMomentPet(e.target.value)}
                           >
-                            <option value="">All animals</option>
-                            <option value="unidentified">Unidentified</option>
-                            <option value="no-animals">No animals</option>
+                            <option value="">{tr("All animals")}</option>
+                            <option value="unidentified">
+                              {tr("Unidentified")}
+                            </option>
+                            <option value="no-animals">
+                              {tr("No animals")}
+                            </option>
                             {pets.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.name}
@@ -808,19 +850,25 @@ export function Dashboard({
                           </select>
                         </label>
                         <label>
-                          Moment type
+                          {tr("Moment type")}
                           <select
-                            aria-label="Filter moments by type"
+                            aria-label={tr("Filter moments by type")}
                             value={momentType}
                             onChange={(e) => setMomentType(e.target.value)}
                           >
-                            <option value="">All moment types</option>
-                            <option value="animal">Animal detected</option>
-                            <option value="person">People</option>
-                            <option value="vehicle">Vehicles</option>
-                            <option value="motion">Other movement</option>
-                            <option value="none">Confirmed no animals</option>
-                            <option value="feed">Scheduled feed</option>
+                            <option value="">{tr("All moment types")}</option>
+                            <option value="animal">
+                              {tr("Animal detected")}
+                            </option>
+                            <option value="person">{tr("People")}</option>
+                            <option value="vehicle">{tr("Vehicles")}</option>
+                            <option value="motion">
+                              {tr("Other movement")}
+                            </option>
+                            <option value="none">
+                              {tr("Confirmed no animals")}
+                            </option>
+                            <option value="feed">{tr("Scheduled feed")}</option>
                           </select>
                         </label>
                         {(momentDevice || momentPet || momentType) && (
@@ -832,14 +880,18 @@ export function Dashboard({
                               setMomentType("");
                             }}
                           >
-                            Clear filters
+                            {tr("Clear filters")}
                           </button>
                         )}
                       </div>
-                      {filtering && <p role="status">Finding moments…</p>}
+                      {filtering && (
+                        <p role="status">{tr("Finding moments…")}</p>
+                      )}
                       {filterError && (
                         <p role="alert">
-                          Could not load filtered moments. Please try again.
+                          {tr(
+                            "Could not load filtered moments. Please try again.",
+                          )}
                         </p>
                       )}
                       <div className="recordings-list">
@@ -852,16 +904,21 @@ export function Dashboard({
                                 onClick={() =>
                                   demo
                                     ? setMessage(
-                                        "This is an example moment, not a playable recording.",
+                                        tr(
+                                          "This is an example moment, not a playable recording.",
+                                        ),
                                       )
                                     : setClip(r)
                                 }
-                                aria-label={`Play ${pet?.name ?? "animal"} recording`}
+                                aria-label={tr(
+                                  "Play {0} recording",
+                                  pet?.name ?? "animal",
+                                )}
                               >
                                 {!demo ? (
                                   <Image
                                     src={`/api/v1/recordings/${r.id}/thumbnail`}
-                                    alt="Frame from this recording"
+                                    alt={tr("Frame from this recording")}
                                     width={160}
                                     height={90}
                                     unoptimized
@@ -878,30 +935,31 @@ export function Dashboard({
                               <div className="recording-copy">
                                 <h3>
                                   {r.animalReview === "none"
-                                    ? "No animals in this moment"
+                                    ? tr("No animals in this moment")
                                     : pet
-                                      ? `${pet.name} stopped by`
+                                      ? tr("{0} stopped by", pet.name)
                                       : matchesEvent(r, "animal")
-                                        ? "Animal detected"
+                                        ? tr("Animal detected")
                                         : r.source === "motion-camera"
-                                          ? "Motion detected"
-                                          : "Camera recording"}
+                                          ? tr("Motion detected")
+                                          : tr("Camera recording")}
                                 </h3>
                                 <p>
                                   <Clock3 size={12} />
                                   {devices.find((d) => d.id === r.deviceId)
-                                    ?.name ?? "Device"}{" "}
+                                    ?.name ?? tr("Device")}{" "}
                                   · {dateTime(r.startedAt)} ·{" "}
                                   {Math.floor(r.durationSeconds / 60)}m{" "}
-                                  {r.durationSeconds % 60}s ·{" "}
+                                  {r.durationSeconds % 60}
+                                  {tr("s ·")}{" "}
                                   {r.source === "demo"
-                                    ? "Sample recording"
-                                    : cameraSubjects(r) ||
+                                    ? tr("Sample recording")
+                                    : cameraSubjects(r, tr) ||
                                       (matchesEvent(r, "animal")
-                                        ? "Animal detected"
+                                        ? tr("Animal detected")
                                         : r.source === "motion-camera"
-                                          ? "Movement"
-                                          : "Saved locally")}
+                                          ? tr("Movement")
+                                          : tr("Saved locally"))}
                                 </p>
                               </div>
                               <div className="estimate-label">
@@ -909,24 +967,24 @@ export function Dashboard({
                                   <>
                                     <strong>~{r.estimatedGrams} g</strong>
                                     <small>
-                                      estimate · {r.confidence ?? "—"}%
-                                      confidence
+                                      {tr("estimate ·")} {r.confidence ?? "—"}
+                                      {tr("% confidence")}
                                     </small>
                                   </>
                                 ) : (
-                                  <small>Intake not estimated</small>
+                                  <small>{tr("Intake not estimated")}</small>
                                 )}
                               </div>
                               <span
                                 className={`review-pill ${r.reviewed ? "reviewed" : ""}`}
                               >
                                 {r.reviewed
-                                  ? "Reviewed"
+                                  ? tr("Reviewed")
                                   : r.identityReviewedAt
                                     ? r.animalReview === "none"
-                                      ? "No animals confirmed"
-                                      : "Animal confirmed"
-                                    : "Needs review"}
+                                      ? tr("No animals confirmed")
+                                      : tr("Animal confirmed")
+                                    : tr("Needs review")}
                               </span>
                               {!demo && (
                                 <MomentAnimals
@@ -945,7 +1003,7 @@ export function Dashboard({
                                   className="download-link"
                                   href={`/api/v1/recordings/${r.id}/media`}
                                   download
-                                  aria-label="Download recording"
+                                  aria-label={tr("Download recording")}
                                 >
                                   <ArrowDownToLine size={18} />
                                 </a>
@@ -961,22 +1019,26 @@ export function Dashboard({
                             icon="film"
                             title={
                               momentDevice || momentPet
-                                ? "No matching moments yet."
-                                : "Their story is just beginning."
+                                ? tr("No matching moments yet.")
+                                : tr("Their story is just beginning.")
                             }
                             text={
                               momentDevice || momentPet
-                                ? "Try another device or animal, or clear the filters."
-                                : "Recorded visits will appear here after you connect your local recorder."
+                                ? tr(
+                                    "Try another device or animal, or clear the filters.",
+                                  )
+                                : tr(
+                                    "Recorded visits will appear here after you connect your local recorder.",
+                                  )
                             }
                           />
                         )}
                       <div className="estimate-note">
                         <CircleHelp size={15} />
                         <span>
-                          Food estimates are approximate and need calibration. A
-                          feeding visit doesn’t tell us how many grams were
-                          eaten.
+                          {tr(
+                            "Food estimates are approximate and need calibration. A feeding visit doesn’t tell us how many grams were eaten.",
+                          )}
                         </span>
                       </div>
                     </section>
@@ -985,9 +1047,11 @@ export function Dashboard({
               )}
               <footer className="dashboard-footer">
                 <span>
-                  <Leaf size={14} /> A little closer, every day.
+                  <Leaf size={14} /> {tr("A little closer, every day.")}
                 </span>
-                <span>Made for the whole home. Cats, goats and all.</span>
+                <span>
+                  {tr("Made for the whole home. Cats, goats and all.")}
+                </span>
               </footer>
             </>
           )}
@@ -1009,10 +1073,10 @@ export function Dashboard({
             <div>
               <h2 id="form-title">
                 {form === "pet"
-                  ? "Add an animal"
+                  ? tr("Add an animal")
                   : deviceSource === "home-assistant"
-                    ? "Choose a camera"
-                    : "Add a device"}
+                    ? tr("Choose a camera")
+                    : tr("Add a device")}
               </h2>
             </div>
             <Button
@@ -1020,65 +1084,69 @@ export function Dashboard({
               size="icon"
               onClick={closeForm}
               disabled={saving}
-              aria-label="Close form"
+              aria-label={tr("Close form")}
             >
               <X />
             </Button>
           </header>
           <form onSubmit={save}>
             <label>
-              {form === "pet" ? "Name" : "Device name"}
+              {form === "pet" ? tr("Name") : tr("Device name")}
               <input
                 name="name"
                 required
                 maxLength={80}
                 placeholder={
                   form === "pet"
-                    ? "What do you call them?"
-                    : "The breakfast nook"
+                    ? tr("What do you call them?")
+                    : tr("The breakfast nook")
                 }
               />
             </label>
             {form === "pet" ? (
               <>
                 <label>
-                  Species
+                  {tr("Species")}
                   <select name="species">
-                    <option>Cat</option>
-                    <option>Goat</option>
-                    <option>Dog</option>
-                    <option>Rabbit</option>
-                    <option>Horse</option>
-                    <option>Bird</option>
-                    <option>Other</option>
+                    <option value="Cat">{tr("Cat")}</option>
+                    <option value="Goat">{tr("Goat")}</option>
+                    <option value="Dog">{tr("Dog")}</option>
+                    <option value="Rabbit">{tr("Rabbit")}</option>
+                    <option value="Horse">{tr("Horse")}</option>
+                    <option value="Bird">{tr("Bird")}</option>
+                    <option value="Other">{tr("Other")}</option>
                   </select>
                 </label>
                 <label>
-                  Sex
+                  {tr("Sex")}
                   <select name="sex" defaultValue="unknown">
-                    <option value="unknown">Unknown</option>
-                    <option value="female">Female</option>
-                    <option value="male">Male</option>
+                    <option value="unknown">{tr("Unknown")}</option>
+                    <option value="female">{tr("Female")}</option>
+                    <option value="male">{tr("Male")}</option>
                   </select>
                 </label>
                 <label>
-                  Breed
-                  <input name="breed" maxLength={100} placeholder="Optional" />
-                </label>
-                <label>
-                  Personality & notes
-                  <textarea
-                    name="notes"
-                    maxLength={2000}
-                    placeholder="The little things that make them, them."
+                  {tr("Breed")}
+                  <input
+                    name="breed"
+                    maxLength={100}
+                    placeholder={tr("Optional")}
                   />
                 </label>
                 <label>
-                  Profile colour
+                  {tr("Personality & notes")}
+                  <textarea
+                    name="notes"
+                    maxLength={2000}
+                    placeholder={tr("The little things that make them, them.")}
+                  />
+                </label>
+                <label>
+                  {tr("Profile colour")}
                   <input type="color" name="color" defaultValue="#b6c8a5" />
                 </label>
                 <label>
-                  Photo (optional)
+                  {tr("Photo (optional)")}
                   <input
                     type="file"
                     name="photo"
@@ -1087,7 +1155,7 @@ export function Dashboard({
                 </label>
                 <label className="photo-reference-choice">
                   <input type="checkbox" name="addReference" defaultChecked />{" "}
-                  Keep the original in their training-reference gallery
+                  {tr("Keep the original in their training-reference gallery")}
                 </label>
               </>
             ) : (
@@ -1102,10 +1170,10 @@ export function Dashboard({
             )}
             <Button type="submit" disabled={saving}>
               {saving
-                ? "Saving…"
+                ? tr("Saving…")
                 : form === "pet"
-                  ? "Add animal"
-                  : "Add device"}
+                  ? tr("Add animal")
+                  : tr("Add device")}
               <ArrowRight size={16} />
             </Button>
           </form>

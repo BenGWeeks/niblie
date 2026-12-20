@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { useIsFocused } from "expo-router";
 import {
@@ -56,13 +57,15 @@ function Fountain({
   device: Device;
   formats: DateFormats;
 }) {
+  const tr = useTranslate();
+
   if (!resource.data || resource.receivedAt == null)
     return <RequestState resource={resource} name="water readings" />;
   const reading = resource.data.readings.find((r) => r.deviceId === device.id);
   if (!reading)
     return (
       <Text style={ui.muted}>
-        No water readings yet. Check the fountain connection.
+        {tr("No water readings yet. Check the fountain connection.")}
       </Text>
     );
   const summary = waterSummary(reading, formats, resource.receivedAt);
@@ -129,11 +132,13 @@ export function DeviceCard({
   onDetails?: () => void;
   revision: number;
 }) {
+  const tr = useTranslate();
+
   const { mode, type } = deviceCapabilities(device, false);
   const status =
     deviceStatus(device, formats) ??
     (onDetails && device.kind === "feeder"
-      ? "View schedule and feeding activity"
+      ? tr("View schedule and feeding activity")
       : null);
   const description = [
     type,
@@ -142,7 +147,7 @@ export function DeviceCard({
     mode === "snapshot"
       ? "Home Assistant"
       : mode === "live"
-        ? "Local camera bridge"
+        ? tr("Local camera bridge")
         : null,
   ]
     .filter(Boolean)
@@ -180,7 +185,7 @@ export function DeviceCard({
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={
-            "Open " + device.name + " details, " + description
+            tr("Open") + " " + device.name + " details, " + description
           }
           onPress={onDetails}
           style={({ pressed }) => [

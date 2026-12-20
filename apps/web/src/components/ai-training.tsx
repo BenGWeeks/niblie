@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import Image from "next/image";
 import { useRef, useState } from "react";
 import {
@@ -61,6 +63,8 @@ export function AITraining({
   editable: boolean;
   onSaved: () => Promise<unknown>;
 }) {
+  const tr = useTranslate();
+
   const [snapshot, setSnapshot] = useState<Recording | null>(null);
   const reviewId = snapshot?.id;
   const [notice, setNotice] = useState("");
@@ -82,7 +86,7 @@ export function AITraining({
       ? snapshot
       : undefined
     : queue[0];
-  const evidence = recording ? reviewEvidence(recording) : undefined;
+  const evidence = recording ? reviewEvidence(recording, tr) : undefined;
   const target = evidence?.target;
   const scene = sceneId === recording?.id;
   const viewing = !!recording && playingId === recording.id;
@@ -180,25 +184,27 @@ export function AITraining({
         setPlayingId(null);
         cancelCorrection();
         setNotice(
-          "This moment changed. Your choice wasn’t saved. Check the refreshed queue before deciding.",
+          tr(
+            "This moment changed. Your choice wasn’t saved. Check the refreshed queue before deciding.",
+          ),
         );
         focusNext();
         return;
       }
       if (!r.ok)
-        throw Error((await r.json()).error ?? "Could not save review.");
+        throw Error((await r.json()).error ?? tr("Could not save review."));
       const result = await r.json();
       await onSaved();
       if (result.retry)
-        setNotice("Niblie will look for another match for that photo.");
+        setNotice(tr("Niblie will look for another match for that photo."));
       else if (target && (recording.recognition?.matches.length ?? 0) > 1)
-        setNotice("Another animal in the same clip.");
+        setNotice(tr("Another animal in the same clip."));
       setSceneId(undefined);
       setPlayingId(null);
       cancelCorrection();
       focusNext();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save review.");
+      setError(e instanceof Error ? e.message : tr("Could not save review."));
     } finally {
       setBusy(false);
     }
@@ -216,18 +222,22 @@ export function AITraining({
       {notice && <p role="alert">{notice}</p>}
       {recording && (
         <h2>
-          <Sparkles size={20} /> Review guesses
+          <Sparkles size={20} /> {tr("Review guesses")}
         </h2>
       )}
       {!recording && reviewId ? (
         <div className="training-empty" role="status" tabIndex={-1} ref={card}>
-          <p>This guess has already been reviewed or is no longer available.</p>
+          <p>
+            {tr(
+              "This guess has already been reviewed or is no longer available.",
+            )}
+          </p>
           <Button
             onClick={() => {
               setSnapshot(null);
             }}
           >
-            Next guess
+            {tr("Next guess")}
           </Button>
         </div>
       ) : !recording ? (
@@ -235,20 +245,23 @@ export function AITraining({
           <Check size={30} />
           <h2>
             {older
-              ? "More guesses to review"
+              ? tr("More guesses to review")
               : before || skipped.length
-                ? "All remaining guesses skipped"
-                : "No more guesses to review"}
+                ? tr("All remaining guesses skipped")
+                : tr("No more guesses to review")}
           </h2>
           {older && (
             <Button onClick={() => setBefore(older)}>
-              Review {remaining} older guesses
+              {remaining === 1
+                ? tr("Review 1 older guess")
+                : tr("Review {0} older guesses", remaining)}
             </Button>
           )}
           {!before && !skipped.length && (
             <p>
-              New AI suggestions will appear here. Unidentified clips can be
-              reviewed from Home or a device page.
+              {tr(
+                "New AI suggestions will appear here. Unidentified clips can be reviewed from Home or a device page.",
+              )}
             </p>
           )}
           {(!!before || !!skipped.length) && (
@@ -260,17 +273,17 @@ export function AITraining({
                 focusNext();
               }}
             >
-              Show skipped guesses
+              {tr("Show skipped guesses")}
             </Button>
           )}
         </div>
       ) : (
         <>
           <p className="training-queue-count" role="status">
-            {remaining} {remaining === 1 ? "guess" : "guesses"}{" "}
+            {remaining} {remaining === 1 ? tr("guess") : tr("guesses")}{" "}
             {skipped.length || before
-              ? "left this session. Skipped clips stay in the queue."
-              : "waiting"}
+              ? tr("left this session. Skipped clips stay in the queue.")
+              : tr("waiting")}
           </p>
           <div className="training-review" data-target={!!target}>
             <div
@@ -280,8 +293,10 @@ export function AITraining({
               role="group"
               aria-label={
                 editable && !correct && ready
-                  ? "Review this photo. Left arrow for no, right arrow for yes."
-                  : "Moment preview"
+                  ? tr(
+                      "Review this photo. Left arrow for no, right arrow for yes.",
+                    )
+                  : tr("Moment preview")
               }
               onKeyDown={(e) => {
                 if (
@@ -358,7 +373,7 @@ export function AITraining({
                   key={recording.id}
                   className="training-video"
                   controls
-                  aria-label="Review the full moment"
+                  aria-label={tr("Review the full moment")}
                   playsInline
                   autoPlay
                   preload="metadata"
@@ -367,6 +382,8 @@ export function AITraining({
               ) : (
                 <div
                   className="training-still"
+                  data-yes={tr("Yes")}
+                  data-no={tr("No")}
                   data-closeup={!!target && !scene}
                 >
                   <Image
@@ -384,14 +401,14 @@ export function AITraining({
                     onError={() => setFailed(imageKey)}
                     alt={
                       target
-                        ? "Selected animal in this photo"
-                        : "Moment preview"
+                        ? tr("Selected animal in this photo")
+                        : tr("Moment preview")
                     }
                   />
                   {target && (
                     <>
                       <span className="still-time">
-                        <ImageIcon size={15} /> Still ·{" "}
+                        <ImageIcon size={15} /> {tr("Still ·")}{" "}
                         {frameTime(target.preview, recording.durationSeconds)}
                       </span>
                       <Button
@@ -403,7 +420,7 @@ export function AITraining({
                           setSceneId(scene ? undefined : recording.id);
                         }}
                       >
-                        {scene ? "Close-up" : "Full frame"}
+                        {scene ? tr("Close-up") : tr("Full frame")}
                       </Button>
                       {editable && !correct && ready && (
                         <div
@@ -414,10 +431,10 @@ export function AITraining({
                           <button
                             type="button"
                             disabled={busy}
-                            aria-label="No, reject this photo suggestion"
+                            aria-label={tr("No, reject this photo suggestion")}
                             onClick={() => void save("reject")}
                           >
-                            <ArrowLeft /> No
+                            <ArrowLeft /> {tr("No")}
                           </button>
                           <i />
                           <Hand size={35} aria-hidden />
@@ -425,18 +442,21 @@ export function AITraining({
                           <button
                             type="button"
                             disabled={busy || guesses.length !== 1}
-                            aria-label="Yes, confirm this animal in the photo"
+                            aria-label={tr(
+                              "Yes, confirm this animal in the photo",
+                            )}
                             onClick={() => void save("confirm")}
                           >
-                            Yes <ArrowRight />
+                            {tr("Yes")} <ArrowRight />
                           </button>
-                          <strong>Swipe the photo to answer</strong>
+                          <strong>{tr("Swipe the photo to answer")}</strong>
                         </div>
                       )}
                       {failed === imageKey && (
                         <p role="alert" className="training-missing">
-                          This photo couldn’t be loaded. Skip it or reload the
-                          page.
+                          {tr(
+                            "This photo couldn’t be loaded. Skip it or reload the page.",
+                          )}
                         </p>
                       )}
                     </>
@@ -451,30 +471,36 @@ export function AITraining({
                     <div>
                       <span>
                         <Sparkles size={16} />{" "}
-                        {evidence?.retry ? "Another suggestion" : "AI suggests"}
+                        {evidence?.retry
+                          ? tr("Another suggestion")
+                          : tr("AI suggests")}
                       </span>
                       {guesses.map((p) => (
                         <h3 key={p.id}>
                           <PetAvatar pet={p} />
-                          {target ? "Is this " + p.name + "?" : p.name}
+                          {target ? tr("Is this") + " " + p.name + "?" : p.name}
                         </h3>
                       ))}
                       {target ? (
                         <p>
                           {(recording.recognition?.maxVisibleAnimals ?? 0) > 1
-                            ? "Identify the outlined animal in this photo only."
-                            : "Identify the animal in this photo only."}
+                            ? tr(
+                                "Identify the outlined animal in this photo only.",
+                              )
+                            : tr("Identify the animal in this photo only.")}
                         </p>
                       ) : (
                         <p>
-                          There’s no saved close-up. Check the whole clip before
-                          labelling it.
+                          {tr(
+                            "There’s no saved close-up. Check the whole clip before labelling it.",
+                          )}
                         </p>
                       )}
                       {guesses.length !== expectedPets && (
                         <p role="alert">
-                          A suggested pet is unavailable. Check the labels
-                          before saving.
+                          {tr(
+                            "A suggested pet is unavailable. Check the labels before saving.",
+                          )}
                         </p>
                       )}
                       <p>
@@ -500,10 +526,10 @@ export function AITraining({
                       }}
                     >
                       {viewing ? (
-                        "Back to photo"
+                        tr("Back to photo")
                       ) : (
                         <>
-                          <Play size={17} /> Watch the clip ·{" "}
+                          <Play size={17} /> {tr("Watch the clip ·")}{" "}
                           {recording.durationSeconds}s
                         </>
                       )}
@@ -512,7 +538,7 @@ export function AITraining({
                       <Button
                         className="show-training-guide"
                         variant="outline"
-                        aria-label="Show swipe guide"
+                        aria-label={tr("Show swipe guide")}
                         disabled={busy}
                         onClick={() =>
                           setHelp({
@@ -531,24 +557,28 @@ export function AITraining({
                   {target && (
                     <p className="training-help">
                       {viewing
-                        ? "The clip is for context. Return to the still to answer."
-                        : "Other pets may appear in the video."}
+                        ? tr(
+                            "The clip is for context. Return to the still to answer.",
+                          )
+                        : tr("Other pets may appear in the video.")}
                     </p>
                   )}
                   <div
                     className="training-actions"
                     role="group"
-                    aria-label="Review actions"
+                    aria-label={tr("Review actions")}
                   >
                     {!target && (
                       <Button
                         className="training-nope"
-                        title="Dismiss this guess. Niblie can try again when reference images change."
+                        title={tr(
+                          "Dismiss this guess. Niblie can try again when reference images change.",
+                        )}
                         variant="outline"
                         disabled={busy || !editable}
                         onClick={() => void save("reject")}
                       >
-                        Dismiss
+                        {tr("Dismiss")}
                       </Button>
                     )}
                     <Button
@@ -563,7 +593,7 @@ export function AITraining({
                         focusNext();
                       }}
                     >
-                      <SkipForward size={16} /> Skip
+                      <SkipForward size={16} /> {tr("Skip")}
                     </Button>
 
                     <Button
@@ -574,7 +604,9 @@ export function AITraining({
                       onClick={correctGuess}
                     >
                       <Pencil size={16} />
-                      {target ? "Different pet" : "Label the whole moment"}
+                      {target
+                        ? tr("Different pet")
+                        : tr("Label the whole moment")}
                     </Button>
                   </div>
 
@@ -593,17 +625,21 @@ export function AITraining({
                   className="training-correction"
                   aria-label={
                     target
-                      ? "Correct this photo"
-                      : "Correct pets in this moment"
+                      ? tr("Correct this photo")
+                      : tr("Correct pets in this moment")
                   }
                 >
                   <h3>
-                    {target ? "Which pet is this?" : "Who’s in this moment?"}
+                    {target
+                      ? tr("Which pet is this?")
+                      : tr("Who’s in this moment?")}
                   </h3>
                   <p>
                     {target
-                      ? "Choose the animal shown in the photo only."
-                      : "Select everyone you see. Clear all choices if there are no pets."}
+                      ? tr("Choose the animal shown in the photo only.")
+                      : tr(
+                          "Select everyone you see. Clear all choices if there are no pets.",
+                        )}
                   </p>
                   {error && <p role="alert">{error}</p>}
                   <div className="training-pet-choices">
@@ -635,7 +671,7 @@ export function AITraining({
                       disabled={busy}
                       onClick={returnToActions}
                     >
-                      Cancel
+                      {tr("Cancel")}
                     </Button>
                     <Button
                       disabled={
@@ -646,10 +682,10 @@ export function AITraining({
                       onClick={() => void save("edit")}
                     >
                       {busy
-                        ? "Saving…"
+                        ? tr("Saving…")
                         : selected.length
-                          ? "Save and next"
-                          : "No animals — next"}
+                          ? tr("Save and next")
+                          : tr("No animals — next")}
                       <ArrowRight size={16} />
                     </Button>
                   </div>

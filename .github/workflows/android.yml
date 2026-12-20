@@ -8,6 +8,8 @@ on:
       # Shared timeline, camera events, feeding and training modules.
       - "apps/web/src/lib/activity-lanes.ts"
       - "apps/web/src/lib/activity-schedule.ts"
+      - "apps/web/src/lib/language.ts"
+      - "apps/web/src/lib/locales/**"
       - "apps/web/src/lib/reading-time.ts"
       - "apps/web/src/lib/calendar-day.ts"
       - "apps/web/src/lib/camera-events.ts"

@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect } from "react";
 import { AppState, Text, View } from "react-native";
 import { HeartPulse, PawPrint, Sparkles } from "lucide-react-native";
@@ -21,6 +22,8 @@ export function PetSummary({
   base: string;
   formats: DateFormats;
 }) {
+  const tr = useTranslate();
+
   const resource = useResource<Report>(
     formats.ready
       ? base + "/summary?timeZone=" + encodeURIComponent(formats.timeZone)
@@ -37,13 +40,13 @@ export function PetSummary({
     return <RequestState resource={resource} name="today’s summaries" />;
   const sections = [
     {
-      title: "Daily summary",
+      title: tr("Daily summary"),
       Icon: PawPrint,
       body: data.summary,
       highlight: data.activityHighlight,
     },
     {
-      title: "Health summary",
+      title: tr("Health summary"),
       Icon: HeartPulse,
       body: data.health,
       highlight: data.healthHighlight,
@@ -65,7 +68,7 @@ export function PetSummary({
               <View style={ui.row}>
                 <Sparkles size={15} color="#7447a9" />
                 <Text style={[ui.link, { color: "#7447a9" }]}>
-                  AI highlight
+                  {tr("AI highlight")}
                 </Text>
               </View>
               <Text style={ui.muted}>{highlight}</Text>
@@ -73,7 +76,7 @@ export function PetSummary({
           )}
           {!!nutrition && (
             <Text style={ui.muted}>
-              <Text style={{ fontWeight: "600" }}>Nutrition · </Text>
+              <Text style={{ fontWeight: "600" }}>{tr("Nutrition ·")} </Text>
               {nutrition}
             </Text>
           )}

@@ -1,4 +1,6 @@
 "use client";
+import type { Translate } from "@/lib/language";
+import { useTranslate } from "@/components/language";
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -134,15 +136,19 @@ function Thumbnail({
   );
 }
 
-function momentTitle(clip: Recording, count: number) {
-  if (eventKind(clip) === "feed") return "Scheduled feed window";
-  if (count > 1) return "Spotted together";
-  if (count) return "Pet sighting";
-  const detected = cameraSubjects(clip);
+function momentTitle(clip: Recording, count: number, tr: Translate) {
+  if (eventKind(clip) === "feed") return tr("Scheduled feed window");
+  if (count > 1) return tr("Spotted together");
+  if (count) return tr("Pet sighting");
+  const detected = cameraSubjects(clip, tr);
   if (detected)
-    return eventKind(clip) === "animal" ? "Animal · " + detected : detected;
-  if (clip.animalReview === "none") return "No animals";
-  return eventKind(clip) === "animal" ? "Unidentified animal" : "Movement";
+    return eventKind(clip) === "animal"
+      ? tr("Animal ·") + " " + detected
+      : detected;
+  if (clip.animalReview === "none") return tr("No animals");
+  return eventKind(clip) === "animal"
+    ? tr("Unidentified animal")
+    : tr("Movement");
 }
 
 const tones = [s.blue, s.green, s.purple, s.amber];
@@ -213,6 +219,8 @@ function LaneMarker({
   demo: boolean;
   onChoose: () => void;
 }) {
+  const tr = useTranslate();
+
   const { time } = useDates();
   const { moment, clips, selected, x, space } = marker;
   const { clip } = moment;
@@ -220,18 +228,23 @@ function LaneMarker({
   const mixed = clips.some((r) => r.deviceId !== clip.deviceId);
   const { Icon, tone, label, name } =
     mixed && !selected
-      ? { ...previousCamera, name: "Multiple devices", label: "Devices" }
+      ? {
+          ...previousCamera,
+          name: tr("Multiple devices"),
+          label: tr("Devices"),
+        }
       : source;
   const ai = clips.some(hasSuggestedIdentity);
   const kind = eventKind(clip);
   const mixedEvents = !selected && clips.some((r) => eventKind(r) !== kind);
-  const { Icon: EventIcon, label: event } =
+  const { Icon: EventIcon, label: eventName } =
     events[mixedEvents ? "mixed" : kind];
+  const event = tr(eventName);
   const inCamera = mode === "cameras";
   const names = animals.map((p) => p.name).join(" & ");
   const cameraCaption =
     animals.length > 1 && count > 1 && !selected
-      ? `${animals.length} pets`
+      ? tr("{0} pets", animals.length)
       : names || event;
   const caption = inCamera ? cameraCaption : other ? event : label;
   // Leave room for a complete short label beside the icon or portraits.
@@ -244,9 +257,9 @@ function LaneMarker({
   const hint = [
     stamp,
     name,
-    names || momentTitle(clip, 0),
-    ai ? "Includes an AI suggestion" : null,
-    count > 1 ? `${count} grouped moments` : null,
+    names || momentTitle(clip, 0, tr),
+    ai ? tr("Includes an AI suggestion") : null,
+    count > 1 ? tr("{0} grouped moments", count) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -303,6 +316,8 @@ function MomentPreview({
   demo: boolean;
   onPlay: () => void;
 }) {
+  const tr = useTranslate();
+
   const { time, date } = useDates();
   return (
     <div className={s.detail}>
@@ -311,7 +326,11 @@ function MomentPreview({
         className={s.play}
         disabled={demo}
         onClick={onPlay}
-        aria-label={`Play moment at ${time(selected.startedAt)} on ${date(selected.startedAt)}`}
+        aria-label={tr(
+          "Play moment at {0} on {1}",
+          time(selected.startedAt),
+          date(selected.startedAt),
+        )}
       >
         <Thumbnail clip={selected} demo={demo} eager />
         {!demo && (
@@ -328,7 +347,7 @@ function MomentPreview({
           <span title={camera}>{camera}</span>
           <small>{selected.durationSeconds}s</small>
         </div>
-        <h3>{momentTitle(selected, animals.length)}</h3>
+        <h3>{momentTitle(selected, animals.length, tr)}</h3>
         <div className={s.faces}>
           {animals.length > 0 && (
             <>
@@ -339,12 +358,12 @@ function MomentPreview({
           {hasSuggestedIdentity(selected) ? (
             <span className={s.ai}>
               <Sparkles size={14} />
-              AI suggestion
+              {tr("AI suggestion")}
             </span>
           ) : animals.length > 0 ? (
             <span className={s.confirmed}>
               <CircleCheck size={14} />
-              Confirmed
+              {tr("Confirmed")}
             </span>
           ) : null}
         </div>
@@ -368,6 +387,8 @@ export function ActivityTimeline({
   onSaved,
   demo = false,
 }: Props) {
+  const tr = useTranslate();
+
   const { start, zoom, moments, rollingFrom } = view;
   const rolling = rollingFrom !== undefined;
   const { time, preferences } = useDates();
@@ -418,7 +439,7 @@ export function ActivityTimeline({
       ? time(new Date(rollingFrom + m * 60000))
       : minuteLabel(m, twelve, short);
   const range =
-    tick(start) + "–" + (rolling && end === 1440 ? "Now" : tick(end));
+    tick(start) + "–" + (rolling && end === 1440 ? tr("Now") : tick(end));
   const active =
     moments.find((m) => m.clip.id === selectedId) ??
     moments.findLast((m) => momentAnimalIds(m.clip).length > 0) ??
@@ -451,11 +472,16 @@ export function ActivityTimeline({
   const currentCameras = new Set(moments.map((m) => m.clip.deviceId));
   const sources = cameraSources(devices, currentCameras);
   const cameraFor = (clip: Recording) =>
-    sources.get(clip.deviceId) ?? previousCamera;
+    sources.get(clip.deviceId) ?? {
+      ...previousCamera,
+      name: tr(previousCamera.name),
+      label: tr(previousCamera.label),
+    };
   const animals = selected ? animalsIn([selected]) : [];
   const rows = activityLanes(mode, moments, pets, devices, subject).map(
     (row) => ({
       ...row,
+      name: mode === "pets" && !row.pet ? tr("Other moments") : row.name,
       markers: laneMarkers(
         row.moments,
         view,
@@ -527,7 +553,7 @@ export function ActivityTimeline({
     <section
       className={`profile-panel ${rolling ? "device-activity" : "day-timeline"} ${s.timeline}`}
       ref={panel}
-      aria-label="Activity timeline"
+      aria-label={tr("Activity timeline")}
       style={{ "--rail": rail + "px", "--edge": edge + "px" } as CSSProperties}
       onKeyDown={(event) => {
         if (open) return;
@@ -587,11 +613,11 @@ export function ActivityTimeline({
       />
       {schedule.length > 0 && (
         <p className={s.scheduleKey}>
-          <strong>Scheduled feeds</strong>{" "}
+          <strong>{tr("Scheduled feeds")}</strong>{" "}
           {schedule
             .map(({ minute, weekday }) => `${weekday} ${tick(minute)}`)
             .join(" · ")}
-          . Delivery unverified.
+          {tr(". Delivery unverified.")}
         </p>
       )}
       {!selected && !schedule.length ? (
@@ -599,12 +625,12 @@ export function ActivityTimeline({
           <Clock3 size={24} />
           <span>
             {subject
-              ? `No sightings of ${subject.name} in this period.`
-              : "No saved moments in this period."}
+              ? tr("No sightings of {0} in this period.", subject.name)
+              : tr("No saved moments in this period.")}
           </span>
           {zoom > 0 && (
             <button type="button" onClick={() => changeZoom(0)}>
-              Show {rolling ? "24 hours" : "full day"}
+              {tr("Show")} {rolling ? tr("24 hours") : tr("full day")}
             </button>
           )}
         </div>
@@ -636,7 +662,7 @@ export function ActivityTimeline({
                       (wantShort ? (twelve ? 16 : 10) : twelve ? 30 : 20);
                 const label =
                   rolling && end === 1440 && i === steps
-                    ? "Now"
+                    ? tr("Now")
                     : tick(start + (i * span) / steps, wantShort);
                 return (
                   <span
@@ -671,7 +697,7 @@ export function ActivityTimeline({
             {!selected ? (
               <div className={s.lane}>
                 <div className={s.name}>
-                  <strong>Schedule</strong>
+                  <strong>{tr("Schedule")}</strong>
                 </div>
                 <div className={s.track} />
               </div>
@@ -681,7 +707,13 @@ export function ActivityTimeline({
                 const RowIcon =
                   mode === "cameras" ? (source?.Icon ?? Camera) : Activity;
                 const { count, suggestions } = laneCounts(row);
-                const noun = row.pet ? "sighting" : "moment";
+                const countLabel = row.pet
+                  ? count === 1
+                    ? "{0} sighting"
+                    : "{0} sightings"
+                  : count === 1
+                    ? "{0} moment"
+                    : "{0} moments";
                 return (
                   <div
                     className={s.lane}
@@ -706,16 +738,13 @@ export function ActivityTimeline({
                         <strong>
                           {compact && source ? source.label : row.name}
                         </strong>
-                        <small>
-                          {count} {noun}
-                          {count === 1 ? "" : "s"}
-                        </small>
+                        <small>{tr(countLabel, count)}</small>
                         {suggestions > 0 && (
                           <small className={s.suggestions}>
                             {suggestions}{" "}
                             {suggestions === 1
-                              ? "AI suggestion"
-                              : "AI suggestions"}
+                              ? tr("AI suggestion")
+                              : tr("AI suggestions")}
                           </small>
                         )}
                       </div>
@@ -744,26 +773,27 @@ export function ActivityTimeline({
             )}
           </div>
           {!selected ? (
-            <p className={s.note}>No saved moments in this period.</p>
+            <p className={s.note}>{tr("No saved moments in this period.")}</p>
           ) : scoped && groupClock ? (
             <div
               className={s.groupPreview}
               role="group"
-              aria-label={`Grouped moments for ${scoped.name}`}
+              aria-label={tr("Grouped moments for {0}", scoped.name)}
             >
               <div className={s.groupHeader}>
                 <h3>
-                  {scoped.name} · {sequence.length} moments
+                  {scoped.name} · {sequence.length} {tr("moments")}
                 </h3>
                 <Button variant="outline" onClick={showAll}>
-                  <ArrowLeft size={16} /> All moments
+                  <ArrowLeft size={16} /> {tr("All moments")}
                 </Button>
               </div>
               <div className={s.groupClips}>
                 {sequence.map(({ clip }, position) => {
                   const camera = cameraFor(clip).name;
                   const names = animalsIn([clip]).map((p) => p.name);
-                  const identity = names.join(" & ") || momentTitle(clip, 0);
+                  const identity =
+                    names.join(" & ") || momentTitle(clip, 0, tr);
                   const ai = hasSuggestedIdentity(clip);
                   const stamp = groupClock.format(new Date(clip.startedAt));
                   return (
@@ -773,7 +803,16 @@ export function ActivityTimeline({
                       aria-current={
                         clip.id === selected.id ? "true" : undefined
                       }
-                      aria-label={`Play moment at ${stamp}, ${camera}, ${clip.durationSeconds} seconds, ${ai ? "AI suggestion, " : ""}${identity}, ${position + 1} of ${sequence.length}`}
+                      aria-label={tr(
+                        "Play moment at {0}, {1}, {2} seconds, {3}{4}, {5} of {6}",
+                        stamp,
+                        camera,
+                        clip.durationSeconds,
+                        ai ? tr("AI suggestion,") + " " : "",
+                        identity,
+                        position + 1,
+                        sequence.length,
+                      )}
                       disabled={demo}
                       onClick={() => {
                         setSelectedId(clip.id);
@@ -805,7 +844,7 @@ export function ActivityTimeline({
                       </strong>
                       <span>{camera}</span>
                       <span className={ai ? s.ai : undefined}>
-                        {ai && "AI suggestion · "}
+                        {ai && tr("AI suggestion ·") + " "}
                         {identity}
                       </span>
                     </button>
@@ -824,8 +863,9 @@ export function ActivityTimeline({
           )}
           {moments.some((m) => eventKind(m.clip) === "feed") && (
             <p className={s.note}>
-              Feed windows show clips around a planned feed. Dispensing and
-              intake are unverified.
+              {tr(
+                "Feed windows show clips around a planned feed. Dispensing and intake are unverified.",
+              )}
             </p>
           )}
         </>

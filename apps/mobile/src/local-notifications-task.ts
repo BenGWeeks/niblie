@@ -1,3 +1,5 @@
+import { translator } from "../../web/src/lib/language";
+import { storedLanguage } from "./stored-language";
 import { Platform } from "react-native";
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
@@ -187,11 +189,12 @@ export function checkLocalPhone() {
     // Persist before scheduling: a retry or process restart cannot alert twice.
     await store(update.registration);
     if (current !== generation || !update.notify) return;
+    const tr = translator(storedLanguage());
     await Notifications.scheduleNotificationAsync({
       identifier: notificationId,
       content: {
         title: "Niblie",
-        body: "You have new updates. Open Niblie to review them.",
+        body: tr("You have new updates. Open Niblie to review them."),
         data: {
           screen: "notifications",
           ...(update.tap ? { tap: update.tap } : {}),

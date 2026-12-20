@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/components/language";
+
 import { ModalDialog } from "./modal-dialog";
 import { FoodCalibration } from "./food-calibration";
 import { useRef, useState } from "react";
@@ -32,6 +34,8 @@ async function read(url: string) {
   return r.json();
 }
 export function FoodProfile({ id }: { id: string }) {
+  const tr = useTranslate();
+
   const base = `/api/v1/foods/${id}`,
     { data, error, mutate } = useSWR<Profile>(base, read);
   const [editing, setEditing] = useState(false),
@@ -61,7 +65,9 @@ export function FoodProfile({ id }: { id: string }) {
       await fn();
     } catch (e) {
       setFailed(true);
-      setMessage(e instanceof Error ? e.message : "Could not save changes.");
+      setMessage(
+        e instanceof Error ? e.message : tr("Could not save changes."),
+      );
     } finally {
       setBusy(false);
     }
@@ -69,25 +75,25 @@ export function FoodProfile({ id }: { id: string }) {
   if (error)
     return (
       <p role="alert">
-        Could not load food details. Please refresh to try again.
+        {tr("Could not load food details. Please refresh to try again.")}
       </p>
     );
-  if (!data) return <p role="status">Opening food details…</p>;
+  if (!data) return <p role="status">{tr("Opening food details…")}</p>;
   const { food, photos, canEdit } = data,
     front = photos.find((p) => p.role === "front"),
     nutrition = food.nutrition ?? {},
     values = mergeNutrition(nutrition, draft?.nutrition);
-  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent([food.brand, food.name, food.flavour, "pet food nutrition analytical constituents"].filter(Boolean).join(" "))}`;
+  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent([food.brand, food.name, food.flavour, tr("pet food nutrition analytical constituents")].filter(Boolean).join(" "))}`;
   return (
     <div className="animal-profile food-profile">
       <Link href="/app/foods" className="section-link profile-back-link">
-        <ArrowLeft size={18} /> Food cupboard
+        <ArrowLeft size={18} /> {tr("Food cupboard")}
       </Link>
       <header className="profile-section-heading">
         <div>
-          <p className="tiny-label">{food.brand || "FOOD"}</p>
+          <p className="tiny-label">{food.brand || tr("FOOD")}</p>
           <h1>{food.name}</h1>
-          <p>{food.flavour || "Flavour not added"}</p>
+          <p>{food.flavour || tr("Flavour not added")}</p>
         </div>
         {canEdit && (
           <Button
@@ -99,15 +105,15 @@ export function FoodProfile({ id }: { id: string }) {
               setEditing(true);
             }}
           >
-            <Pencil size={16} /> Edit food & nutrition
+            <Pencil size={16} /> {tr("Edit food & nutrition")}
           </Button>
         )}
       </header>
       <SettingsTabs view="foods" />
-      <nav className="food-jumps" aria-label="Food sections">
-        <a href="#food-nutrition">Nutrition</a>
-        <a href="#food-calibration">Calibration</a>
-        <a href="#food-packaging">Packaging</a>
+      <nav className="food-jumps" aria-label={tr("Food sections")}>
+        <a href="#food-nutrition">{tr("Nutrition")}</a>
+        <a href="#food-calibration">{tr("Calibration")}</a>
+        <a href="#food-packaging">{tr("Packaging")}</a>
       </nav>
       {message && (
         <div
@@ -124,7 +130,7 @@ export function FoodProfile({ id }: { id: string }) {
               <Image
                 loading="eager"
                 src={`${base}/photos/${front.id}`}
-                alt={`${food.name} front packaging`}
+                alt={tr("{0} front packaging", food.name)}
                 width={640}
                 height={640}
                 unoptimized
@@ -132,7 +138,7 @@ export function FoodProfile({ id }: { id: string }) {
             ) : (
               <div>
                 <Wheat size={64} />
-                <p>Add the front of the bag</p>
+                <p>{tr("Add the front of the bag")}</p>
               </div>
             )}
           </div>
@@ -143,7 +149,7 @@ export function FoodProfile({ id }: { id: string }) {
           />
           <div className="profile-section-heading">
             <h2 id="food-packaging" tabIndex={-1}>
-              Packaging photos
+              {tr("Packaging photos")}
             </h2>
           </div>
           <div className="food-photo-grid">
@@ -158,8 +164,8 @@ export function FoodProfile({ id }: { id: string }) {
                     src={`${base}/photos/${photo.id}`}
                     alt={
                       photo.role === "front"
-                        ? "Front of packaging"
-                        : "Nutritional label"
+                        ? tr("Front of packaging")
+                        : tr("Nutritional label")
                     }
                     width={220}
                     height={220}
@@ -167,17 +173,19 @@ export function FoodProfile({ id }: { id: string }) {
                   />
                 </a>
                 <figcaption>
-                  {photo.role === "front" ? "Front" : "Label"}
+                  {photo.role === "front" ? tr("Front") : tr("Label")}
                   {canEdit && (
                     <Button
                       size="icon"
                       variant="ghost"
-                      aria-label={`Remove ${photo.role} packaging photo`}
+                      aria-label={tr("Remove {0} packaging photo", photo.role)}
                       disabled={busy || reading}
                       onClick={() => {
                         if (
                           !window.confirm(
-                            "Remove this packaging photo? You will need to upload it again to restore it.",
+                            tr(
+                              "Remove this packaging photo? You will need to upload it again to restore it.",
+                            ),
                           )
                         )
                           return;
@@ -185,7 +193,7 @@ export function FoodProfile({ id }: { id: string }) {
                           const r = await fetch(`${base}/photos/${photo.id}`, {
                             method: "DELETE",
                           });
-                          if (!r.ok) throw Error("Could not remove photo.");
+                          if (!r.ok) throw Error(tr("Could not remove photo."));
                           await mutate();
                         });
                       }}
@@ -208,7 +216,7 @@ export function FoodProfile({ id }: { id: string }) {
                     input.current?.click();
                   }}
                 >
-                  <ImagePlus size={16} /> Add front photo
+                  <ImagePlus size={16} /> {tr("Add front photo")}
                 </Button>
                 <Button
                   variant="outline"
@@ -218,7 +226,7 @@ export function FoodProfile({ id }: { id: string }) {
                     input.current?.click();
                   }}
                 >
-                  <ImagePlus size={16} /> Add label photo
+                  <ImagePlus size={16} /> {tr("Add label photo")}
                 </Button>
               </div>
               <input
@@ -240,40 +248,43 @@ export function FoodProfile({ id }: { id: string }) {
                       });
                       if (!r.ok)
                         throw Error(
-                          (await r.json()).error ?? "Could not upload photo.",
+                          (await r.json()).error ??
+                            tr("Could not upload photo."),
                         );
                       await mutate();
-                      setMessage("Packaging photo saved privately.");
+                      setMessage(tr("Packaging photo saved privately."));
                     });
                 }}
               />
             </>
           )}
           <p className="food-help">
-            Original photos are retained privately. Front images are displayed
-            without cropping the packaging.
+            {tr(
+              "Original photos are retained privately. Front images are displayed without cropping the packaging.",
+            )}
           </p>
         </section>
         <section className="profile-panel">
           <div className="profile-section-heading">
             <h2 id="food-nutrition" tabIndex={-1}>
-              Nutrition
+              {tr("Nutrition")}
             </h2>
             <span
               className={`food-review-status ${nutrition.reviewed ? "is-reviewed" : ""}`}
             >
               {nutrition.reviewed ? (
                 <>
-                  <CheckCircle2 size={14} /> Reviewed
+                  <CheckCircle2 size={14} /> {tr("Reviewed")}
                 </>
               ) : (
-                "Needs review"
+                tr("Needs review")
               )}
             </span>
           </div>
           <p className="food-help">
-            Analytical constituents as fed · percentages per 100 g. Unknown
-            values remain blank.
+            {tr(
+              "Analytical constituents as fed · percentages per 100 g. Unknown values remain blank.",
+            )}
           </p>
           <dl className="food-nutrients">
             {nutrientFields.map(([key, label, unit]) => (
@@ -287,19 +298,19 @@ export function FoodProfile({ id }: { id: string }) {
           </dl>
           {nutrition.ingredients && (
             <div className="food-copy">
-              <h3>Ingredients</h3>
+              <h3>{tr("Ingredients")}</h3>
               <p>{nutrition.ingredients}</p>
             </div>
           )}
           {nutrition.additives && (
             <div className="food-copy">
-              <h3>Additives</h3>
+              <h3>{tr("Additives")}</h3>
               <p>{nutrition.additives}</p>
             </div>
           )}
           {nutrition.feedingGuidelines && (
             <div className="food-copy">
-              <h3>Manufacturer feeding guide</h3>
+              <h3>{tr("Manufacturer feeding guide")}</h3>
               <p>{nutrition.feedingGuidelines}</p>
             </div>
           )}
@@ -310,7 +321,7 @@ export function FoodProfile({ id }: { id: string }) {
               target="_blank"
               rel="noreferrer"
             >
-              <ExternalLink size={15} /> Find product online
+              <ExternalLink size={15} /> {tr("Find product online")}
             </a>
             {nutrition.sourceUrl && (
               <a
@@ -319,7 +330,7 @@ export function FoodProfile({ id }: { id: string }) {
                 target="_blank"
                 rel="noreferrer"
               >
-                <ExternalLink size={15} /> Saved nutrition source
+                <ExternalLink size={15} /> {tr("Saved nutrition source")}
               </a>
             )}
           </div>
@@ -333,13 +344,16 @@ export function FoodProfile({ id }: { id: string }) {
                 try {
                   const r = await fetch(base + "/extract", { method: "POST" });
                   const d = await r.json();
-                  if (!r.ok) throw Error(d.error ?? "Could not read labels.");
+                  if (!r.ok)
+                    throw Error(d.error ?? tr("Could not read labels."));
                   setDraft(d.draft);
                   setEditing(true);
                 } catch (e) {
                   setFailed(true);
                   setMessage(
-                    e instanceof Error ? e.message : "Could not read labels.",
+                    e instanceof Error
+                      ? e.message
+                      : tr("Could not read labels."),
                   );
                 } finally {
                   setReading(false);
@@ -347,13 +361,16 @@ export function FoodProfile({ id }: { id: string }) {
               }}
             >
               <Sparkles size={17} />
-              {reading ? "Reading labels locally…" : "Read packaging with AI"}
+              {reading
+                ? tr("Reading labels locally…")
+                : tr("Read packaging with AI")}
             </Button>
           )}
           {canEdit && (
             <p className="food-help food-ai-help">
-              Review the draft before saving. Missing calorie information stays
-              blank.
+              {tr(
+                "Review the draft before saving. Missing calorie information stays blank.",
+              )}
             </p>
           )}
         </section>
@@ -366,9 +383,9 @@ export function FoodProfile({ id }: { id: string }) {
           aria-labelledby="food-editor-title"
         >
           <header>
-            <h2 id="food-editor-title">Edit food & nutrition</h2>
+            <h2 id="food-editor-title">{tr("Edit food & nutrition")}</h2>
             <Button
-              aria-label="Close food editor"
+              aria-label={tr("Close food editor")}
               variant="ghost"
               type="button"
               size="icon"
@@ -380,8 +397,10 @@ export function FoodProfile({ id }: { id: string }) {
           </header>
           {draft && (
             <p className="food-ai-draft">
-              <Sparkles size={18} /> AI draft · check every value against the
-              packaging before saving.
+              <Sparkles size={18} />{" "}
+              {tr(
+                "AI draft · check every value against the packaging before saving.",
+              )}
             </p>
           )}
           <form
@@ -412,17 +431,19 @@ export function FoodProfile({ id }: { id: string }) {
                   }),
                 });
                 if (!r.ok)
-                  throw Error((await r.json()).error ?? "Could not save food.");
+                  throw Error(
+                    (await r.json()).error ?? tr("Could not save food."),
+                  );
                 await mutate();
                 setEditing(false);
                 setDraft(null);
-                setMessage("Food and nutrition saved.");
+                setMessage(tr("Food and nutrition saved."));
               });
             }}
           >
             <div className="food-edit-grid">
               <label>
-                Food name
+                {tr("Food name")}
                 <input
                   name="name"
                   defaultValue={draft?.name?.trim() || food.name}
@@ -431,7 +452,7 @@ export function FoodProfile({ id }: { id: string }) {
                 />
               </label>
               <label>
-                Brand
+                {tr("Brand")}
                 <input
                   name="brand"
                   defaultValue={draft?.brand?.trim() || food.brand || ""}
@@ -439,7 +460,7 @@ export function FoodProfile({ id }: { id: string }) {
                 />
               </label>
               <label>
-                Flavour
+                {tr("Flavour")}
                 <input
                   name="flavour"
                   defaultValue={draft?.flavour?.trim() || food.flavour || ""}
@@ -461,7 +482,7 @@ export function FoodProfile({ id }: { id: string }) {
               ))}
             </div>
             <label>
-              Ingredients
+              {tr("Ingredients")}
               <textarea
                 name="ingredients"
                 maxLength={6000}
@@ -469,7 +490,7 @@ export function FoodProfile({ id }: { id: string }) {
               />
             </label>
             <label>
-              Additives
+              {tr("Additives")}
               <textarea
                 name="additives"
                 maxLength={6000}
@@ -477,7 +498,7 @@ export function FoodProfile({ id }: { id: string }) {
               />
             </label>
             <label>
-              Manufacturer feeding guide
+              {tr("Manufacturer feeding guide")}
               <textarea
                 name="feedingGuidelines"
                 maxLength={6000}
@@ -485,7 +506,7 @@ export function FoodProfile({ id }: { id: string }) {
               />
             </label>
             <label>
-              Source URL
+              {tr("Source URL")}
               <input
                 name="sourceUrl"
                 type="url"
@@ -499,8 +520,9 @@ export function FoodProfile({ id }: { id: string }) {
                 type="checkbox"
                 defaultChecked={!draft && !!nutrition.reviewed}
               />{" "}
-              I checked these values against the packaging or exact product
-              source.
+              {tr(
+                "I checked these values against the packaging or exact product source.",
+              )}
             </label>
             {failed && message && (
               <p role="alert" className="inline-error">
@@ -514,9 +536,11 @@ export function FoodProfile({ id }: { id: string }) {
                 disabled={busy}
                 onClick={closeEditor}
               >
-                Cancel
+                {tr("Cancel")}
               </Button>
-              <Button disabled={busy}>{busy ? "Saving…" : "Save food"}</Button>
+              <Button disabled={busy}>
+                {busy ? tr("Saving…") : tr("Save food")}
+              </Button>
             </div>
           </form>
         </ModalDialog>

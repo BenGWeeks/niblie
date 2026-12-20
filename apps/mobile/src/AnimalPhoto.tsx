@@ -1,3 +1,4 @@
+import { useTranslate } from "./language";
 import { useEffect, useState } from "react";
 import {
   Image,
@@ -50,17 +51,19 @@ export function AnimalPhoto({
   onFailure?: () => void;
   onReady?: () => void;
 }) {
+  const tr = useTranslate();
+
   const [failed, setFailed] = useState(false);
   const cookie = useMediaCookie();
   if (failed || cookie === "")
     return compact ? (
       <View
         style={[style, { backgroundColor: "#e4ecde" }]}
-        accessibilityLabel="Preview unavailable"
+        accessibilityLabel={tr("Preview unavailable")}
       />
     ) : (
       <View style={{ padding: 16, backgroundColor: "#faf9f5" }}>
-        <Text style={ui.muted}>Preview unavailable</Text>
+        <Text style={ui.muted}>{tr("Preview unavailable")}</Text>
       </View>
     );
   if (!cookie) return <View style={style} />;
@@ -85,12 +88,14 @@ export function AnimalPhoto({
 }
 
 export function PetPortrait({ path, label }: { path: string; label: string }) {
+  const tr = useTranslate();
+
   const [open, setOpen] = useState(false);
   return (
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={"View full photo of " + label}
+        accessibilityLabel={tr("View full photo of") + " " + label}
         style={{ borderRadius: 16, overflow: "hidden" }}
         onPress={() => setOpen(true)}
       >
@@ -133,7 +138,7 @@ export function PetPortrait({ path, label }: { path: string; label: string }) {
               label={label}
               style={{ width: "100%", flex: 1 }}
             />
-            <Action title="Close photo" onPress={() => setOpen(false)} />
+            <Action title={tr("Close photo")} onPress={() => setOpen(false)} />
           </SafeAreaView>
         </Modal>
       )}

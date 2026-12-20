@@ -1,4 +1,5 @@
 "use client";
+import { useTranslate } from "@/components/language";
 
 import { Video } from "lucide-react";
 import type { Device } from "@/lib/types";
@@ -23,6 +24,8 @@ export function CameraTile({
   suspended: boolean;
   onOpen: (device: Device) => void;
 }) {
+  const tr = useTranslate();
+
   const available =
     device.enabled &&
     (demo || !!(device.streamKey || device.homeAssistantEntityId));
@@ -33,7 +36,9 @@ export function CameraTile({
       disabled={!available}
       onClick={() => onOpen(device)}
       aria-label={
-        available ? `Watch ${device.name}` : `${device.name} camera unavailable`
+        available
+          ? tr("Watch {0}", device.name)
+          : tr("{0} camera unavailable", device.name)
       }
     >
       {demo ? (
@@ -44,7 +49,7 @@ export function CameraTile({
             🐈
           </span>
           <span className="demo-bowl" />
-          <span className="camera-time">Illustrated preview</span>
+          <span className="camera-time">{tr("Illustrated preview")}</span>
           <span className="camera-play">
             <Video size={23} />
           </span>

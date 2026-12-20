@@ -1,3 +1,5 @@
+import { speciesLabel } from "../../web/src/lib/language";
+import { useTranslate } from "./language";
 import { useIsFocused, usePreventRemove, useRouter } from "expo-router";
 import { useState, useEffect, type ReactNode } from "react";
 import {
@@ -48,6 +50,8 @@ function useDraft<T>(
   commit: (value: T) => Promise<void>,
   equal: (a: T, b: T) => boolean,
 ) {
+  const tr = useTranslate();
+
   const [draft, setDraft] = useState<T>();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -67,7 +71,9 @@ function useDraft<T>(
       setSuccess(true);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Couldn’t save changes. Try again.",
+        e instanceof Error
+          ? e.message
+          : tr("Couldn’t save changes. Try again."),
       );
     } finally {
       finish();
@@ -146,6 +152,8 @@ function SaveActions({
     discard: () => void;
   };
 }) {
+  const tr = useTranslate();
+
   return (
     <>
       {!!state.error && (
@@ -155,20 +163,20 @@ function SaveActions({
       )}
       {state.success && (
         <Text accessibilityLiveRegion="polite" style={ui.link}>
-          Changes saved.
+          {tr("Changes saved.")}
         </Text>
       )}
       {state.dirty && (
         <View style={ui.row}>
           <Action
             primary
-            title={state.busy ? "Saving…" : "Save " + title}
+            title={state.busy ? tr("Saving…") : tr("Save") + " " + title}
             disabled={state.busy}
             onPress={() => void state.save()}
           />
           <Action
-            title="Discard"
-            label={"Discard changes to " + title}
+            title={tr("Discard")}
+            label={tr("Discard changes to") + " " + title}
             disabled={state.busy}
             onPress={state.discard}
           />
@@ -202,6 +210,8 @@ function RecentAlerts({
   formats: DateFormats;
   revision: number;
 }) {
+  const tr = useTranslate();
+
   const router = useRouter();
   const focused = useIsFocused();
   const [limit, setLimit] = useState(3);
@@ -230,12 +240,12 @@ function RecentAlerts({
   return (
     <View style={ui.card}>
       <Text accessibilityRole="header" style={ui.title}>
-        Recent sightings
+        {tr("Recent sightings")}
       </Text>
       {!events && <RequestState resource={recent} name="recent alerts" />}
       {events?.length === 0 && (
         <Text style={ui.muted}>
-          No recent alerts from pets or cameras you follow.
+          {tr("No recent alerts from pets or cameras you follow.")}
         </Text>
       )}
       {events?.slice(0, limit).map((event) => {
@@ -244,15 +254,15 @@ function RecentAlerts({
           ? calendarDay(event.startedAt, formats.timeZone)
           : undefined;
         const identity = event.petNames.length
-          ? (event.suggested ? "AI suggestion · " : "") +
+          ? (event.suggested ? tr("AI suggestion ·") + " " : "") +
             event.petNames.join(", ")
-          : event.cameraEvents?.map((k) => cameraLabels[k]).join(" · ") ||
-            "New moment";
+          : event.cameraEvents?.map((k) => tr(cameraLabels[k])).join(" · ") ||
+            tr("New moment");
         return (
           <Pressable
             key={event.id}
             accessibilityRole="link"
-            accessibilityHint="Open this moment in device activity"
+            accessibilityHint={tr("Open this moment in device activity")}
             disabled={!formats.ready}
             style={({ pressed }) => [
               ui.row,
@@ -280,7 +290,7 @@ function RecentAlerts({
       })}
       {events && events.length > limit && (
         <Action
-          title="Show more alerts"
+          title={tr("Show more alerts")}
           onPress={() => setLimit((value) => value + 8)}
         />
       )}
@@ -289,6 +299,8 @@ function RecentAlerts({
 }
 
 export function NotificationSettings() {
+  const tr = useTranslate();
+
   const router = useRouter();
   const formats = useDateFormats();
   const [revision, setRevision] = useState(0);
@@ -306,7 +318,9 @@ export function NotificationSettings() {
       });
       if (!sameFollows(updated, { petIds, deviceIds, cameraTypes })) {
         throw Error(
-          "Your choices changed on the server. Discard this draft and pull to refresh.",
+          tr(
+            "Your choices changed on the server. Discard this draft and pull to refresh.",
+          ),
         );
       }
       setRevision((v) => v + 1);
@@ -318,11 +332,11 @@ export function NotificationSettings() {
     preferences.data?.preferences,
     async (value) => {
       if (!preferences.data)
-        throw Error("Reload your notification settings and try again.");
+        throw Error(tr("Reload your notification settings and try again."));
       const next = preferenceBody(preferences.data.preferences, value);
       const result = await put<{ saved: boolean }>(preferencesPath, next);
       if (!result.saved)
-        throw Error("Couldn’t save notification settings. Try again.");
+        throw Error(tr("Couldn’t save notification settings. Try again."));
       setRevision((v) => v + 1);
       await preferences.refresh();
     },
@@ -341,15 +355,15 @@ export function NotificationSettings() {
   usePreventRemove(dirty || saving, ({ repeat }) => {
     if (saving) {
       Alert.alert(
-        "Saving changes",
-        "Wait until saving finishes, then go back.",
+        tr("Saving changes"),
+        tr("Wait until saving finishes, then go back."),
       );
       return;
     }
-    Alert.alert("Discard unsaved notification changes?", undefined, [
-      { text: "Keep editing", style: "cancel" },
+    Alert.alert(tr("Discard unsaved notification changes?"), undefined, [
+      { text: tr("Keep editing"), style: "cancel" },
       {
-        text: "Discard",
+        text: tr("Discard"),
         style: "destructive",
         onPress: () => {
           account.discard();
@@ -391,14 +405,14 @@ export function NotificationSettings() {
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to Settings"
+          accessibilityLabel={tr("Back to Settings")}
           style={[ui.row, { minHeight: 48 }]}
           onPress={() =>
             router.canGoBack() ? router.back() : router.replace("/settings")
           }
         >
           <ArrowLeft size={20} color="#245643" />
-          <Text style={ui.link}>Settings</Text>
+          <Text style={ui.link}>{tr("Settings")}</Text>
         </Pressable>
       </View>
       <ScrollView
@@ -421,41 +435,46 @@ export function NotificationSettings() {
         }
       >
         <Text accessibilityRole="header" style={[ui.title, { fontSize: 26 }]}>
-          Notifications
+          {tr("Notifications")}
         </Text>
         <Text style={ui.muted}>
-          Alerts still appear in Niblie when phone delivery is off. You can
-          change what you follow at any time.
+          {tr(
+            "Alerts still appear in Niblie when phone delivery is off. You can change what you follow at any time.",
+          )}
         </Text>
         {formats.error && (
           <Text style={ui.error}>
-            Date settings unavailable. Using {formats.timeZone}.
+            {tr("Date settings unavailable. Using")} {formats.timeZone}.
           </Text>
         )}
         <RecentAlerts formats={formats} revision={revision} />
         <View style={ui.card}>
           <Text accessibilityRole="header" style={ui.title}>
-            Follow activity
+            {tr("Follow activity")}
           </Text>
           <Text style={ui.muted}>
-            Pet sightings include AI suggestions and confirmed sightings. Choose
-            activity types for each camera. Muting alerts keeps recording on.
-            Each moment sends at most one alert.
+            {tr(
+              "Pet sightings include AI suggestions and confirmed sightings. Choose activity types for each camera. Muting alerts keeps recording on. Each moment sends at most one alert.",
+            )}
           </Text>
           <RequestState resource={activity} name="activity preferences" />
           {activity.data && selection && (
             <>
               <Text accessibilityRole="header" style={ui.link}>
-                Pets
+                {tr("Pets")}
               </Text>
               {!activity.data.pets.length && (
-                <Text style={ui.muted}>No pets in this household yet.</Text>
+                <Text style={ui.muted}>
+                  {tr("No pets in this household yet.")}
+                </Text>
               )}
               {activity.data.pets.map((p) => (
                 <Choice
                   key={p.id}
                   label={p.name}
-                  detail={[p.species, p.breed].filter(Boolean).join(" · ")}
+                  detail={[speciesLabel(p.species, tr), p.breed]
+                    .filter(Boolean)
+                    .join(" · ")}
                   disabled={lockActivity}
                   value={selection.petIds.includes(p.id)}
                   set={(on) =>
@@ -477,10 +496,12 @@ export function NotificationSettings() {
                 </Choice>
               ))}
               <Text accessibilityRole="header" style={ui.link}>
-                Cameras
+                {tr("Cameras")}
               </Text>
               {!activity.data.devices.length && (
-                <Text style={ui.muted}>No cameras in this household yet.</Text>
+                <Text style={ui.muted}>
+                  {tr("No cameras in this household yet.")}
+                </Text>
               )}
               {activity.data.devices.map((d) => (
                 <View key={d.id}>
@@ -489,7 +510,7 @@ export function NotificationSettings() {
                     detail={[
                       d.location,
                       d.model,
-                      d.enabled === false ? "Disabled" : "",
+                      d.enabled === false ? tr("Disabled") : "",
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -507,7 +528,7 @@ export function NotificationSettings() {
                         {cameraKinds.map((kind) => (
                           <Choice
                             key={kind}
-                            label={cameraLabels[kind]}
+                            label={tr(cameraLabels[kind])}
                             disabled={lockActivity}
                             value={selectedKinds(selection, d.id).includes(
                               kind,
@@ -521,25 +542,27 @@ export function NotificationSettings() {
                     )}
                 </View>
               ))}
-              <SaveActions title="follows" state={follows} />
+              <SaveActions title={tr("follows")} state={follows} />
             </>
           )}
         </View>
         <View style={ui.card}>
           <Text accessibilityRole="header" style={ui.title}>
-            Account preferences
+            {tr("Account preferences")}
           </Text>
           <RequestState resource={preferences} name="account preferences" />
           {preferences.data && prefs && (
             <>
               <Text style={ui.muted}>
-                Applies to all your phones.{" "}
+                {tr("Applies to all your phones.")}{" "}
                 {!preferences.data.deliveryReady &&
-                  "Enable checks on each phone below to receive alerts."}
+                  tr("Enable checks on each phone below to receive alerts.")}
               </Text>
               <Choice
-                label="Feeding problems"
-                detail="Phone alerts for failed feeds and manual feeds that need checking."
+                label={tr("Feeding problems")}
+                detail={tr(
+                  "Phone alerts for failed feeds and manual feeds that need checking.",
+                )}
                 disabled={lockAccount}
                 value={prefs.feedingProblem}
                 set={(feedingProblem) =>
@@ -547,8 +570,10 @@ export function NotificationSettings() {
                 }
               />
               <Choice
-                label="Quiet hours"
-                detail="Phone alerts during this period are skipped and won’t arrive later."
+                label={tr("Quiet hours")}
+                detail={tr(
+                  "Phone alerts during this period are skipped and won’t arrive later.",
+                )}
                 disabled={lockAccount}
                 value={prefs.quietHours}
                 set={(quietHours) => account.edit({ ...prefs, quietHours })}
@@ -557,18 +582,21 @@ export function NotificationSettings() {
                 <>
                   <View style={ui.row}>
                     {(["quietStart", "quietEnd"] as const).map((key) => {
-                      const label = key === "quietStart" ? "From" : "Until";
+                      const label =
+                        key === "quietStart" ? tr("From") : tr("Until");
                       return (
                         <View
                           style={{ flexGrow: 1, flexBasis: 108, gap: 4 }}
                           key={key}
                         >
-                          <Text style={ui.muted}>{label} (24-hour)</Text>
+                          <Text style={ui.muted}>
+                            {label} {tr("(24-hour)")}
+                          </Text>
                           <TextInput
-                            accessibilityLabel={label + ", 24-hour time"}
+                            accessibilityLabel={label + tr(", 24-hour time")}
                             selectTextOnFocus
                             keyboardType="number-pad"
-                            placeholder="HH:MM"
+                            placeholder={tr("HH:MM")}
                             maxLength={5}
                             editable={!lockAccount}
                             value={prefs[key]}
@@ -584,9 +612,9 @@ export function NotificationSettings() {
                       );
                     })}
                   </View>
-                  <Text style={ui.muted}>Time zone</Text>
+                  <Text style={ui.muted}>{tr("Time zone")}</Text>
                   <TextInput
-                    accessibilityLabel="Quiet hours time zone"
+                    accessibilityLabel={tr("Quiet hours time zone")}
                     style={ui.input}
                     maxLength={100}
                     autoCorrect={false}
@@ -602,7 +630,7 @@ export function NotificationSettings() {
                     !formats.error &&
                     prefs.timeZone !== formats.timeZone && (
                       <Action
-                        title={"Use " + formats.timeZone}
+                        title={tr("Use") + " " + formats.timeZone}
                         disabled={lockAccount}
                         onPress={() =>
                           account.edit({ ...prefs, timeZone: formats.timeZone })
@@ -613,16 +641,16 @@ export function NotificationSettings() {
                     prefs.quietEnd.length === 5 &&
                     prefs.quietStart > prefs.quietEnd && (
                       <Text style={ui.muted}>
-                        Quiet hours end the following day.
+                        {tr("Quiet hours end the following day.")}
                       </Text>
                     )}
                 </>
               ) : (
                 <Text style={ui.muted}>
-                  Time zone · {preferences.data.preferences.timeZone}
+                  {tr("Time zone ·")} {preferences.data.preferences.timeZone}
                 </Text>
               )}
-              <SaveActions title="preferences" state={account} />
+              <SaveActions title={tr("preferences")} state={account} />
             </>
           )}
         </View>
