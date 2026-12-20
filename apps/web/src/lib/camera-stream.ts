@@ -91,11 +91,18 @@ export function nextSegment(playlist: string, after: number, now = Date.now()) {
       !mapped ||
       !segment.test(line) ||
       !Number.isFinite(start) ||
-      !(seconds >= 4 && seconds <= 12)
+      !(seconds > 0 && seconds <= 12)
     )
       throw unavailable();
-    supported = true;
     const duration = Math.round(seconds * 1000);
+    // A shortened segment during start-up can't satisfy the detector's
+    // sample count. A later segment on the same playlist may still work.
+    if (duration < 4000) {
+      start += duration;
+      seconds = NaN;
+      continue;
+    }
+    supported = true;
     if (
       start >= after &&
       start >= now - 30000 &&
@@ -167,7 +174,9 @@ export async function cameraVideo(
   const poll = async () =>
     nextSegment((await read(playlist, 131072, signal)).toString("utf8"), after);
   let next = await poll();
-  for (let i = 0; waitForSegment && !next && i < 6; i++) {
+  // A warm stream may have just started a 12 s segment before our
+  // cursor. Allow that segment to end and the next one to complete.
+  for (let i = 0; waitForSegment && !next && i < 17; i++) {
     await delay(1500, undefined, { signal });
     next = await poll();
   }

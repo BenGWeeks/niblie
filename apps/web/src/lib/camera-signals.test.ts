@@ -232,9 +232,20 @@ test("use only complete, timely local video segments after consent, in order", (
       start + 17000,
     ),
   ).toThrow();
-  expect(() =>
+  expect(
     nextSegment(media.replace("7.998", "3"), start, start + 17000),
-  ).toThrow();
+  ).toEqual({
+    start: start + 3000,
+    name: "./segment/1.m4s",
+    duration: 8020,
+  });
+  expect(
+    nextSegment(
+      media.replace("7.998", "2").replace("8.020", "3"),
+      start,
+      start + 17000,
+    ),
+  ).toBeUndefined();
   expect(nextSegment(media, start + 8000, start + 17000)).toBeUndefined();
   expect(nextSegment(media, start, start + 40000)).toBeUndefined();
   expect(nextSegment(media, start, start - 10000)).toBeUndefined();

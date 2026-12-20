@@ -318,9 +318,7 @@ test("revoking capture after detection or before registration leaves no media", 
   }
 });
 
-test("motion saves all 80 camera frames, discards audio and respects opt-outs", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "niblie-hls-"));
-  const start = Date.now() - 8000;
+function testMovie() {
   const video = Bun.spawnSync([
     "ffmpeg",
     "-v",
@@ -348,7 +346,7 @@ test("motion saves all 80 camera frames, discards audio and respects opt-outs", 
     "pipe:1",
   ]);
   expect(video.exitCode).toBe(0);
-  const next = async () =>
+  return (start: number) =>
     new Response(new Uint8Array(video.stdout), {
       headers: {
         "content-type": "video/mp4",
@@ -357,6 +355,29 @@ test("motion saves all 80 camera frames, discards audio and respects opt-outs", 
         "X-Niblie-Duration": "8000",
       },
     });
+}
+test("a full snapshot batch during warm-up does not displace the first eligible video", async () => {
+  const movie = testMovie();
+  const start = Date.now();
+  let count = 0;
+  const ready = Promise.withResolvers<Response>();
+  const request = async (path: string) => {
+    if (path.includes("video=1")) return ready.promise;
+    if (++count === 11) ready.resolve(movie(start + 3000));
+    return new Response("image", { headers: { "Content-Type": "image/jpeg" } });
+  };
+  const batches = await streamOrSnapshots("demo", start, request, () => true);
+  expect(count).toBeGreaterThan(10);
+  expect(batches).toHaveLength(1);
+  expect(batches?.[0].movie).toBeDefined();
+  expect(batches?.[0].frames).toHaveLength(8);
+}, 25000);
+
+test("motion saves all 80 camera frames, discards audio and respects opt-outs", async () => {
+  const movie = testMovie();
+  const dir = await mkdtemp(join(tmpdir(), "niblie-hls-"));
+  const start = Date.now() - 8000;
+  const next = async () => movie(start);
   const saved: {
     filename: string;
     durationSeconds: number;

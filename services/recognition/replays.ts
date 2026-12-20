@@ -37,7 +37,12 @@ export const movieInput = ["-protocol_whitelist", "pipe", "-f", "mov"];
 
 // Decode sparse analysis frames independently of the movie we keep. The
 // decoder has no filesystem or network inputs and never processes audio.
-export async function sampleFrames(input: Buffer, movie = false) {
+export async function sampleFrames(
+  input: Buffer,
+  movie = false,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
   const child = Bun.spawn(
     [
       "ffmpeg",
@@ -71,7 +76,9 @@ export async function sampleFrames(input: Buffer, movie = false) {
     ],
     { stdin: input, stdout: "pipe", stderr: "ignore" },
   );
-  const timer = setTimeout(() => child.kill(), 15000);
+  const stop = () => child.kill();
+  const timer = setTimeout(stop, 15000);
+  signal?.addEventListener("abort", stop, { once: true });
   try {
     const output = Buffer.from(await new Response(child.stdout).arrayBuffer());
     if (await child.exited) throw Error("Event replay could not be decoded.");
@@ -90,6 +97,7 @@ export async function sampleFrames(input: Buffer, movie = false) {
     return frames;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
   }
 }
 

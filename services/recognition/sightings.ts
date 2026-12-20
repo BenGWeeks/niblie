@@ -290,7 +290,7 @@ export async function videoBatch(
   const movie = Buffer.from(await response.arrayBuffer());
   if (!movie.length || movie.length > 17 * 1024 ** 2)
     throw Error("Camera movie outside size limit.");
-  const frames = await sampleFrames(movie, true);
+  const frames = await sampleFrames(movie, true, signal);
   if (Math.abs(duration - frames.length * 1000) > 1000)
     throw Error("Unexpected camera duration.");
   return {
@@ -329,29 +329,51 @@ async function snapshotBatch(
   return { startedAt, endedAt: new Date(), frames, motionAllowed };
 }
 
-// A camera can advertise HLS yet never finish a segment. Start taking
-// snapshots during warm-up, and cancel the losing request. Only one batch
-// goes to inference, even when both sources become available together.
+// Snapshot batches cover the wait for a complete live segment. Keep at
+// most three, and discard any that overlap the returned video.
 export async function streamOrSnapshots(
   deviceId: string,
   after: number,
   request: RequestBridge,
   active: () => boolean,
-): Promise<CaptureBatch | undefined> {
+): Promise<CaptureBatch[] | undefined> {
   if (!active()) return;
+  const snapshots: CaptureBatch[] = [];
+  let unavailable = false;
   const stop = new AbortController();
   const live = videoBatch(
     deviceId,
     after,
     request,
     AbortSignal.any([stop.signal, AbortSignal.timeout(35000)]),
-  ).then((batch) => {
-    if (!batch) throw Error("No complete video segment.");
-    return batch;
-  });
+  )
+    .then((batch) => {
+      if (!batch) throw Error("No complete video segment.");
+      return [
+        ...snapshots.filter((snapshot) => snapshot.endedAt <= batch.startedAt),
+        batch,
+      ];
+    })
+    .catch((error) => {
+      unavailable = true;
+      throw error;
+    });
   const backup = async () => {
     await Bun.sleep(1000);
-    return snapshotBatch(deviceId, request, active, stop.signal);
+    // A 12 s segment that began just before the capture window means
+    // waiting up to 24 s. Keep sampling until video is ready or fails.
+    do {
+      let batch: CaptureBatch | undefined;
+      try {
+        batch = await snapshotBatch(deviceId, request, active, stop.signal);
+      } catch (error) {
+        if (!snapshots.length) throw error;
+        break;
+      }
+      if (!batch || !active() || stop.signal.aborted) return;
+      snapshots.push(batch);
+    } while (!unavailable && snapshots.length < 3);
+    return snapshots;
   };
   try {
     return await Promise.any([live, backup()]);
@@ -372,55 +394,78 @@ async function capture(
     retry = 0,
     nextCheck = 0;
   let backoff = 10000;
+  const deferStream = () => {
+    retry = Date.now() + backoff;
+    backoff = Math.min(120000, backoff * 2);
+  };
   try {
     while (active()) {
       const tryStream = streams() && Date.now() >= retry;
       if (tryStream && nextCheck > Date.now())
         await Bun.sleep(nextCheck - Date.now());
       if (!active()) return;
-      const batch =
-        tryStream && streams()
-          ? await streamOrSnapshots(deviceId, after, request, active)
-          : await snapshotBatch(deviceId, request, active);
-      if (!batch) return;
-      const { startedAt, endedAt, frames, motionAllowed, movie } = batch;
-      if (movie) {
+      let batches: CaptureBatch[] | undefined;
+      try {
+        if (tryStream && streams()) {
+          batches = await streamOrSnapshots(deviceId, after, request, active);
+        } else {
+          const snapshot = await snapshotBatch(deviceId, request, active);
+          if (snapshot) batches = [snapshot];
+        }
+      } catch {
+        // Both sources may be offline. Keep stream backoff across rediscovery.
+        if (!active()) return;
+        if (tryStream) deferStream();
+        console.warn("Home Assistant camera unavailable. Retrying.");
+        await Bun.sleep(10000);
+        continue;
+      }
+      const last = batches?.at(-1);
+      if (!batches || !last) return;
+      if (last.movie) {
         backoff = 10000;
         retry = 0;
       } else if (tryStream) {
-        retry = Date.now() + backoff;
-        backoff = Math.min(120000, backoff * 2);
+        deferStream();
         console.warn(
           "Live camera video unavailable. Using snapshots temporarily.",
         );
       }
-      after = movie ? +startedAt + 1 : +endedAt;
-      nextCheck = movie
-        ? +endedAt + Math.min(8000, (+endedAt - +startedAt) * 0.7)
-        : 0;
-      await processing;
-      if (!active()) return;
-      // Allow HA's recorder to commit the final transitions in the window.
-      // Keep collecting the next batch concurrently with this delay.
-      processing = (async () => {
-        if (motionAllowed)
-          await Bun.sleep(Math.max(0, +endedAt + 5500 - Date.now()));
+      for (const {
+        startedAt,
+        endedAt,
+        frames,
+        motionAllowed,
+        movie,
+      } of batches) {
+        after = movie ? +startedAt + 1 : +endedAt;
+        nextCheck = movie
+          ? +endedAt + Math.min(8000, (+endedAt - +startedAt) * 0.7)
+          : 0;
+        await processing;
         if (!active()) return;
-        await checkFrames(
-          deviceId,
-          startedAt,
-          frames,
-          request,
-          motionAllowed ? async () => [] : encode,
-          undefined,
-          motionAllowed,
-          endedAt,
-          undefined,
-          movie,
-        );
-      })().catch(() => {
-        console.error("Animal detection or sighting storage unavailable.");
-      });
+        // Allow HA's recorder to commit the final transitions in the window.
+        // Keep collecting the next batch concurrently with this delay.
+        processing = (async () => {
+          if (motionAllowed)
+            await Bun.sleep(Math.max(0, +endedAt + 5500 - Date.now()));
+          if (!active()) return;
+          await checkFrames(
+            deviceId,
+            startedAt,
+            frames,
+            request,
+            motionAllowed ? async () => [] : encode,
+            undefined,
+            motionAllowed,
+            endedAt,
+            undefined,
+            movie,
+          );
+        })().catch(() => {
+          console.error("Animal detection or sighting storage unavailable.");
+        });
+      }
     }
   } finally {
     await processing;
