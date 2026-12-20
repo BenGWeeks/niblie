@@ -28,6 +28,9 @@ export function PhoneInstall({
   const platform = useSyncExternalStore(subscribe, getPlatform, onServer);
   if (!platform && !invitation) return null;
   const { server, join, android } = links;
+  // Invitations may be previewed by a relative on a different kind of phone.
+  const showAndroid = invitation || platform !== "ios";
+  const showTestFlight = invitation || platform !== "android";
   return (
     <section
       className={invitation ? "invite-app" : "invite-app phone-download"}
@@ -45,7 +48,7 @@ export function PhoneInstall({
         </p>
       )}
       <div className="actions invite-actions">
-        {platform !== "ios" && (
+        {showAndroid && (
           <a
             href={android ?? androidDownload}
             rel="noopener noreferrer"
@@ -56,7 +59,7 @@ export function PhoneInstall({
             {tr("Download Android APK")}
           </a>
         )}
-        {platform !== "android" && (
+        {showTestFlight && (
           <a
             href={join ?? testFlightApp}
             rel="noopener noreferrer"
@@ -73,7 +76,7 @@ export function PhoneInstall({
           </a>
         )}
       </div>
-      {platform !== "android" && !join && (
+      {showTestFlight && !join && (
         <p className="muted">
           {tr(
             "To install Niblie on iPhone, open your separate TestFlight invitation after installing TestFlight. You can also use Niblie in Safari.",

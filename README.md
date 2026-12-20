@@ -185,7 +185,9 @@ to a server and in Settings. The preference stays on that browser or device.
 Names, notes and existing AI-generated text are kept as written.
 
 Open the sign-in page on a phone to download the signed Android APK or open
-TestFlight on an iPhone. The **Open Niblie** link launches the installed app.
+TestFlight on an iPhone. Family invitations show both downloads on any device,
+so you can check the options before sharing a link with a relative.
+The **Open Niblie** link launches the installed app.
 For the first connection, tap the server address to copy it and paste it into
 Niblie. New members first finish their invitation and authenticator setup in
 the browser. Giving someone the app does not grant household access.
