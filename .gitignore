@@ -28,3 +28,14 @@ apps/mobile/ios/
 .venv/
 __pycache__/
 *.pyc
+
+# Local tooling, distribution keys and personal build configuration.
+.claude/
+.codex/
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist

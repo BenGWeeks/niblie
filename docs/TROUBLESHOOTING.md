@@ -25,11 +25,11 @@ adb -s PIXEL_SERIAL shell ls -la /sdcard/Android/data/com.designlibro.petlibro/f
 
 Relevant locations observed on this app version:
 
-| Location under `files/` | Useful information |
-| --- | --- |
+| Location under `files/`               | Useful information                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `Temp/IOTC.txt` and `Temp/IOTC.txt.1` | Camera connection messages containing `UID[...]`; sometimes a previously used LAN address |
-| `Temp/IOTCamera.txt` | Camera SDK diagnostics |
-| `logger/<date-and-time>.log` | Application requests and responses, including device-list metadata and `cameraId` |
+| `Temp/IOTCamera.txt`                  | Camera SDK diagnostics                                                                    |
+| `logger/<date-and-time>.log`          | Application requests and responses, including device-list metadata and `cameraId`         |
 
 Open the feeder's live camera in the standard app if fresh connection logs are
 needed. Copy only the relevant files into a private directory outside the repo:

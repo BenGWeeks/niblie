@@ -1,7 +1,9 @@
 "use client";
+import { cameraSubjects } from "@/lib/camera-events";
+import { matchesEvent } from "@/lib/moment-activity";
 import { useDates } from "./date-preferences";
-/* eslint-disable @next/next/no-img-element */
-import { useEffect, useState, type ReactNode } from "react";
+
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { signOutAndReset } from "@/lib/sign-out";
@@ -9,24 +11,25 @@ import {
   ArrowDownToLine,
   ArrowRight,
   Camera,
-  ChevronRight,
   CircleHelp,
   Clock3,
   Droplets,
   Film,
   Heart,
   Home,
+  Images,
   Leaf,
   LogOut,
   Monitor,
   Plus,
   Settings,
+  Scale,
   ShieldCheck,
-  SlidersHorizontal,
   Sprout,
+  Sparkles,
+  Target,
   Video,
   Wifi,
-  Wheat,
   X,
 } from "lucide-react";
 import type { Device, Household, Pet, Recording } from "@/lib/types";
@@ -34,20 +37,33 @@ import { demoDevices, demoPets, demoRecordings } from "@/lib/demo";
 import { authClient } from "@/lib/auth-client";
 import { BrandLogo } from "./brand";
 import { Button } from "./ui/button";
+import { CameraTile, hasCamera } from "./camera-tile";
 import { LiveCamera } from "./live-camera";
-import { ActivityChart } from "./activity-chart";
+import { TvView } from "./tv-view";
+import { ModalDialog } from "./modal-dialog";
 import { FountainReading } from "./fountain-reading";
 import { FamilyPanel } from "./family-panel";
 import { PetPortrait } from "./pet-portrait";
 import { RecordingSettings } from "./recording-settings";
 import { DeviceHelp } from "./device-help";
 import { AccountMenu } from "./account-menu";
+import { SettingsTabs } from "./settings-tabs";
+import { TodayDashboard } from "./today-dashboard";
+import { FeedingWarnings } from "./feeding-warnings";
+import { HomeAssistantSettings } from "./home-assistant-settings";
+import {
+  CameraBattery,
+  CameraRoom,
+  DeviceConnectionFields,
+} from "./device-connection-fields";
+import { HouseholdSwitcher } from "./household-switcher";
 import { RecordingPlayer } from "./recording-player";
 import { MomentAnimals } from "./moment-animals";
 import Image from "next/image";
 
 type View =
   | "overview"
+  | "training"
   | "foods"
   | "devices"
   | "cameras"
@@ -56,13 +72,11 @@ type View =
   | "settings"
   | "tv";
 const nav = [
-  { key: "overview", label: "At a glance", icon: Home },
+  { key: "overview", label: "Home", icon: Home },
   { key: "devices", label: "Devices", icon: Wifi },
-  { key: "cameras", label: "Live cameras", icon: Camera },
-  { key: "foods", label: "Food", icon: Wheat },
-  { key: "pets", label: "Our animals", icon: Heart },
-  { key: "recordings", label: "Little moments", icon: Film },
-  { key: "settings", label: "Household", icon: Settings },
+  { key: "pets", label: "Pets", icon: Heart },
+  { key: "training", label: "AI Training", icon: Sparkles },
+  { key: "settings", label: "Settings", icon: Settings },
 ] as const;
 const emoji = (species: string) =>
   /goat/i.test(species)
@@ -90,9 +104,13 @@ export function Dashboard({
   demo?: boolean;
   children?: ReactNode;
 }) {
-  const {dateTime}=useDates();
+  const { dateTime } = useDates();
   const { data: session, isPending: sessionPending } = authClient.useSession();
+  const [deviceSource, setDeviceSource] = useState<"manual" | "home-assistant">(
+    "manual",
+  );
   const [form, setForm] = useState<"pet" | "device" | null>(null);
+  const [saving, setSaving] = useState(false);
   const [camera, setCamera] = useState<Device | null>(null);
   const [clip, setClip] = useState<Recording | null>(null);
   const [message, setMessage] = useState("");
@@ -120,7 +138,11 @@ export function Dashboard({
         recordings: r.recordings,
       };
     },
-    { revalidateOnFocus: true, shouldRetryOnError: false, refreshInterval: 15000 },
+    {
+      revalidateOnFocus: true,
+      shouldRetryOnError: false,
+      refreshInterval: 15000,
+    },
   );
   const pets = demo ? demoPets : (data?.pets ?? []);
   const devices = demo ? demoDevices : (data?.devices ?? []);
@@ -150,7 +172,13 @@ export function Dashboard({
     : momentDevice || momentPet
       ? (filteredClips?.recordings ?? [])
       : recordings;
-  const shownRecordings = candidateRecordings.filter(r => !momentType || (momentType === "animal" ? (r.source === "animal-camera" || !!r.petId || !!r.petIds?.length) && r.animalReview !== "none" : momentType === "motion" ? r.source === "motion-camera" : momentType === "none" ? r.animalReview === "none" : r.source === "scheduled-feed"));
+  const shownRecordings = candidateRecordings.filter(
+    (r) =>
+      !momentType ||
+      (momentType === "none"
+        ? r.animalReview === "none"
+        : matchesEvent(r, momentType)),
+  );
   const home: Household | null = demo
     ? { id: "demo", name: "Clover Cottage", role: "owner" }
     : (data?.home ?? null);
@@ -160,63 +188,21 @@ export function Dashboard({
     await mutate();
   };
   const prefix = demo ? "/demo" : "/app";
-  const tv = view === "tv";
-  useEffect(() => {
-    if (!tv) return;
-    function move(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setCamera(null);
-        return;
-      }
-      if (
-        !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
-      )
-        return;
-      const elements = [
-        ...document.querySelectorAll<HTMLElement>(
-          "a[href], button:not([disabled]), input",
-        ),
-      ].filter((e) => e.offsetWidth && e.offsetHeight);
-      const current = document.activeElement as HTMLElement;
-      const origin = current?.getBoundingClientRect();
-      if (!origin || !elements.includes(current)) {
-        elements[0]?.focus();
-        return;
-      }
-      const horizontal =
-        event.key === "ArrowLeft" || event.key === "ArrowRight";
-      const positive = event.key === "ArrowRight" || event.key === "ArrowDown";
-      const ranked = elements
-        .filter((e) => e !== current)
-        .map((e) => {
-          const b = e.getBoundingClientRect();
-          const dx = b.x + b.width / 2 - origin.x - origin.width / 2;
-          const dy = b.y + b.height / 2 - origin.y - origin.height / 2;
-          const main = horizontal ? dx : dy;
-          return {
-            e,
-            main,
-            score: Math.abs(main) + 2 * Math.abs(horizontal ? dy : dx),
-          };
-        })
-        .filter((x) => (positive ? x.main > 4 : x.main < -4))
-        .sort((a, b) => a.score - b.score);
-      if (ranked[0]) {
-        event.preventDefault();
-        ranked[0].e.focus();
-      }
-    }
-    window.addEventListener("keydown", move);
-    return () => window.removeEventListener("keydown", move);
-  }, [tv]);
+  function closeForm() {
+    setForm(null);
+    setMessage("");
+  }
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     if (demo) {
       setMessage(
-        "This is a sample household. Create an account to add your own animals and devices.",
+        "This is a sample household. Sign in to manage your family’s animals and devices.",
       );
       return;
     }
+    setSaving(true);
+    setMessage("");
     const fields = new FormData(event.currentTarget);
     const data = Object.fromEntries(fields.entries());
     delete data.photo;
@@ -226,7 +212,15 @@ export function Dashboard({
         form === "pet" ? "/api/v1/pets" : "/api/v1/devices",
         {
           method: "POST",
-          body: JSON.stringify(data),
+          body: JSON.stringify(
+            fields.has("recordSightings")
+              ? {
+                  ...data,
+                  recordSightings: true,
+                  recordMotion: fields.has("recordMotion"),
+                }
+              : data,
+          ),
         },
       );
       const photo = fields.get("photo");
@@ -256,6 +250,8 @@ export function Dashboard({
       await load();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not save.");
+    } finally {
+      setSaving(false);
     }
   }
   function openCamera(device: Device) {
@@ -265,100 +261,79 @@ export function Dashboard({
       );
     else setCamera(device);
   }
-  const title =
-    view === "overview"
-      ? "A good day to check in."
-      : view === "cameras"
-        ? "A window into their world."
-        : view === "pets"
-          ? "Everyone, in one place."
-          : view === "recordings"
-            ? "The moments you missed."
-            : view === "tv"
-              ? "Life at home, live."
-              : "Make yourself at home.";
-  const shownDevices =
-    view === "cameras" || tv
-      ? devices.filter((d) => d.kind.includes("camera"))
-      : devices;
+  if (view === "tv" && home) {
+    return (
+      <TvView
+        demo={demo}
+        devices={devices}
+        pets={pets.length}
+        recordings={recordings.length}
+      />
+    );
+  }
+  const title = {
+    overview: "Home",
+    devices: "Devices",
+    cameras: "Cameras",
+    pets: "Pets",
+    recordings: "Recordings",
+    settings: "Settings",
+    training: "AI Training",
+    foods: "Food",
+    tv: "TV view",
+  }[view];
+  const activeView =
+    view === "foods" ? "settings" : view === "cameras" ? "devices" : view;
+  const shownDevices = view === "cameras" ? devices.filter(hasCamera) : devices;
+  const cameraCount = devices.filter(
+    (d) => d.streamKey || d.homeAssistantEntityId,
+  ).length;
+  const pageContent =
+    children || (view === "overview" ? <TodayDashboard demo={demo} /> : null);
   return (
-    <div className={`app-shell ${tv ? "tv-mode" : ""}`}>
+    <div className="app-shell">
       <aside className="sidebar">
-        <Link className="wordmark" href={prefix}>
-          <BrandLogo />
+        <Link
+          className="wordmark"
+          aria-label="Niblie Home"
+          title="Home"
+          href={prefix}
+        >
+          <BrandLogo compactSidebar />
         </Link>
-        <Link className="home-switch" href={`${prefix}/settings`}>
-          <span className="home-badge">
-            <Leaf size={20} />
-          </span>
-          <span>
-            <small>YOUR LITTLE WORLD</small>
-            <strong>{home?.name ?? "Your household"}</strong>
-          </span>
-          <ChevronRight size={15} />
-        </Link>
-        <span className="nav-label">MAKE YOURSELF AT HOME</span>
-        <nav>
-          {nav.filter(item=>!demo||item.key!=="foods").map((item) => (
-            <Link
-              key={item.key}
-              className={view === item.key ? "active" : ""}
-              href={item.key === "overview" ? prefix : `${prefix}/${item.key}`}
-            >
-              <item.icon size={19} />
-              {item.label}
-              {item.key === "cameras" && (
-                <span className="nav-count">
-                  {devices.filter((d) => d.streamKey).length}
-                </span>
-              )}
-            </Link>
-          ))}
+        <nav aria-label="Main navigation">
+          {nav
+            .filter((item) => !demo || item.key !== "training")
+            .map((item) => (
+              <Link
+                key={item.key}
+                className={item.key === activeView ? "active" : undefined}
+                aria-current={item.key === activeView ? "page" : undefined}
+                aria-label={item.label}
+                href={
+                  item.key === "overview" ? prefix : `${prefix}/${item.key}`
+                }
+              >
+                <item.icon size={19} />
+                <span className="nav-label">{item.label}</span>
+              </Link>
+            ))}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="privacy-note">
-            <ShieldCheck size={21} />
-            <strong>
-              Close to them.
-              <br />
-              Private to you.
-            </strong>
-            <p>Your home, your data.</p>
-          </div>
-          <Link href={`${prefix}/tv`} className="tv-link">
-            <Monitor size={18} /> Settle into TV view <ArrowRight size={16} />
-          </Link>
-          {!demo && (
-            <button
-              className="sign-out"
-              onClick={async () => {
-                await signOutAndReset();
-              }}
-            >
-              <LogOut size={16} /> Sign out
-            </button>
-          )}
-          <span className="sidebar-caption">A little closer, every day.</span>
-        </div>
       </aside>
       <div className="app-body">
         <header className="topbar">
           <div>
-            <Sprout size={16} />
-            <span>{home?.name ?? "Your household"}</span>
-            <span className="topbar-divider">/</span>
-            <span>{nav.find((i) => i.key === view)?.label ?? "TV view"}</span>
+            {view === "overview" ? <Home size={16} /> : <Sprout size={16} />}
+            <span>{view === "foods" ? "Settings / Food" : title}</span>
           </div>
           <div className="actions">
             {demo ? (
-              <Link className="demo-pill" href="/register">
+              <Link className="demo-pill" href="/demo/about">
                 SAMPLE HOUSEHOLD <ArrowRight size={13} />
               </Link>
-            ) : (
-              <span className="secure-label">
-                <ShieldCheck size={15} /> Two-factor protected
-              </span>
-            )}
+            ) : session?.user ? (
+              <HouseholdSwitcher home={home} userId={session.user.id} />
+            ) : null}
             {!demo && session?.user ? (
               <AccountMenu userId={session.user.id} name={session.user.name} />
             ) : (
@@ -373,57 +348,93 @@ export function Dashboard({
           </div>
         </header>
         <main className="dashboard">
-          {children ? (
-            children
+          {pageContent ? (
+            pageContent
+          ) : !home ? (
+            loading ? (
+              <p className="loading-note" role="status">
+                Loading your household…
+              </p>
+            ) : (
+              <section className="panel">
+                <h1>Household access</h1>
+                <p role="alert">
+                  {error ||
+                    "Open your family’s invitation link to join their household."}
+                </p>
+                <div className="actions">
+                  <Button onClick={load}>Try again</Button>
+                  <Button variant="outline" onClick={signOutAndReset}>
+                    Sign out
+                  </Button>
+                </div>
+              </section>
+            )
           ) : (
             <>
               <div className="page-heading">
                 <div>
-                  <div className="eyebrow">
-                    {tv
-                      ? "PAWS, HOOVES & HAPPY HOMES"
-                      : "THE LITTLE THINGS MATTER"}
-                  </div>
                   <h1>{title}</h1>
-                  <p>
-                    {view === "overview"
-                      ? "A little reassurance. A few familiar faces. Everyone’s day, together."
-                      : view === "pets"
-                        ? "Every personality deserves a place, from the sofa to the barn."
-                        : view === "recordings"
-                          ? "Feeding visits, curious noses and all the in-between bits."
-                          : view === "settings"
-                            ? "Manage your household and connect the devices you already own."
-                            : "Drop in, say hello, and let them get on with being themselves."}
-                  </p>
+                  {view === "settings" && (
+                    <p>Manage your household, devices and access.</p>
+                  )}
+                  {view === "pets" && (
+                    <p>
+                      {pets.length} {pets.length === 1 ? "pet" : "pets"} in this
+                      household
+                    </p>
+                  )}
+                  {(view === "devices" || view === "cameras") && (
+                    <p>
+                      {shownDevices.length}{" "}
+                      {shownDevices.length === 1 ? "device" : "devices"} ·{" "}
+                      {cameraCount} {cameraCount === 1 ? "camera" : "cameras"}{" "}
+                      configured
+                    </p>
+                  )}
                 </div>
-                <div className="actions">
-                  {tv ? (
-                    <Button asChild variant="outline">
-                      <Link href={prefix}>
-                        <Monitor size={16} /> Exit TV view
-                      </Link>
-                    </Button>
-                  ) : (
+                {view !== "recordings" && (
+                  <div className="actions">
+                    {view === "devices" && (
+                      <Button asChild variant="outline">
+                        <Link href={prefix + "/tv"}>
+                          <Monitor size={16} /> TV view
+                        </Link>
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       onClick={() => {
                         setMessage("");
+                        setDeviceSource("manual");
                         setForm(view === "pets" ? "pet" : "device");
                       }}
                     >
                       <Plus size={17} />
                       {view === "pets" ? "Add an animal" : "Add a device"}
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
+              {!demo && view === "settings" && (
+                <>
+                  <SettingsTabs view="settings" />
+                  <nav
+                    className="settings-shortcuts"
+                    aria-label="Jump to settings"
+                  >
+                    <a href="#family">Family &amp; sharing</a>
+                    <a href="#recording">Recording settings</a>
+                    <a href="#account-security">Account security</a>
+                  </nav>
+                </>
+              )}
               {demo && (
                 <div className="demo-banner">
                   <span>✦</span> You’re looking around a sample home. Cameras,
                   animals and estimates shown here are illustrative.
-                  <Link href="/register">
-                    Create your own <ArrowRight size={14} />
+                  <Link href="/login">
+                    Sign in <ArrowRight size={14} />
                   </Link>
                 </div>
               )}
@@ -432,7 +443,7 @@ export function Dashboard({
                   {error}
                 </div>
               )}
-              {message && (
+              {message && !form && (
                 <div className="notice" role="status">
                   {message}
                   <button
@@ -443,8 +454,7 @@ export function Dashboard({
                   </button>
                 </div>
               )}
-              {loading && <div className="loading-note">Opening the gate…</div>}
-              {view === "settings" || (!home && !loading) ? (
+              {view === "settings" ? (
                 <div className="settings-grid">
                   <div className="settings-column">
                     <section className="panel">
@@ -453,50 +463,11 @@ export function Dashboard({
                           <Home size={20} /> Your household
                         </h2>
                       </div>
-                      {home ? (
-                        <>
-                          <h3>{home.name}</h3>
-                          <p className="muted">
-                            Your role: {home.role}. Household membership
-                            protects every animal, camera and recording.
-                          </p>
-                        </>
-                      ) : (
-                        <form
-                          onSubmit={async (event) => {
-                            event.preventDefault();
-                            try {
-                              const name = String(
-                                new FormData(event.currentTarget).get("name"),
-                              );
-                              await api("/api/v1/household", {
-                                method: "POST",
-                                body: JSON.stringify({ name }),
-                              });
-                              await load();
-                            } catch (e) {
-                              setMessage(
-                                e instanceof Error
-                                  ? e.message
-                                  : "Could not create household.",
-                              );
-                            }
-                          }}
-                        >
-                          <label>
-                            Household name
-                            <input
-                              name="name"
-                              required
-                              maxLength={100}
-                              placeholder="Our little homestead"
-                            />
-                          </label>
-                          <Button>
-                            Create household <ArrowRight size={16} />
-                          </Button>
-                        </form>
-                      )}
+                      <h3>{home.name}</h3>
+                      <p className="muted">
+                        Your role: {home.role}. Household membership protects
+                        every animal, camera and recording.
+                      </p>
                     </section>
                     <section className="panel">
                       <div className="section-title">
@@ -505,26 +476,25 @@ export function Dashboard({
                         </h2>
                       </div>
                       <p className="muted">
-                        {devices.length} devices registered ·{" "}
-                        {devices.filter((d) => d.streamKey).length} camera
-                        connected. Get help setting up a compatible camera and
-                        choosing its stream key.
+                        Get help connecting a camera or choosing a stream key.
                       </p>
                       <div className="actions">
                         <DeviceHelp />
-                        <Button
-                          variant="outline"
-                          onClick={() => setForm("device")}
-                        >
-                          <Plus size={16} /> Add device
-                        </Button>
                       </div>
                     </section>
-                  </div>
-                  <div className="settings-column">
-                    <FamilyPanel householdId={home?.id} demo={demo} />
-                    {!demo && home && <RecordingSettings editable={["owner","admin"].includes(home.role)}/>}
-                    <section className="panel">
+                    {!demo && home && (
+                      <HomeAssistantSettings
+                        onAdd={() => {
+                          setDeviceSource("home-assistant");
+                          setForm("device");
+                        }}
+                      />
+                    )}
+                    <section
+                      className="panel"
+                      id="account-security"
+                      tabIndex={-1}
+                    >
                       <h2>
                         <ShieldCheck size={20} /> Account security
                       </h2>
@@ -548,155 +518,40 @@ export function Dashboard({
                       </Button>
                     </section>
                   </div>
+                  <div className="settings-column">
+                    <FamilyPanel householdId={home?.id} demo={demo} />
+                    {!demo && home && (
+                      <RecordingSettings
+                        editable={["owner", "admin"].includes(home.role)}
+                      />
+                    )}
+                  </div>
                 </div>
               ) : (
                 <>
-                  {(view === "overview" || tv) && (
-                    <div className="stats-grid">
-                      <Link
-                        className="stat-card"
-                        href={`${prefix}/pets`}
-                        aria-label="View your animals"
-                      >
-                        <span className="stat-icon sage">
-                          <Heart />
-                        </span>
-                        <div>
-                          <small>Familiar faces</small>
-                          <strong>
-                            {pets.length}
-                            <span>animals at home</span>
-                          </strong>
-                        </div>
-                        <span className="stat-doodle">♡</span>
-                      </Link>
-                      <Link
-                        className="stat-card"
-                        href={`${prefix}/cameras`}
-                        aria-label="View your cameras"
-                      >
-                        <span className="stat-icon peach">
-                          <Video />
-                        </span>
-                        <div>
-                          <small>A little look-in</small>
-                          <strong>
-                            {devices.filter((d) => d.streamKey).length}
-                            <span>cameras configured</span>
-                          </strong>
-                        </div>
-                      </Link>
-                      <Link
-                        className="stat-card"
-                        href={`${prefix}/recordings`}
-                        aria-label="View your recordings"
-                      >
-                        <span className="stat-icon lavender">
-                          <Film />
-                        </span>
-                        <div>
-                          <small>Worth a replay</small>
-                          <strong>
-                            {recordings.length}
-                            <span>recorded moments</span>
-                          </strong>
-                        </div>
-                      </Link>
-                      <Link
-                        className="stat-card"
-                        href={`${prefix}/settings`}
-                        aria-label="View household and security settings"
-                      >
-                        <span className="stat-icon butter">
-                          <ShieldCheck />
-                        </span>
-                        <div>
-                          <small>Peace of mind</small>
-                          <strong>
-                            Yours<span>private household access</span>
-                          </strong>
-                        </div>
-                      </Link>
-                    </div>
-                  )}
-                  {view === "overview" && (
-                    <ActivityChart demo={demo} householdId={home?.id} />
-                  )}
-                  {(view === "overview" ||
-                    view === "devices" ||
-                    view === "cameras" ||
-                    tv) && (
-                    <section className="device-section">
-                      <div className="section-title">
-                        <div>
-                          <h2>
-                            {view === "overview" || view === "devices"
-                              ? "Devices"
-                              : "Your live cameras"}
-                            <span className="count-badge">
-                              {shownDevices.length}
-                            </span>
-                          </h2>
-                          <p>Little windows into their everyday.</p>
-                        </div>
-                        {view === "overview" && (
-                          <Link
-                            href={`${prefix}/cameras`}
-                            className="section-link"
-                          >
-                            All devices <ArrowRight size={15} />
-                          </Link>
-                        )}
-                      </div>
+                  {(view === "devices" || view === "cameras") && (
+                    <section className="device-section" aria-label={title}>
+                      {!demo && view === "devices" && <FeedingWarnings />}
                       <div className="devices-grid">
-                        {shownDevices.map((d) => (
+                        {shownDevices.map((d, index) => (
                           <article
                             className={`device-card ${d.kind === "fountain" ? "fountain-card" : ""}`}
                             key={d.id}
                           >
-                            {d.kind.includes("camera") ? (
-                              <button
-                                className={`camera-preview ${demo ? "illustrated-camera" : ""}`}
-                                onClick={() => openCamera(d)}
-                                aria-label={`Watch ${d.name}`}
-                              >
-                                {demo ? (
-                                  <>
-                                    <div className="demo-window" />
-                                    <div className="demo-floor" />
-                                    <div className="demo-cat">🐈</div>
-                                    <div className="demo-bowl" />
-                                    <span className="camera-time">
-                                      ILLUSTRATED PREVIEW
-                                    </span>
-                                    <span className="camera-play">
-                                      <Video size={23} />
-                                    </span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <img
-                                      src={`/api/v1/devices/${d.id}/snapshot`}
-                                      alt={`Latest view from ${d.name}`}
-                                      onError={(e) => {
-                                        e.currentTarget.style.display = "none";
-                                      }}
-                                    />
-                                    <span className="camera-play">
-                                      <Camera size={23} />
-                                    </span>
-                                    <span className="camera-time">
-                                      OPEN LIVE VIEW
-                                    </span>
-                                  </>
-                                )}
-                              </button>
+                            {hasCamera(d) ? (
+                              <CameraTile
+                                device={d}
+                                demo={demo}
+                                suspended={!!camera}
+                                onOpen={openCamera}
+                              />
                             ) : (
                               <div
                                 className={`device-illustration ${d.kind === "fountain" ? "water-illustration" : "barn-illustration"}`}
                               >
                                 {d.kind === "fountain" ? (
                                   <Image
+                                    loading={index < 3 ? "eager" : "lazy"}
                                     src="/devices/petlibro-dockstream-2-black.png"
                                     alt="PETLIBRO Dockstream 2 fountain product photo"
                                     width={800}
@@ -705,6 +560,7 @@ export function Dashboard({
                                   />
                                 ) : (
                                   <Image
+                                    loading={index < 3 ? "eager" : "lazy"}
                                     src="/devices/petlibro-granary-white.png"
                                     alt="White PETLIBRO Granary feeder"
                                     width={800}
@@ -728,11 +584,23 @@ export function Dashboard({
                                 ) : (
                                   <Leaf size={14} />
                                 )}{" "}
-                                {d.location || "At home"}
+                                {d.location || (
+                                  <CameraRoom
+                                    entityId={
+                                      !demo &&
+                                      ["owner", "admin"].includes(
+                                        home?.role ?? "",
+                                      )
+                                        ? d.homeAssistantEntityId
+                                        : null
+                                    }
+                                    fallback="At home"
+                                  />
+                                )}
                                 <span className="configured-pill">
                                   {demo
                                     ? "DEMO"
-                                    : d.streamKey
+                                    : d.streamKey || d.homeAssistantEntityId
                                       ? "CONFIGURED"
                                       : "NO CAMERA"}
                                 </span>
@@ -747,8 +615,18 @@ export function Dashboard({
                                 )}
                               </h3>
                               <p>{d.model || d.kind}</p>
+                              {!demo &&
+                                d.homeAssistantEntityId &&
+                                ["owner", "admin"].includes(
+                                  home?.role ?? "",
+                                ) && (
+                                  <CameraBattery
+                                    entityId={d.homeAssistantEntityId}
+                                  />
+                                )}
                               {d.kind === "fountain" && (
                                 <FountainReading
+                                  compact
                                   deviceId={d.id}
                                   householdId={home?.id}
                                   demo={demo}
@@ -758,19 +636,22 @@ export function Dashboard({
                                 <span>
                                   <Wifi size={13} />
                                   {d.kind === "fountain"
-                                    ? "Water readings from PETLIBRO cloud"
-                                    : d.streamKey
-                                      ? "Local camera bridge"
-                                      : "Device registered"}
+                                    ? "PETLIBRO cloud"
+                                    : d.homeAssistantEntityId
+                                      ? "Home Assistant"
+                                      : d.streamKey
+                                        ? "Local camera bridge"
+                                        : "Device registered"}
                                 </span>
-                                {d.streamKey && (
-                                  <button
-                                    onClick={() => openCamera(d)}
-                                    aria-label={`Open ${d.name}`}
-                                  >
-                                    <ArrowRight size={17} />
-                                  </button>
-                                )}
+                                {d.enabled &&
+                                  (d.streamKey || d.homeAssistantEntityId) && (
+                                    <button
+                                      onClick={() => openCamera(d)}
+                                      aria-label={`Open ${d.name}`}
+                                    >
+                                      <ArrowRight size={17} />
+                                    </button>
+                                  )}
                               </div>
                             </div>
                           </article>
@@ -782,37 +663,31 @@ export function Dashboard({
                           title="A little window, waiting to open."
                           text="Connect your first camera to drop in on everyday life."
                           action="Add a device"
-                          onClick={() => setForm("device")}
+                          onClick={() => {
+                            setDeviceSource("manual");
+                            setForm("device");
+                          }}
                         />
                       )}
                     </section>
                   )}
-                  {(view === "overview" || view === "pets") && (
-                    <section className="pets-section">
-                      <div className="section-title">
-                        <div>
-                          <h2>
-                            The home team{" "}
-                            <span className="count-badge">{pets.length}</span>
-                          </h2>
-                          <p>Big personalities, familiar faces.</p>
-                        </div>
-                        <Button variant="ghost" onClick={() => setForm("pet")}>
-                          <Plus size={16} /> Add an animal
-                        </Button>
-                      </div>
+                  {view === "pets" && (
+                    <section
+                      className="pets-section pets-section--detailed"
+                      aria-label="Pets"
+                    >
                       <div className="pets-grid">
-                        {pets.map((pet) => (
+                        {pets.map((pet, index) => (
                           <article className="pet-card" key={pet.id}>
                             {demo ? (
-                              <PetPortrait pet={pet} />
+                              <PetPortrait pet={pet} eager={index === 0} />
                             ) : (
                               <Link
                                 href={`/app/pets/${pet.id}`}
                                 aria-label={`Open ${pet.name}'s profile`}
                                 className="pet-profile-link"
                               >
-                                <PetPortrait pet={pet} />
+                                <PetPortrait pet={pet} eager={index === 0} />
                               </Link>
                             )}
                             <div className="pet-card-info">
@@ -826,22 +701,59 @@ export function Dashboard({
                                   </Link>
                                 )}
                               </h3>
-                              <p>{pet.breed || "One of a kind"}</p>
-                              {view === "pets" && (
-                                <>
-                                  <p className="pet-notes">
-                                    {pet.notes || "Their story starts here."}
-                                  </p>
-                                  {pet.weightKg && (
-                                    <span className="weight-label">
-                                      {(pet.weightKg / 1000).toLocaleString()}{" "}
-                                      kg
-                                    </span>
-                                  )}
-                                </>
+                              {pet.breed && <p>{pet.breed}</p>}
+                              {pet.notes && (
+                                <p className="pet-notes">{pet.notes}</p>
                               )}
+                              <dl
+                                className="pet-card-stats"
+                                aria-label={`${pet.name}'s stats`}
+                              >
+                                <div>
+                                  <dt>
+                                    <Images size={16} aria-hidden="true" />{" "}
+                                    Gallery photos
+                                  </dt>
+                                  <dd>
+                                    {pet.stats?.galleryCount?.toLocaleString() ??
+                                      "—"}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>
+                                    <Film size={16} aria-hidden="true" /> Tagged
+                                    moments
+                                  </dt>
+                                  <dd>
+                                    {pet.stats?.taggedMomentCount?.toLocaleString() ??
+                                      "—"}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>
+                                    <Scale size={16} aria-hidden="true" />{" "}
+                                    Latest weight
+                                  </dt>
+                                  <dd>
+                                    {(pet.stats?.latestWeightGrams ??
+                                      pet.weightKg) != null
+                                      ? `${((pet.stats?.latestWeightGrams ?? pet.weightKg)! / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`
+                                      : "Not recorded"}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>
+                                    <Target size={16} aria-hidden="true" />{" "}
+                                    Target weight
+                                  </dt>
+                                  <dd>
+                                    {pet.targetWeightGrams != null
+                                      ? `${(pet.targetWeightGrams / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} kg`
+                                      : "Not set"}
+                                  </dd>
+                                </div>
+                              </dl>
                             </div>
-                            <Heart className="pet-heart" size={17} />
                           </article>
                         ))}
                       </div>
@@ -856,27 +768,11 @@ export function Dashboard({
                       )}
                     </section>
                   )}
-                  {(view === "overview" || view === "recordings") && (
-                    <section className="moments-section">
-                      <div className="section-title">
-                        <div>
-                          <h2>Little moments</h2>
-                          <p>A second look at the good bits.</p>
-                        </div>
-                        {view === "overview" ? (
-                          <Link
-                            className="section-link"
-                            href={`${prefix}/recordings`}
-                          >
-                            All recordings <ArrowRight size={15} />
-                          </Link>
-                        ) : (
-                          <span className="filter-label">
-                            <SlidersHorizontal size={15} /> Latest 100
-                            recordings
-                          </span>
-                        )}
-                      </div>
+                  {view === "recordings" && (
+                    <section
+                      className="moments-section"
+                      aria-label="Recordings"
+                    >
                       <div className="moment-filters">
                         <label>
                           Device
@@ -910,7 +806,22 @@ export function Dashboard({
                             ))}
                           </select>
                         </label>
-                        <label>Moment type<select aria-label="Filter moments by type" value={momentType} onChange={e=>setMomentType(e.target.value)}><option value="">All moment types</option><option value="animal">Animal detected</option><option value="motion">Other movement</option><option value="none">Confirmed no animals</option><option value="feed">Scheduled feed</option></select></label>
+                        <label>
+                          Moment type
+                          <select
+                            aria-label="Filter moments by type"
+                            value={momentType}
+                            onChange={(e) => setMomentType(e.target.value)}
+                          >
+                            <option value="">All moment types</option>
+                            <option value="animal">Animal detected</option>
+                            <option value="person">People</option>
+                            <option value="vehicle">Vehicles</option>
+                            <option value="motion">Other movement</option>
+                            <option value="none">Confirmed no animals</option>
+                            <option value="feed">Scheduled feed</option>
+                          </select>
+                        </label>
                         {(momentDevice || momentPet || momentType) && (
                           <button
                             className="secondary-button"
@@ -965,21 +876,31 @@ export function Dashboard({
                               </button>
                               <div className="recording-copy">
                                 <h3>
-                                  {r.animalReview === "none" ? "No animals in this moment" : pet
-                                    ? `${pet.name} stopped by`
-                                    : r.source === "animal-camera" ? "Animal detected" : r.source === "motion-camera" ? "Motion detected" : "Camera recording"}
+                                  {r.animalReview === "none"
+                                    ? "No animals in this moment"
+                                    : pet
+                                      ? `${pet.name} stopped by`
+                                      : matchesEvent(r, "animal")
+                                        ? "Animal detected"
+                                        : r.source === "motion-camera"
+                                          ? "Motion detected"
+                                          : "Camera recording"}
                                 </h3>
                                 <p>
                                   <Clock3 size={12} />
                                   {devices.find((d) => d.id === r.deviceId)
                                     ?.name ?? "Device"}{" "}
-                                  ·{" "}
-                                  {dateTime(r.startedAt)}{" "}
-                                  · {Math.floor(r.durationSeconds / 60)}m{" "}
+                                  · {dateTime(r.startedAt)} ·{" "}
+                                  {Math.floor(r.durationSeconds / 60)}m{" "}
                                   {r.durationSeconds % 60}s ·{" "}
                                   {r.source === "demo"
                                     ? "Sample recording"
-                                    : r.source === "animal-camera" ? "Animal detected" : r.source === "motion-camera" ? "Movement" : "Saved locally"}
+                                    : cameraSubjects(r) ||
+                                      (matchesEvent(r, "animal")
+                                        ? "Animal detected"
+                                        : r.source === "motion-camera"
+                                          ? "Movement"
+                                          : "Saved locally")}
                                 </p>
                               </div>
                               <div className="estimate-label">
@@ -1001,10 +922,23 @@ export function Dashboard({
                                 {r.reviewed
                                   ? "Reviewed"
                                   : r.identityReviewedAt
-                                    ? r.animalReview === "none" ? "No animals confirmed" : "Animal confirmed"
+                                    ? r.animalReview === "none"
+                                      ? "No animals confirmed"
+                                      : "Animal confirmed"
                                     : "Needs review"}
                               </span>
-                              {!demo && <MomentAnimals recording={r} pets={pets} editable={["owner", "admin", "editor"].includes(home?.role ?? "")} onSaved={mutate} />}
+                              {!demo && (
+                                <MomentAnimals
+                                  recording={r}
+                                  pets={pets}
+                                  editable={[
+                                    "owner",
+                                    "admin",
+                                    "editor",
+                                  ].includes(home?.role ?? "")}
+                                  onSaved={mutate}
+                                />
+                              )}
                               {!demo && (
                                 <a
                                   className="download-link"
@@ -1058,153 +992,123 @@ export function Dashboard({
           )}
         </main>
       </div>
-      {camera && <LiveCamera device={camera} onClose={() => setCamera(null)} />}{" "}
-      {clip && <RecordingPlayer recording={clip} onClose={()=>setClip(null)}/>}
+      {camera && <LiveCamera device={camera} onClose={() => setCamera(null)} />}
+      {clip && (
+        <RecordingPlayer recording={clip} onClose={() => setClip(null)} />
+      )}
 
       {form && (
-        <div className="modal-backdrop">
-          <section
-            className="form-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="form-title"
-          >
-            <header>
-              <div>
-                <span className="eyebrow">GROW YOUR LITTLE WORLD</span>
-                <h2 id="form-title">
-                  {form === "pet"
-                    ? "Someone new to meet."
-                    : "Another little window."}
-                </h2>
+        <ModalDialog
+          className="form-modal"
+          aria-labelledby="form-title"
+          busy={saving}
+          onClose={closeForm}
+        >
+          <header>
+            <div>
+              <h2 id="form-title">
+                {form === "pet"
+                  ? "Add an animal"
+                  : deviceSource === "home-assistant"
+                    ? "Choose a camera"
+                    : "Add a device"}
+              </h2>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={closeForm}
+              disabled={saving}
+              aria-label="Close form"
+            >
+              <X />
+            </Button>
+          </header>
+          <form onSubmit={save}>
+            <label>
+              {form === "pet" ? "Name" : "Device name"}
+              <input
+                name="name"
+                required
+                maxLength={80}
+                placeholder={
+                  form === "pet"
+                    ? "What do you call them?"
+                    : "The breakfast nook"
+                }
+              />
+            </label>
+            {form === "pet" ? (
+              <>
+                <label>
+                  Species
+                  <select name="species">
+                    <option>Cat</option>
+                    <option>Goat</option>
+                    <option>Dog</option>
+                    <option>Rabbit</option>
+                    <option>Horse</option>
+                    <option>Bird</option>
+                    <option>Other</option>
+                  </select>
+                </label>
+                <label>
+                  Sex
+                  <select name="sex" defaultValue="unknown">
+                    <option value="unknown">Unknown</option>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                  </select>
+                </label>
+                <label>
+                  Breed
+                  <input name="breed" maxLength={100} placeholder="Optional" />
+                </label>
+                <label>
+                  Personality & notes
+                  <textarea
+                    name="notes"
+                    maxLength={2000}
+                    placeholder="The little things that make them, them."
+                  />
+                </label>
+                <label>
+                  Profile colour
+                  <input type="color" name="color" defaultValue="#b6c8a5" />
+                </label>
+                <label>
+                  Photo (optional)
+                  <input
+                    type="file"
+                    name="photo"
+                    accept="image/jpeg,image/png,image/webp"
+                  />
+                </label>
+                <label className="photo-reference-choice">
+                  <input type="checkbox" name="addReference" defaultChecked />{" "}
+                  Keep the original in their training-reference gallery
+                </label>
+              </>
+            ) : (
+              <>
+                <DeviceConnectionFields initialSource={deviceSource} />
+              </>
+            )}
+            {message && (
+              <div className="notice" role="alert">
+                {message}
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  setForm(null);
-                  setMessage("");
-                }}
-                aria-label="Close form"
-              >
-                <X />
-              </Button>
-            </header>
-            <form onSubmit={save}>
-              <label>
-                {form === "pet" ? "Name" : "Device name"}
-                <input
-                  name="name"
-                  required
-                  maxLength={80}
-                  placeholder={
-                    form === "pet"
-                      ? "What do you call them?"
-                      : "The breakfast nook"
-                  }
-                />
-              </label>
-              {form === "pet" ? (
-                <>
-                  <label>
-                    Species
-                    <select name="species">
-                      <option>Cat</option>
-                      <option>Goat</option>
-                      <option>Dog</option>
-                      <option>Rabbit</option>
-                      <option>Horse</option>
-                      <option>Bird</option>
-                      <option>Other</option>
-                    </select>
-                  </label><label>Sex<select name="sex" defaultValue="unknown"><option value="unknown">Unknown</option><option value="female">Female</option><option value="male">Male</option></select></label>
-                  <label>
-                    Breed
-                    <input
-                      name="breed"
-                      maxLength={100}
-                      placeholder="One of a kind"
-                    />
-                  </label>
-                  <label>
-                    Personality & notes
-                    <textarea
-                      name="notes"
-                      maxLength={2000}
-                      placeholder="The little things that make them, them."
-                    />
-                  </label>
-                  <label>
-                    Profile colour
-                    <input type="color" name="color" defaultValue="#b6c8a5" />
-                  </label>
-                  <label>
-                    Photo (optional)
-                    <input
-                      type="file"
-                      name="photo"
-                      accept="image/jpeg,image/png,image/webp"
-                    />
-                  </label>
-                  <label className="photo-reference-choice">
-                    <input type="checkbox" name="addReference" defaultChecked />{" "}
-                    Keep the original in their training-reference gallery
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label>
-                    Device type
-                    <select name="kind">
-                      <option value="camera-feeder">Camera feeder</option>
-                      <option value="fountain">Water fountain</option>
-                      <option value="feeder">Feeder without camera</option>
-                      <option value="camera">Camera</option>
-                    </select>
-                  </label>
-                  <label>
-                    Location
-                    <input
-                      name="location"
-                      maxLength={100}
-                      placeholder="Kitchen, barn, favourite corner…"
-                    />
-                  </label>
-                  <label>
-                    Model
-                    <input
-                      name="model"
-                      maxLength={80}
-                      placeholder="e.g. PLAF203"
-                    />
-                  </label>
-                  <label>
-                    Camera stream key
-                    <input
-                      name="streamKey"
-                      maxLength={80}
-                      pattern="[a-zA-Z0-9_-]+"
-                      placeholder="Matches your local bridge configuration"
-                    />
-                  </label>
-                  <p className="muted">
-                    For devices without cameras, leave the stream key blank.
-                    Device credentials belong on your private bridge.
-                  </p>
-                </>
-              )}
-              {message && (
-                <div className="notice" role="alert">
-                  {message}
-                </div>
-              )}
-              <Button type="submit">
-                {form === "pet" ? "Welcome them home" : "Add device"}
-                <ArrowRight size={16} />
-              </Button>
-            </form>
-          </section>
-        </div>
+            )}
+            <Button type="submit" disabled={saving}>
+              {saving
+                ? "Saving…"
+                : form === "pet"
+                  ? "Add animal"
+                  : "Add device"}
+              <ArrowRight size={16} />
+            </Button>
+          </form>
+        </ModalDialog>
       )}
     </div>
   );

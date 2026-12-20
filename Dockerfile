@@ -7,6 +7,8 @@ COPY apps/web/package.json apps/web/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY apps/web ./
 COPY services/bridge /app/services/bridge
+COPY services/recognition/frame-sample.ts /app/services/recognition/frame-sample.ts
+COPY services/plaf103-link/trial-wire.ts /app/services/plaf103-link/trial-wire.ts
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN DATABASE_URL=file:/tmp/niblie-build.db BETTER_AUTH_SECRET=isolated-build-only-placeholder-secret-2026 bun run build
 RUN chown -R node:node /app

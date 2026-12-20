@@ -33,7 +33,7 @@ export async function POST(
         400,
         "Keep up to 12 packaging photos per food. Remove an older photo first.",
       );
-    const form = await boundedFormData(request,17*1024*1024),
+    const form = await boundedFormData(request, 17 * 1024 * 1024),
       file = form.get("photo"),
       role = z.enum(["front", "label"]).parse(form.get("role"));
     if (!(file instanceof File) || !file.size || file.size > 16 * 1024 * 1024)
@@ -91,19 +91,17 @@ export async function POST(
         original,
         { mode: 0o600 },
       );
-      await db
-        .insert(foodPhotos)
-        .values({
-          id,
-          householdId: ctx.householdId,
-          foodId: food.id,
-          role,
-          filename,
-          originalFilename,
-          originalMime: format.mime,
-          addedBy: ctx.user.id,
-          createdAt: new Date(),
-        });
+      await db.insert(foodPhotos).values({
+        id,
+        householdId: ctx.householdId,
+        foodId: food.id,
+        role,
+        filename,
+        originalFilename,
+        originalMime: format.mime,
+        addedBy: ctx.user.id,
+        createdAt: new Date(),
+      });
     } catch (e) {
       await Promise.all([
         rm(resolve(dir, filename), { force: true }),

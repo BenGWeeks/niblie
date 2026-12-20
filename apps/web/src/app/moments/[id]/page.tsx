@@ -21,10 +21,14 @@ export default async function Page({
   if (!session) redirect(`/login?next=${next}`);
   if (!session.user.twoFactorEnabled) redirect(`/security?next=${next}`);
   return (
-    <PrivateCache cacheKey={`${session.user.id}:${session.session.id}:${session.session.activeOrganizationId??""}`}><DatePreferences>
-      <Dashboard view="recordings">
-        <SharedMoment id={id} />
-      </Dashboard>
-    </DatePreferences></PrivateCache>
+    <PrivateCache
+      cacheKey={`${session.user.id}:${session.session.id}:${session.session.activeOrganizationId ?? ""}`}
+    >
+      <DatePreferences>
+        <Dashboard view="recordings">
+          <SharedMoment id={id} />
+        </Dashboard>
+      </DatePreferences>
+    </PrivateCache>
   );
 }

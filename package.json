@@ -6,7 +6,16 @@
   "scripts": {
     "dev": "bun --cwd apps/web dev",
     "build": "bun --cwd apps/web build",
-    "check": "bun --cwd apps/web typecheck && bun --cwd apps/web lint && bun --cwd apps/mobile typecheck && bun --cwd apps/mobile lint",
+    "format": "bun scripts/format.ts --write",
+    "format:check": "bun scripts/format.ts --check",
+    "lint": "bun run --cwd apps/web lint --max-warnings 0 && bun run --cwd apps/mobile lint --max-warnings 0 && bun run lint:services",
+    "lint:services": "apps/web/node_modules/.bin/eslint --config apps/web/eslint.services.mjs --max-warnings 0 scripts/*.ts services/*/*.ts",
+    "typecheck": "bun run --cwd apps/web typecheck && bun run --cwd apps/mobile typecheck && bun run typecheck:services",
+    "typecheck:services": "apps/web/node_modules/.bin/tsc --noEmit --types bun --module esnext --moduleDetection force --target esnext --moduleResolution bundler --skipLibCheck scripts/*.ts services/bridge/*.ts services/petlibro-cloud/*.ts services/recognition/*.ts",
+    "check": "bun run format:check && bun run lint && bun run typecheck",
+    "test": "DATABASE_URL=file::memory: bun test services/recognition apps/web/src/lib/ apps/mobile/src/",
+    "test:link": "bun run --cwd services/plaf103-link check",
+    "test:e2e": "bun run --cwd apps/web test:e2e",
     "db:migrate": "bun --cwd apps/web db:migrate",
     "mobile": "bun --cwd apps/mobile start",
     "bridge:install": "bun services/bridge/install.ts",
@@ -14,7 +23,7 @@
     "bridge:inspect": "bun services/bridge/inspect.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "prettier": "^3.10.3"
   }
 }

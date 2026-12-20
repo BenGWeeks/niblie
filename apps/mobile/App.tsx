@@ -1,612 +1,492 @@
-import { useDateFormats } from "./src/dates";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StatusBar } from "expo-status-bar";
-import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ActivityIndicator,
+  AppState,
   Image,
   Linking,
-  Modal,
   Pressable,
-  RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
-import {
-  API_URL,
-  authClient,
-  request,
-  type Device,
-  type Pet,
-  type Recording,
-} from "./src/api";
-import { CameraView } from "./src/CameraView";
-import { AnimalPhoto } from "./src/AnimalPhoto";
-import { TrainingPhotos } from "./src/TrainingPhotos";
-import { ServerSettings } from "./src/ServerSettings";
+import { API_URL, ApiError, getAuthClient, type Device } from "./src/api";
+import { ServerSettings, ServerSetup } from "./src/ServerSettings";
+import { Action, ui, WebLink } from "./src/ui";
+import { Dashboard } from "./src/Dashboard";
+import { useLocalPhoneChecks } from "./src/local-notifications";
+import { disableLocalPhone } from "./src/local-notifications-task";
+import { CameraHost } from "./src/CameraView";
+import type { Tab } from "./src/navigation";
+import { useResource, useSubmission } from "./src/resource";
 
-export default function App({
-  view = "home",
-}: {
-  view?: "home" | "animals" | "moments";
-}) {
-  const router = useRouter();
-  const formats = useDateFormats();
-  const { data: session, isPending } = authClient.useSession();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [secondFactor, setSecondFactor] = useState(false);
+function Brand({ compact = false }: { compact?: boolean }) {
+  const { width, height } = useWindowDimensions();
+  const size = Math.min(compact ? 134 : height < 720 ? 144 : 180, width * 0.5);
+  return (
+    <Image
+      source={require("./assets/niblie-logo.png")}
+      style={{ width: size, height: size / 3 }}
+      resizeMode="contain"
+      accessibilityLabel="Niblie"
+    />
+  );
+}
+
+function Form({ children }: { children: ReactNode }) {
+  return (
+    <SafeAreaView style={ui.page}>
+      <StatusBar style="dark" />
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          padding: 22,
+          gap: 12,
+          width: "100%",
+          maxWidth: 520,
+          alignSelf: "center",
+        }}
+      >
+        <Brand />
+        {children}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function Invitation() {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const tab = view;
-  const [pets, setPets] = useState<Pet[]>([]);
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [recordings, setRecordings] = useState<Recording[]>([]);
-  const [household, setHousehold] = useState("Your household");
-  const [canEdit, setCanEdit] = useState(false);
-  const [camera, setCamera] = useState<Device | null>(null);
-  const load = useCallback(() => {
-    if (!session?.user.twoFactorEnabled) return Promise.resolve();
-    return Promise.all([
-      request<{ name: string; role: string }>("/api/v1/household"),
-      request<{ pets: Pet[] }>("/api/v1/pets"),
-      request<{ devices: Device[] }>("/api/v1/devices"),
-      request<{ recordings: Recording[] }>("/api/v1/recordings"),
-    ])
-      .then(([home, p, d, r]) => {
-        setHousehold(home.name);
-        setCanEdit(
-          home.role.split(",").some((r) => r === "owner" || r === "admin" || r === "editor"),
-        );
-        setPets(p.pets);
-        setDevices(d.devices);
-        setRecordings(r.recordings);
-        setError("");
-      })
-      .catch((e) => {
-        setError(e instanceof Error ? e.message : "Could not load household.");
-      })
-      .finally(() => {
-        setBusy(false);
-      });
-  }, [session?.user.twoFactorEnabled]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  async function login() {
+  async function follow() {
     setError("");
-    setBusy(true);
     try {
-      if (secondFactor) {
-        const result = await authClient.twoFactor.verifyTotp({ code });
-        if (result.error) throw new Error(result.error.message);
-        setSecondFactor(false);
-        setPassword("");
-        setCode("");
-        await authClient.getSession();
+      const url = new URL(value.trim());
+      if (
+        url.origin !== new URL(API_URL).origin ||
+        url.username ||
+        url.password ||
+        url.hash ||
+        url.search ||
+        !/^\/invite\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname)
+      )
+        throw Error();
+      await Linking.openURL(API_URL + url.pathname);
+      setValue("");
+    } catch {
+      setError(
+        "Use the full invitation link for this server. Check the server address and your browser.",
+      );
+    }
+  }
+  return (
+    <View style={ui.stack}>
+      <Text style={ui.muted}>
+        Access is by invitation. Open your family’s link in a browser, use the
+        invited email and join the household. Then return here.
+      </Text>
+      {!open ? (
+        <Action
+          title="I have an invitation link"
+          onPress={() => setOpen(true)}
+        />
+      ) : (
+        <>
+          <Text style={ui.link}>Invitation link</Text>
+          <TextInput
+            style={ui.input}
+            accessibilityLabel="Invitation link"
+            placeholder="Paste your family’s link"
+            value={value}
+            autoCorrect={false}
+            autoCapitalize="none"
+            keyboardType="url"
+            onChangeText={setValue}
+          />
+          {!!error && (
+            <Text accessibilityRole="alert" style={ui.error}>
+              {error}
+            </Text>
+          )}
+          <Action
+            title="Open invitation in browser"
+            onPress={() => void follow()}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
+function Login({ isPending }: { isPending: boolean }) {
+  const authClient = getAuthClient();
+  const [email, setEmail] = useState(""),
+    [password, setPassword] = useState(""),
+    [code, setCode] = useState("");
+  const [stage, setStage] = useState<"login" | "totp" | "backup">("login");
+  const { busy, begin, finish } = useSubmission(),
+    [error, setError] = useState("");
+  const { refetch } = authClient.useSession();
+  const backup = stage === "backup",
+    verify = stage !== "login";
+  function change(next: typeof stage) {
+    setError("");
+    setStage(next);
+    setCode("");
+    setPassword("");
+  }
+  async function login() {
+    if (!begin()) return;
+    setError("");
+    try {
+      if (verify) {
+        const input = { code: code.trim() };
+        if (!input.code || (!backup && !/^\d{6}$/.test(input.code)))
+          throw Error(
+            backup
+              ? "Enter your recovery code."
+              : "Enter the six digits from your authenticator.",
+          );
+        const result = backup
+          ? await authClient.twoFactor.verifyBackupCode(input)
+          : await authClient.twoFactor.verifyTotp(input);
+        if (result.error)
+          throw Error(result.error.message || "Check your code and try again.");
+        await refetch();
       } else {
+        if (!email.trim() || !password)
+          throw Error("Enter your email and password.");
         const result = await authClient.signIn.email({
           email: email.trim(),
           password,
         });
-        if (result.error) throw new Error(result.error.message);
+        if (result.error)
+          throw Error(result.error.message || "Check your email and password.");
         if (
           result.data &&
           "twoFactorRedirect" in result.data &&
           result.data.twoFactorRedirect
         )
-          setSecondFactor(true);
-        else setPassword("");
+          change("totp");
+        else await refetch();
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not sign in.");
     } finally {
-      setBusy(false);
+      finish();
     }
   }
-  if (isPending)
+  // Better Auth rechecks the session while the authenticator challenge is
+  // pending. Keep this component mounted so its challenge survives the refresh.
+  if (isPending && !verify && !busy && !email && !password)
     return (
-      <SafeAreaView style={styles.center}>
+      <Form>
         <ActivityIndicator color="#346550" />
-        <Text style={styles.muted}>Opening the gate…</Text>
-      </SafeAreaView>
-    );
-  if (!session || secondFactor)
-    return (
-      <SafeAreaView style={styles.page}>
-        <StatusBar style="dark" />
-        <ScrollView contentContainerStyle={styles.login}>
-          <Image
-            source={require("./assets/niblie-logo.png")}
-            style={{ width: 190, height: 64 }}
-            resizeMode="contain"
-            accessibilityLabel="Niblie"
-          />
-          <Image
-            source={require("./assets/niblie-tv.png")}
-            style={styles.hero}
-            resizeMode="contain"
-            accessibilityLabel="Niblie, with a cat and goat"
-          />
-          <ServerSettings/>
-          <Text style={styles.eyebrow}>A LITTLE CLOSER, EVERY DAY</Text>
-          <Text style={styles.heading}>
-            {secondFactor ? "One more little check." : "Good to have you back."}
-          </Text>
-          <Text style={styles.muted}>
-            {secondFactor
-              ? "Enter the code from your authenticator app."
-              : "Your animals, cameras and little moments, all together."}
-          </Text>
-          {secondFactor ? (
-            <TextInput
-              accessibilityLabel="Authenticator code"
-              value={code}
-              onChangeText={setCode}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              maxLength={6}
-              style={styles.input}
-            />
-          ) : (
-            <>
-              <TextInput
-                accessibilityLabel="Email address"
-                placeholder="Email address"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                autoComplete="email"
-                value={email}
-                onChangeText={setEmail}
-                style={styles.input}
-              />
-              <TextInput
-                accessibilityLabel="Password"
-                placeholder="Password"
-                secureTextEntry
-                autoComplete="password"
-                value={password}
-                onChangeText={setPassword}
-                style={styles.input}
-              />
-            </>
-          )}
-          {!!error && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          )}
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => void login()}
-            style={styles.primary}
-          >
-            <Text style={styles.primaryText}>
-              {busy
-                ? "Just a moment…"
-                : secondFactor
-                  ? "Verify & continue"
-                  : "Sign in →"}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => void Linking.openURL(API_URL + "/register")}
-            style={styles.textButton}
-          >
-            <Text style={styles.link}>
-              Create an account & set up 2FA on the web
-            </Text>
-          </Pressable>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  if (!session.user.twoFactorEnabled)
-    return (
-      <SafeAreaView style={styles.center}>
-        <Image
-          source={require("./assets/niblie-logo.png")}
-          style={{ width: 190, height: 64 }}
-          resizeMode="contain"
-          accessibilityLabel="Niblie"
-        />
-        <Text style={styles.heading}>Keep your home private.</Text>
-        <Text style={styles.muted}>
-          Complete authenticator setup on the website before viewing private
-          cameras and recordings.
-        </Text>
-        <Pressable
-          style={styles.primary}
-          onPress={() => void Linking.openURL(API_URL + "/security")}
-        >
-          <Text style={styles.primaryText}>Open security setup</Text>
-        </Pressable>
-        <Pressable
-          style={styles.textButton}
-          onPress={async () => {
-            await authClient.getSession();
-          }}
-        >
-          <Text style={styles.link}>I’ve finished setup — refresh</Text>
-        </Pressable>
-      </SafeAreaView>
+        <Text style={ui.muted}>Checking your account…</Text>
+      </Form>
     );
   return (
-    <SafeAreaView style={styles.page}>
-      <StatusBar style="dark" />
-      <View style={styles.topbar}>
-        <Image
-          source={require("./assets/niblie-logo.png")}
-          style={{ width: 190, height: 64 }}
-          resizeMode="contain"
-          accessibilityLabel="Niblie"
-        />
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void authClient.signOut()}
-        >
-          <Text style={styles.link}>Sign out</Text>
-        </Pressable>
-      </View>
-      <ScrollView
-        refreshControl={
-          <RefreshControl
-            refreshing={busy}
-            onRefresh={() => {
-              setBusy(true);
-              void load();
-            }}
-            tintColor="#346550"
+    <Form>
+      {!verify && <ServerSettings />}
+      <Text
+        accessibilityRole="header"
+        style={{ fontSize: 27, fontWeight: "600", color: "#253e36" }}
+      >
+        {verify
+          ? backup
+            ? "Use a recovery code"
+            : "Check your authenticator"
+          : "Welcome back"}
+      </Text>
+      {verify ? (
+        <>
+          <Text style={ui.muted}>
+            {backup
+              ? "Enter one unused recovery code for "
+              : "Enter the six-digit code for "}
+            {email.trim()}.
+          </Text>
+          <TextInput
+            key={stage}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete={backup ? "off" : "one-time-code"}
+            keyboardType={backup ? "default" : "number-pad"}
+            maxLength={backup ? undefined : 6}
+            accessibilityLabel={backup ? "Recovery code" : "Authenticator code"}
+            style={ui.input}
+            onChangeText={setCode}
+            value={code}
+            editable={!busy}
+            onSubmitEditing={() => void login()}
           />
-        }
-        contentContainerStyle={styles.content}
-      >
-        <Text style={styles.eyebrow}>{household.toUpperCase()}</Text>
-        <Text style={styles.heading}>
-          {tab === "home"
-            ? "A good day to check in."
-            : tab === "animals"
-              ? "The home team."
-              : "Little moments."}
+        </>
+      ) : (
+        <>
+          <Text style={ui.link}>Email address</Text>
+          <TextInput
+            style={ui.input}
+            accessibilityLabel="Email address"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+            editable={!busy}
+          />
+          <Text style={ui.link}>Password</Text>
+          <TextInput
+            style={ui.input}
+            accessibilityLabel="Password"
+            autoComplete="password"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+            editable={!busy}
+            onSubmitEditing={() => void login()}
+          />
+        </>
+      )}
+      {!!error && (
+        <Text accessibilityRole="alert" style={ui.error}>
+          {error}
         </Text>
-        {!!error && <><Text accessibilityRole="alert" style={styles.error}>{error}</Text><ServerSettings/></>}
-        {tab === "home" && (
-          <>
-            <View style={styles.statRow}>
-              <View style={styles.stat}>
-                <Text style={styles.statNumber}>{pets.length}</Text>
-                <Text style={styles.muted}>familiar faces</Text>
-              </View>
-              <View style={styles.stat}>
-                <Text style={styles.statNumber}>
-                  {devices.filter((d) => d.streamKey).length}
-                </Text>
-                <Text style={styles.muted}>camera windows</Text>
-              </View>
-            </View>
-            <Text style={styles.section}>Around the home</Text>
-            {devices.map((d) => (
-              <Pressable
-                key={d.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${d.name}`}
-                disabled={!d.streamKey}
-                onPress={() => setCamera(d)}
-                style={styles.card}
-              >
-                <View style={styles.devicePreview}>
-                  <Image
-                    source={
-                      d.kind === "fountain"
-                        ? require("./assets/petlibro-dockstream-2-black.png")
-                        : require("./assets/petlibro-granary-camera.png")
-                    }
-                    style={{ width: "100%", height: 170 }}
-                    resizeMode="contain"
-                    accessibilityLabel={
-                      d.kind === "fountain"
-                        ? "Black PETLIBRO Dockstream 2 fountain product photo"
-                        : "PETLIBRO Granary camera feeder product photo"
-                    }
-                  />
-                  <Text style={styles.previewLabel}>
-                    {d.streamKey ? "Open live camera →" : "No camera"}
-                  </Text>
-                </View>
-                <View style={styles.cardBody}>
-                  <Text style={styles.caption}>{d.location || "At home"}</Text>
-                  <Text style={styles.cardTitle}>{d.name}</Text>
-                  <Text style={styles.muted}>
-                    {d.streamKey
-                      ? "Private camera bridge"
-                      : d.kind === "fountain"
-                        ? "Telemetry bridge not connected"
-                        : "Device registered"}
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
-            {!devices.length && (
-              <Text style={styles.empty}>
-                Add your devices through the web app to open their cameras here.
-              </Text>
-            )}
-          </>
-        )}
-        {tab === "animals" && (
-          <>
-            {pets.map((p) => (
-              <View key={p.id} style={styles.card}>
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={`Open ${p.name}'s profile`}
-                  onPress={() => router.push(`/animals/${p.id}`)}
-                  style={[styles.portrait, { backgroundColor: p.color }]}
-                >
-                  {p.photoFilename ? (
-                    <AnimalPhoto
-                      path={`/api/v1/pets/${p.id}/photo`}
-                      label={p.name}
-                      style={{ width: "100%", height: 180 }}
-                    />
-                  ) : (
-                    <Text style={styles.animalEmoji}>
-                      {p.species.toLowerCase() === "goat"
-                        ? "🐐"
-                        : p.species.toLowerCase() === "cat"
-                          ? "🐈"
-                          : "🌿"}
-                    </Text>
-                  )}
-                </Pressable>
-                <View style={styles.cardBody}>
-                  <Text style={styles.caption}>{p.species}</Text>
-                  <Text style={styles.cardTitle}>{p.name}</Text>
-                  <Text style={styles.muted}>{p.breed || "One of a kind"}</Text>
-                  {!!p.notes && <Text style={styles.notes}>{p.notes}</Text>}
-                  <Pressable
-                    accessibilityRole="link"
-                    onPress={() => router.push(`/animals/${p.id}`)}
-                  >
-                    <Text style={styles.link}>Open {p.name}’s profile →</Text>
-                  </Pressable>
-                  {canEdit && <TrainingPhotos petId={p.id} name={p.name} />}
-                </View>
-              </View>
-            ))}
-            {!pets.length && (
-              <Text style={styles.empty}>
-                There’s room for everyone. Add your animals through the web app.
-              </Text>
-            )}
-          </>
-        )}
-        {tab === "moments" && (
-          <>
-            {recordings.map((r) => (
-              <View key={r.id} style={styles.moment}>
-                <Text style={styles.cardTitle}>
-                  {pets.find((p) => p.id === r.petId)?.name ??
-                    "A little visitor"}{" "}
-                  stopped by
-                </Text>
-                <Text style={styles.muted}>
-                  {formats.dateTime(r.startedAt)} · {r.durationSeconds}
-                  s
-                </Text>
-                <Text style={styles.caption}>
-                  {r.estimatedGrams != null
-                    ? `~${r.estimatedGrams} g · estimate, ${r.confidence ?? "unknown"}% confidence`
-                    : "Food intake not estimated"}
-                </Text>
-                <Text style={styles.notes}>
-                  Playback is available in the web app’s authenticated recording
-                  library.
-                </Text>
-              </View>
-            ))}
-            {!recordings.length && (
-              <Text style={styles.empty}>
-                Recorded visits will appear after a local recorder is connected.
-              </Text>
-            )}
-          </>
-        )}
-        <Text style={styles.footer}>Made for paws, hooves & happy homes.</Text>
-      </ScrollView>
-      <View style={styles.tabs}>
-        {(
-          [
-            ["home", "⌂", "At a glance"],
-            ["animals", "♡", "Our animals"],
-            ["moments", "▻", "Moments"],
-          ] as const
-        ).map(([key, icon, label]) => (
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === key }}
-            key={key}
-            onPress={() =>
-              router.replace(
-                key === "home"
-                  ? "/"
-                  : key === "animals"
-                    ? "/animals"
-                    : "/moments",
-              )
-            }
-            style={styles.tab}
-          >
-            <Text style={[styles.tabIcon, tab === key && styles.selected]}>
-              {icon}
-            </Text>
-            <Text style={[styles.tabLabel, tab === key && styles.selected]}>
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <Modal
-        visible={!!camera}
-        onRequestClose={() => setCamera(null)}
-        animationType="slide"
-      >
-        {camera && (
-          <CameraView device={camera} onClose={() => setCamera(null)} />
-        )}
-      </Modal>
-    </SafeAreaView>
+      )}
+      <Action
+        primary
+        title={busy ? "Checking…" : verify ? "Verify and continue" : "Sign in"}
+        disabled={busy}
+        onPress={() => void login()}
+      />
+      {verify ? (
+        <>
+          <Action
+            title={backup ? "Use authenticator instead" : "Use a recovery code"}
+            disabled={busy}
+            onPress={() => change(backup ? "totp" : "backup")}
+          />
+          <Action
+            title="Back to sign in"
+            disabled={busy}
+            onPress={() => change("login")}
+          />
+        </>
+      ) : (
+        <Invitation />
+      )}
+    </Form>
   );
 }
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#faf9f5" },
-  center: {
-    flex: 1,
-    backgroundColor: "#faf9f5",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 30,
-    gap: 20,
-  },
-  topbar: {
-    paddingHorizontal: 23,
-    paddingVertical: 18,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "#e8ebe4",
-  },
-  logo: {
-    fontSize: 30,
-    fontWeight: "700",
-    color: "#346550",
-    letterSpacing: -1.3,
-  },
-  login: { padding: 28, gap: 17 },
-  hero: { height: 190, width: "100%", borderRadius: 22, marginVertical: 12 },
-  heading: {
-    fontFamily: "Georgia",
-    fontSize: 33,
-    color: "#253e36",
-    lineHeight: 39,
-    letterSpacing: -1,
-  },
-  eyebrow: {
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.5,
-    color: "#91a17f",
-    marginBottom: 10,
-  },
-  muted: { color: "#8b9684", fontSize: 13, lineHeight: 21 },
-  input: {
-    minHeight: 51,
-    borderWidth: 1,
-    borderColor: "#dce3d9",
-    backgroundColor: "#fff",
-    borderRadius: 11,
-    padding: 14,
-    color: "#253e36",
-  },
-  primary: {
-    backgroundColor: "#346550",
-    borderRadius: 12,
-    padding: 17,
-    alignItems: "center",
-  },
-  primaryText: { color: "#fff", fontWeight: "600", fontSize: 14 },
-  link: { color: "#346550", fontSize: 12, fontWeight: "600" },
-  textButton: { paddingVertical: 15, alignItems: "center" },
-  error: {
-    color: "#983d32",
-    backgroundColor: "#fff1ed",
-    padding: 15,
-    borderRadius: 10,
-    lineHeight: 21,
-  },
-  content: { padding: 23, paddingBottom: 30 },
-  statRow: { flexDirection: "row", gap: 13, marginVertical: 25 },
-  stat: { flex: 1, backgroundColor: "#eaf0e1", borderRadius: 16, padding: 20 },
-  statNumber: { fontSize: 29, color: "#346550", marginBottom: 4 },
-  section: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#253e36",
-    marginBottom: 18,
-    letterSpacing: -0.5,
-  },
-  card: {
-    borderRadius: 17,
-    overflow: "hidden",
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#e8ebe4",
-    marginBottom: 19,
-  },
-  devicePreview: {
-    height: 160,
-    backgroundColor: "#e2ead9",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 13,
-  },
-  deviceEmoji: { fontSize: 50 },
-  previewLabel: { fontSize: 12, color: "#7e936d" },
-  cardBody: { padding: 19, gap: 6 },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#253e36",
-    letterSpacing: -0.5,
-  },
-  caption: {
-    fontSize: 10,
-    color: "#9baa8d",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  portrait: { height: 155, alignItems: "center", justifyContent: "center" },
-  animalEmoji: { fontSize: 95 },
-  notes: { fontSize: 12, lineHeight: 20, color: "#98a18e", marginTop: 5 },
-  moment: {
-    backgroundColor: "#fff",
-    padding: 20,
-    borderRadius: 13,
-    marginVertical: 10,
-    gap: 7,
-  },
-  empty: {
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "#dbe2d1",
-    borderRadius: 15,
-    padding: 25,
-    fontSize: 13,
-    lineHeight: 23,
-    color: "#91a17f",
-    marginVertical: 20,
-  },
-  footer: {
-    textAlign: "center",
-    fontSize: 10,
-    color: "#aeb7a2",
-    paddingVertical: 25,
-  },
-  tabs: {
-    flexDirection: "row",
-    backgroundColor: "#fff",
-    borderTopWidth: 1,
-    borderColor: "#e8ebe4",
-  },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 12, gap: 4 },
-  tabIcon: { fontSize: 26, color: "#a4ad99" },
-  tabLabel: { fontSize: 10, color: "#a4ad99" },
-  selected: { color: "#346550" },
-});
+
+function SignOut() {
+  const authClient = getAuthClient();
+  const { busy, begin, finish } = useSubmission(),
+    [failed, setFailed] = useState(false);
+  async function signOut() {
+    if (!begin()) return;
+    try {
+      await disableLocalPhone().catch(() => {});
+      const result = await authClient.signOut();
+      if (result.error) throw Error();
+      authClient.hydrateSession(null);
+    } catch {
+      setFailed(true);
+      finish();
+    }
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      style={{
+        minHeight: 46,
+        justifyContent: "center",
+        paddingHorizontal: 6,
+        flexShrink: 1,
+      }}
+      disabled={busy}
+      onPress={() => void signOut()}
+    >
+      <Text style={ui.link}>
+        {busy ? "Signing out…" : failed ? "Retry sign out" : "Sign out"}
+      </Text>
+    </Pressable>
+  );
+}
+
+type AppProps = {
+  view?: Tab;
+  children?:
+    ReactNode | ((onOpenCamera: (device: Device) => void) => ReactNode);
+};
+
+export default function App(props: AppProps) {
+  if (!API_URL)
+    return (
+      <Form>
+        <ServerSetup />
+      </Form>
+    );
+  return <ConnectedApp {...props} />;
+}
+
+function ConnectedApp({ view = "home", children }: AppProps) {
+  const authClient = getAuthClient();
+  const {
+    data: session,
+    isPending,
+    refetch,
+    isRefetching,
+    error,
+  } = authClient.useSession();
+  useEffect(() => {
+    if (!session || session.user.twoFactorEnabled) return;
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refetch();
+    });
+    return () => listener.remove();
+  }, [session, refetch]);
+  if (!session) return <Login isPending={isPending} />;
+  if (!session.user.twoFactorEnabled)
+    return (
+      <Form>
+        <Text style={ui.title}>Set up your authenticator</Text>
+        <Text style={ui.muted}>
+          Sign in as {session.user.email} in your browser. Save the recovery
+          codes and come back here to continue.
+        </Text>
+        <WebLink title="Open security setup" path="/security" />
+        {!!error && (
+          <Text accessibilityRole="alert" style={ui.error}>
+            Couldn’t check your setup. Please try again.
+          </Text>
+        )}
+        <Action
+          primary
+          title={isRefetching ? "Checking…" : "I’ve finished setup · refresh"}
+          disabled={isRefetching}
+          onPress={() => void refetch()}
+        />
+        <SignOut />
+      </Form>
+    );
+  const org =
+    "activeOrganizationId" in session.session
+      ? session.session.activeOrganizationId
+      : "";
+  return (
+    <Membership
+      key={[session.user.id, session.session.id, org].join("/")}
+      view={view}
+    >
+      {children}
+    </Membership>
+  );
+}
+
+function Membership({
+  view,
+  children,
+}: {
+  view: Tab;
+  children?: AppProps["children"];
+}) {
+  const authClient = getAuthClient();
+  const { data, error, loading, refresh } = useResource<{
+    id: string;
+    name: string;
+    role: string;
+  }>("/api/v1/household");
+  const { refetch, data: session } = authClient.useSession();
+  useLocalPhoneChecks(
+    session && data
+      ? [session.user.id, session.session.id, data.id].join("/")
+      : undefined,
+  );
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refresh();
+    });
+    return () => listener.remove();
+  }, [refresh]);
+  if (!data) {
+    if (!error)
+      return (
+        <Form>
+          <ActivityIndicator color="#346550" />
+          <Text style={ui.muted}>Opening your household…</Text>
+        </Form>
+      );
+    const invited = error instanceof ApiError && error.status === 409;
+    return (
+      <Form>
+        <Text style={ui.title}>
+          {invited ? "Join your household" : "Couldn’t open your household"}
+        </Text>
+        {invited ? (
+          <Invitation />
+        ) : (
+          <Text accessibilityRole="alert" style={ui.error}>
+            {error.message}
+          </Text>
+        )}
+        <Action
+          primary
+          title={
+            loading
+              ? "Checking…"
+              : invited
+                ? "I’ve joined · check again"
+                : "Try again"
+          }
+          disabled={loading}
+          onPress={() => void Promise.all([refetch(), refresh()])}
+        />
+        <ServerSettings />
+        <SignOut />
+      </Form>
+    );
+  }
+  return (
+    <CameraHost key={data.id}>
+      {(onOpenCamera) =>
+        typeof children === "function"
+          ? children(onOpenCamera)
+          : (children ?? (
+              <>
+                <View
+                  style={{
+                    paddingHorizontal: 18,
+                    paddingVertical: 8,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    borderBottomWidth: 1,
+                    borderBottomColor: "#dce3d9",
+                  }}
+                >
+                  <Brand compact />
+                  <Text
+                    style={[ui.link, { flexShrink: 1, textAlign: "right" }]}
+                    numberOfLines={2}
+                  >
+                    {data.name}
+                  </Text>
+                </View>
+                <Dashboard
+                  view={view}
+                  home={data}
+                  onOpenCamera={onOpenCamera}
+                  onRefresh={refresh}
+                  signOut={<SignOut />}
+                />
+              </>
+            ))
+      }
+    </CameraHost>
+  );
+}

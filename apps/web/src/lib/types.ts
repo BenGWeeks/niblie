@@ -1,4 +1,35 @@
-export type IdentityRecognition = {model:string;referenceVersion?:string;status:"matched"|"uncertain";matches:{petId:string;similarity:number;margin:number;support:number;frames:number}[];referenceCount:number;maxVisibleAnimals:number;appearanceChecked?:boolean;presenceVerified?:boolean;appearanceModel?:string;reason:string};
+export type IdentityRecognition = {
+  model: string;
+  referenceVersion?: string;
+  pipelineVersion?: string;
+  excludedPetIds?: string[];
+  retryRequested?: boolean;
+  /** A rejected identity can be reconsidered only at this exact location. */
+  retryPreview?: ReviewPreview;
+  /** Human labels are tied to one detection, never all frames of the clip. */
+  stillLabels?: { petId: string; preview: ReviewPreview }[];
+  status: "matched" | "uncertain";
+  matches: {
+    petId: string;
+    similarity: number;
+    margin: number;
+    support: number;
+    frames: number;
+    preview?: ReviewPreview;
+  }[];
+  referenceCount: number;
+  maxVisibleAnimals: number;
+  appearanceChecked?: boolean;
+  presenceVerified?: boolean;
+  appearanceModel?: string;
+  reason: string;
+};
+export type ReviewPreview = {
+  frame: number;
+  phase: "middle" | "start";
+  box: number[];
+  detectionScore: number;
+};
 export type Pet = {
   id: string;
   name: string;
@@ -11,6 +42,11 @@ export type Pet = {
   notes?: string | null;
   photoFilename?: string | null;
   dateOfBirth?: string | null;
+  stats?: {
+    galleryCount: number;
+    taggedMomentCount: number;
+    latestWeightGrams: number | null;
+  };
 };
 export type Device = {
   id: string;
@@ -19,6 +55,11 @@ export type Device = {
   model?: string | null;
   location?: string | null;
   streamKey?: string | null;
+  recordSightings?: boolean;
+  recordMotion?: boolean;
+  recordedPreview?: boolean;
+  lastDetectionCheck?: string | null;
+  homeAssistantEntityId?: string | null;
   enabled: boolean;
 };
 export type Recording = {
@@ -30,8 +71,14 @@ export type Recording = {
   startedAt: string;
   durationSeconds: number;
   source: string;
+  cameraEvents?: import("./camera-events").CameraKind[];
   recognition?: IdentityRecognition | null;
-  frameLabels?: {index:number;seconds:number;label:string;source:"ai"|"human"}[];
+  frameLabels?: {
+    index: number;
+    seconds: number;
+    label: string;
+    source: "ai" | "human";
+  }[];
   estimatedGrams?: number | null;
   confidence?: number | null;
   reviewed: boolean;
@@ -39,9 +86,24 @@ export type Recording = {
 };
 export type Household = { id: string; name: string; role: string };
 
+export function confirmedAnimalIds(
+  recording: Pick<Recording, "petIds" | "petId">,
+): string[] {
+  return recording.petIds?.length
+    ? recording.petIds
+    : recording.petId
+      ? [recording.petId]
+      : [];
+}
+
 /** Human review always takes precedence over machine suggestions. */
 export function momentAnimalIds(recording: Recording): string[] {
- const confirmed=recording.petIds?.length?recording.petIds:recording.petId?[recording.petId]:[];
- if(recording.identityReviewedAt||confirmed.length||recording.animalReview==="none")return confirmed;
- return recording.recognition?.matches.map(m=>m.petId)??[];
+  const confirmed = confirmedAnimalIds(recording);
+  if (
+    recording.identityReviewedAt ||
+    confirmed.length ||
+    recording.animalReview === "none"
+  )
+    return confirmed;
+  return recording.recognition?.matches.map((m) => m.petId) ?? [];
 }

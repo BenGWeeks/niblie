@@ -29,14 +29,12 @@ export async function POST(request: Request) {
     const capturedAt = new Date(data.capturedAt);
     if (capturedAt.getTime() > Date.now() + 300000)
       throw new HttpError(400, "Invalid reading time.");
-    await db
-      .insert(telemetry)
-      .values({
-        ...data,
-        capturedAt,
-        id: randomUUID(),
-        householdId: device.householdId,
-      });
+    await db.insert(telemetry).values({
+      ...data,
+      capturedAt,
+      id: randomUUID(),
+      householdId: device.householdId,
+    });
     return Response.json({ saved: true }, { status: 201 });
   } catch (error) {
     return apiError(error);

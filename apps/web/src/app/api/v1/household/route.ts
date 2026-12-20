@@ -2,11 +2,33 @@ import {
   apiError,
   household,
   householdName,
-  identity,
+  HttpError,
+  requireAdmin,
   sameOrigin,
 } from "@/lib/access";
 import { auth } from "@/lib/auth";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { organization } from "@/lib/schema";
+export async function PATCH(request: Request) {
+  try {
+    sameOrigin(request);
+    const ctx = await household(request.headers);
+    requireAdmin(ctx.role);
+    const { name } = z
+      .object({ name: z.string().trim().min(1).max(100) })
+      .strict()
+      .parse(await request.json());
+    await db
+      .update(organization)
+      .set({ name })
+      .where(eq(organization.id, ctx.householdId));
+    return Response.json({ saved: true });
+  } catch (error) {
+    return apiError(error);
+  }
+}
 export async function GET(request: Request) {
   try {
     const ctx = await household(request.headers);
@@ -22,7 +44,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
-    await identity(request.headers);
+    const ctx = await household(request.headers);
+    if (!ctx.role.split(",").includes("owner"))
+      throw new HttpError(403, "Only an owner can create another household.");
     const { name } = z
       .object({ name: z.string().trim().min(1).max(100) })
       .parse(await request.json());

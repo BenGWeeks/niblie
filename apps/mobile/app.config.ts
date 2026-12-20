@@ -4,7 +4,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "Niblie",
   slug: "niblie",
-  extra: {...config.extra, allowInsecureServer: process.env.NIBLIE_LOCAL_DEVELOPMENT === "true"},
+  android: {
+    ...config.android,
+    ...(process.env.GOOGLE_SERVICES_JSON
+      ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
+      : {}),
+  },
+  extra: {
+    ...config.extra,
+    allowInsecureServer: process.env.NIBLIE_LOCAL_DEVELOPMENT === "true",
+  },
   plugins: [
     ...(config.plugins ?? []).filter(
       (plugin) =>
@@ -29,5 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     "expo-video",
+    "expo-background-task",
+    "expo-notifications",
   ],
 });

@@ -50,7 +50,10 @@ export async function PATCH(request: Request, { params }: Context) {
         nutrition: nutritionInput.optional(),
       })
       .strict()
-      .refine(data => Object.values(data).some(value => value !== undefined), "Provide at least one food field to update.")
+      .refine(
+        (data) => Object.values(data).some((value) => value !== undefined),
+        "Provide at least one food field to update.",
+      )
       .parse(await request.json());
     await db.update(foods).set(data).where(eq(foods.id, food.id));
     return Response.json({ saved: true });

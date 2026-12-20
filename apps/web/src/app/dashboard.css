@@ -1,0 +1,317 @@
+/* The available width changes when the navigation rail expands. */
+.devices-grid,
+.pets-grid {
+  --card-gap: 18px;
+  --columns: 3;
+  --column-width: calc(
+    (100% + var(--card-gap)) / var(--columns) - var(--card-gap)
+  );
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(17.5rem, var(--column-width))), 1fr)
+  );
+  gap: var(--card-gap);
+}
+.pets-grid {
+  --columns: 4;
+}
+@media (max-width: 1100px) {
+  .devices-grid,
+  .pets-grid {
+    --card-gap: 12px;
+  }
+}
+.device-card,
+.pet-card,
+.page-heading > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-body {
+  min-width: 0;
+}
+.sidebar nav > a:focus-visible {
+  outline-offset: -4px;
+}
+.page-heading {
+  flex-wrap: wrap;
+}
+.page-heading > .actions {
+  max-width: 100%;
+  padding-top: 0;
+}
+.settings-shortcuts {
+  display: flex;
+  gap: 4px 20px;
+  flex-wrap: wrap;
+  margin: -12px 0 20px;
+  color: var(--green);
+  font-size: 14px;
+}
+.settings-shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #b6cec2;
+}
+.settings-grid [id]:focus {
+  outline-offset: 2px;
+}
+.settings-column > section[id] {
+  scroll-margin-top: 18px;
+}
+.household-alerts {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+.household-alerts h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.household-alerts .feed-warning {
+  margin: 0;
+}
+.feed-warning-actions,
+.dismissed-feed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 14px;
+}
+.feed-warning-actions > .button {
+  margin: 0;
+  min-height: 44px;
+}
+.feed-warning-actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dismissed-feed {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.dismissed-feed p {
+  margin: 4px 0 0;
+}
+.reading-time time {
+  font-variant-numeric: tabular-nums;
+}
+.fountain-reading > .reading-status {
+  font-size: 13px;
+}
+.today-page .page-heading,
+.pet-day-heading {
+  flex-wrap: wrap;
+}
+.day-navigation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 8px;
+}
+.day-navigation .day-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 9.5rem) 44px;
+  gap: 6px;
+  max-width: 100%;
+}
+.day-controls .button:hover {
+  transform: none;
+}
+.day-controls > label {
+  min-width: 0;
+  margin: 0;
+}
+.day-controls .button,
+.day-controls input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+}
+.demo-banner {
+  color: #455d43;
+}
+.demo-banner > span {
+  color: inherit;
+  font-size: inherit;
+}
+.demo-banner .button {
+  margin-left: auto;
+}
+.demo-pill {
+  color: #725627;
+}
+@media (max-width: 560px) {
+  html:has(.app-shell) {
+    --nav-height: calc(66px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-block: 12px calc(var(--nav-height) + 14px);
+  }
+  .app-body {
+    padding-bottom: calc(var(--nav-height) + 14px);
+  }
+  .sidebar {
+    height: var(--nav-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .sidebar nav > a {
+    padding: 7px 2px;
+    gap: 4px;
+    flex: 1;
+    flex-direction: column;
+  }
+  .sidebar nav > a .nav-label {
+    display: block;
+    font-size: clamp(10px, 2.85vw, 12px);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .dashboard .page-heading {
+    padding: 0;
+    margin-bottom: 18px;
+    gap: 12px;
+  }
+  .dashboard .page-heading h1 {
+    margin-bottom: 4px;
+  }
+  .page-heading .actions {
+    gap: 8px;
+  }
+  .page-heading .actions .button {
+    padding-inline: 12px;
+  }
+  .day-navigation {
+    width: 100%;
+    gap: 6px;
+  }
+  .day-navigation .day-controls {
+    flex: 1 1 192px;
+    grid-template-columns: 42px minmax(0, 1fr) 42px;
+  }
+  .day-navigation .button-ghost {
+    padding-inline: 7px;
+  }
+  .day-controls input {
+    padding-inline: 7px;
+  }
+  .settings-shortcuts {
+    gap: 2px 14px;
+  }
+}
+
+/* Camera-first layout for a remote and a shared screen. */
+.tv-view {
+  width: min(100%, 1760px);
+  margin-inline: auto;
+  padding: clamp(22px, 3.3vw, 58px) clamp(18px, 5vw, 84px);
+}
+.tv-view > header,
+.tv-view > nav,
+.tv-view > nav a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.tv-view > header {
+  margin-bottom: 20px;
+}
+.tv-view .brand-logo {
+  width: clamp(132px, 13vw, 204px);
+}
+.tv-view h1 {
+  font:
+    400 clamp(24px, 2vw, 36px)/1.2 Georgia,
+    serif;
+}
+.tv-view > header > a {
+  margin-left: auto;
+}
+.tv-cameras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+  gap: 28px;
+}
+.tv-cameras > article {
+  position: relative;
+  align-self: start;
+  min-width: 0;
+  width: 100%;
+  margin: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+}
+.tv-cameras > article:only-child {
+  max-width: max(510px, min(100%, calc((100dvh - 310px) * 16 / 9)));
+}
+.tv-view .camera-preview {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border-radius: 14px;
+}
+.tv-cameras h2 {
+  font-size: clamp(19px, 1.7vw, 28px);
+  padding: 12px 16px 8px;
+}
+.tv-sample,
+.tv-cameras [role="status"],
+.tv-empty {
+  margin-bottom: 18px;
+  color: var(--muted);
+  text-align: center;
+  font-size: clamp(16px, 1.25vw, 22px);
+}
+.tv-cameras [role="status"] {
+  position: absolute;
+  inset: 20px 20px auto;
+  pointer-events: none;
+  padding: 10px 16px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--sage);
+  color: var(--ink);
+  text-align: left;
+}
+.tv-view > nav {
+  justify-content: center;
+  margin-block: 22px;
+}
+.tv-view > nav a {
+  text-decoration: none;
+  font-size: clamp(16px, 1.25vw, 23px);
+  gap: 10px;
+  padding: 12px 18px;
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.tv-view :is(button, a):focus {
+  outline: 4px solid #a7550d;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px #fcdfb9;
+  scroll-margin: 16px;
+}
+@media (max-width: 600px) {
+  .tv-view h1 {
+    order: 3;
+    width: 100%;
+  }
+  .tv-view > nav {
+    gap: 10px;
+  }
+  .tv-view > nav a,
+  .tv-view > header > a {
+    padding-inline: 10px;
+  }
+}

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { auth } from "./auth";
-import { db } from "./db";
+import { trustedWebOrigins } from "./app-url";
+import { db, sqliteCode } from "./db";
 import { member, organization } from "./schema";
 
 import { HttpError } from "./http-error";
@@ -23,10 +24,14 @@ export async function household(headers: Headers) {
     ? memberships.find((m) => m.organizationId === selected)
     : memberships[0];
   if (!membership)
-    throw new HttpError(409, "Create or join a household in Settings first.");
+    throw new HttpError(
+      409,
+      "Open the invitation from your family to join their household.",
+    );
   return {
     ...current,
     householdId: membership.organizationId,
+    memberId: membership.id,
     role: membership.role,
   };
 }
@@ -56,14 +61,7 @@ export async function householdName(id: string) {
 }
 export function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  const expected = new URL(
-    process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
-  ).origin;
-  if (
-    origin &&
-    origin !== expected &&
-    !(process.env.TRUSTED_ORIGINS ?? "").split(",").includes(origin)
-  )
+  if (origin && !trustedWebOrigins.includes(origin))
     throw new HttpError(403, "Untrusted request origin.");
 }
 export function apiError(error: unknown) {
@@ -90,7 +88,8 @@ export function apiError(error: unknown) {
     );
   console.error(
     "API request failed",
-    error instanceof Error ? error.message : "Unknown error",
+    sqliteCode(error) ??
+      (error instanceof Error ? error.name : "Unknown error"),
   );
   return Response.json(
     { error: "The request could not be completed." },

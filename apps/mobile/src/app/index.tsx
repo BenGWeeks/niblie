@@ -1,2 +1,4 @@
 import App from "../../App";
-export default function Home() { return <App view="home" />; }
+export default function Home() {
+  return <App view="home" />;
+}

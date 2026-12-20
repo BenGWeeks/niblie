@@ -1,34 +1,92 @@
 name: Checks
+
 on:
   push:
   pull_request:
+
 permissions:
   contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  EXPO_NO_TELEMETRY: "1"
+  EXPO_NO_DOTENV: "1"
+
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  format:
+    name: Prettier
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24'
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: '1.4.1'
-      - run: bun install --frozen-lockfile
+          bun-version: "1.4.1"
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run format:check
+
+  check:
+    # Keep the existing required check failing when formatting fails.
+    needs: format
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require a successful Prettier check
+        if: ${{ needs.format.result != 'success' }}
+        run: exit 1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.1"
+      - name: Cache Bun packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-1.4.1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 'apps/*/bun.lock', 'services/*/bun.lock') }}
+      - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun install --frozen-lockfile
         working-directory: apps/web
       - run: bun install --frozen-lockfile
         working-directory: apps/mobile
-      - run: bun test services/recognition apps/web/src/lib/bounded-request.test.ts
-      - run: apps/web/node_modules/.bin/tsc --noEmit --types bun --module esnext --target esnext --moduleResolution bundler --skipLibCheck services/recognition/*.ts
-      - run: bun run check
-      - run: bunx playwright install --with-deps chromium
-        working-directory: apps/web
-      - run: bun run test:e2e
-        working-directory: apps/web
-      - run: bunx expo export --platform android --output-dir /tmp/niblie-android-export
-        working-directory: apps/mobile
-      - run: bunx expo export --platform ios --output-dir /tmp/niblie-ios-export
-        working-directory: apps/mobile
+      - run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: services/plaf103-link
+      - name: ESLint
+        run: bun run lint
+      - name: TypeScript
+        run: bun run typecheck
+      - name: Check feeder link types and tests
+        run: bun run test:link
+      - name: Check camera deployment diagnostics
+        run: |
+          shellcheck scripts/check-camera-deployment.sh scripts/tests/check-camera-deployment.sh
+          bash scripts/tests/check-camera-deployment.sh
+      - name: Ensure video sampling tools are available
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Unit tests
+        run: bun run test
+      - name: Install Chromium
+        run: bun run --cwd apps/web playwright install --with-deps chromium
+      # Playwright builds and starts an isolated production app on port 3001.
+      - name: Production web build and browser tests
+        run: bun run test:e2e
+      - name: Build Android bundle
+        run: bun run --cwd apps/mobile expo export --platform android --output-dir "$RUNNER_TEMP/niblie-android-export"
+      - name: Build iOS bundle
+        run: bun run --cwd apps/mobile expo export --platform ios --output-dir "$RUNNER_TEMP/niblie-ios-export"

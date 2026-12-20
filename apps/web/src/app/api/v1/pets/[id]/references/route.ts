@@ -95,7 +95,10 @@ export async function POST(request: Request, { params }: Context) {
     const id = randomUUID(),
       filename = id + ".webp",
       originalFilename = id + ".original." + format.extension,
-      dir = resolve(/* turbopackIgnore: true */ process.env.PET_REFERENCE_DIR ?? "./data/pet-references");
+      dir = resolve(
+        /* turbopackIgnore: true */ process.env.PET_REFERENCE_DIR ??
+          "./data/pet-references",
+      );
     await mkdir(dir, { recursive: true });
     await writeFile(/* turbopackIgnore: true */ resolve(dir, filename), bytes, {
       mode: 0o600,
