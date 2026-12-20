@@ -432,25 +432,33 @@ function CameraSnapshot({
   onFailure: () => void;
 }) {
   const [frame, setFrame] = useState(0);
+  const [displayed, setDisplayed] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     timer.current = setTimeout(onFailure, 15000);
     return () => clearTimeout(timer.current);
   }, [frame, onFailure]);
-  return (
+  // Keep the last decoded frame behind the incoming image. In particular,
+  // a slow image request must not blank the camera every two seconds.
+  const frames = displayed === frame ? [frame] : [displayed, frame];
+  return frames.map((index) => (
     <AnimalPhoto
-      path={refresh ? path + "?frame=" + frame : path}
+      key={index}
+      path={refresh ? path + "?frame=" + index : path}
       label={label}
-      style={{ height: "100%", width: "100%" }}
+      fadeDuration={0}
+      style={{ position: "absolute", height: "100%", width: "100%" }}
       onReady={() => {
+        if (index !== frame) return;
         clearTimeout(timer.current);
+        setDisplayed(frame);
         onReady();
         if (refresh)
           timer.current = setTimeout(() => setFrame((n) => n + 1), 2000);
       }}
-      onFailure={onFailure}
+      onFailure={index === frame ? onFailure : undefined}
     />
-  );
+  ));
 }
 
 function PreviewStatus({

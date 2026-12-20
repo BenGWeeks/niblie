@@ -32,12 +32,14 @@ export function AnimalPhoto({
   label,
   style,
   compact = false,
+  fadeDuration,
   onFailure,
   onReady,
 }: {
   path: string;
   label: string;
   compact?: boolean;
+  fadeDuration?: number;
   style: StyleProp<ImageStyle>;
   onFailure?: () => void;
   onReady?: () => void;
@@ -64,6 +66,7 @@ export function AnimalPhoto({
         cache: "reload",
       }}
       style={style}
+      fadeDuration={fadeDuration}
       resizeMode={compact ? "cover" : "contain"}
       accessibilityLabel={label}
       onLoad={onReady}
