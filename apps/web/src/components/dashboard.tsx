@@ -1,4 +1,5 @@
 "use client";
+import { isGoat } from "@/lib/animal-species";
 import { speciesLabel, roleLabel } from "@/lib/language";
 import { LanguagePicker, useTranslate } from "@/components/language";
 
@@ -82,7 +83,7 @@ const nav = [
   { key: "settings", label: "Settings", icon: Settings },
 ] as const;
 const emoji = (species: string) =>
-  /goat/i.test(species)
+  isGoat(species)
     ? "🐐"
     : /cat/i.test(species)
       ? "🐈"

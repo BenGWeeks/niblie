@@ -1,3 +1,5 @@
+import { isGoat } from "../../apps/web/src/lib/animal-species";
+
 export type Detection = {
   species: string;
   box: number[];
@@ -46,13 +48,18 @@ export function cosine(a: number[], b: number[]) {
   if (a.length !== b.length || a.length !== 512) return -1;
   return a.reduce((sum, x, i) => sum + x * b[i], 0);
 }
+export const goatCheckVersion = "goat-crops-v2";
+
+// The detector lacks a goat class. Its box can still locate a goat, but a
+// coarse quadruped label is never sufficient to assign that species.
+export function possibleGoat(label: string) {
+  return ["goat", "sheep", "cow", "horse", "cat", "dog"].includes(
+    label.toLowerCase(),
+  );
+}
 export function compatible(a: string, b: string) {
   const norm = (x: string) =>
-    x.toLowerCase().includes("goat")
-      ? "sheep"
-      : ["cat", "dog"].includes(x.toLowerCase())
-        ? "small-pet"
-        : x.toLowerCase();
+    ["cat", "dog"].includes(x.toLowerCase()) ? "small-pet" : x.toLowerCase();
   return norm(a) === norm(b);
 }
 type MatchOptions = {
@@ -97,7 +104,11 @@ export function matchWithEvidence(
   frames.forEach((detections, frameIndex) => {
     for (const detection of detections) {
       const scored = references
-        .filter((r) => compatible(r.detectedSpecies, detection.species))
+        .filter((r) =>
+          isGoat(r.species)
+            ? r.detectedSpecies === "goat" && possibleGoat(detection.species)
+            : compatible(r.detectedSpecies, detection.species),
+        )
         .map((example) => ({
           example,
           score: cosine(detection.embedding, example.embedding),
