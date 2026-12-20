@@ -398,7 +398,7 @@ export function ReviewPhoto({
         }}
       >
         <Animated.View
-          style={[styles.image, moving, { overflow: "hidden" }]}
+          style={[styles.clip, styles.image, moving]}
           pointerEvents="none"
         >
           <AnimalPhoto

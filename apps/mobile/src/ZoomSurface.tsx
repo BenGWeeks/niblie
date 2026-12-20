@@ -42,6 +42,9 @@ export function usePinchZoom(scene?: Box) {
     ) {
       size.current = { width: layout.width, height: layout.height };
       gesture.current = { owned: true };
+      // Full frame centres the original scene in this viewport. Its old pan
+      // limits no longer apply after rotation. Keep this gesture captured.
+      if (scene && current.current.scale > 1) update(fit);
     }
   }
   function touch(
