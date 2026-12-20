@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { API_URL, configureServer } from "./api";
 import { Action, ui } from "./ui";
+import { VersionInfo } from "./VersionInfo";
 
 export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
   const tr = useTranslate();
@@ -76,6 +77,7 @@ export function ServerSetup({ onCancel }: { onCancel?: () => void }) {
       {onCancel && (
         <Action title={tr("Cancel")} disabled={busy} onPress={onCancel} />
       )}
+      <VersionInfo />
     </View>
   );
   if (!onCancel) return form;

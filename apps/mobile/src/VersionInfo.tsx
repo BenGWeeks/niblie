@@ -28,13 +28,13 @@ export function VersionInfo({ serverVersion }: { serverVersion?: string }) {
   const tr = useTranslate();
   return (
     <>
-      {appVersion && (
+      {!!appVersion && (
         <VersionRow
           label={tr("App version")}
           value={build ? tr("{0} (build {1})", appVersion, build) : appVersion}
         />
       )}
-      {serverVersion && (
+      {typeof serverVersion === "string" && !!serverVersion.trim() && (
         <VersionRow label={tr("Web app version")} value={serverVersion} />
       )}
     </>

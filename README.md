@@ -184,7 +184,8 @@ page shows the installed app version and build number, plus the connected web
 app version when the server provides it. These versions can differ. To include
 the short Git revision in a self-hosted build, run
 `NIBLIE_REVISION=$(git rev-parse HEAD) docker compose build web` from a clean
-checkout.
+checkout. You can also find the phone build on the server connection screen
+before you sign in.
 
 On the web, open **Settings → Notifications** for feeding alerts, quiet hours
 and pet or camera activity. **Profile, dates and time zone** opens your personal

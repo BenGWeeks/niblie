@@ -99,13 +99,14 @@ export function Dashboard({
       if (returning.current) {
         if (view === "devices") void refreshDevices();
         if (view === "pets") void refreshPets();
+        if (view === "settings") void onRefresh();
         if (view === "devices" || view === "home")
           setRevision((value) => value + 1);
       }
       return () => {
         returning.current = true;
       };
-    }, [refreshDevices, refreshPets, view]),
+    }, [onRefresh, refreshDevices, refreshPets, view]),
   );
   async function reload() {
     setRefreshing(true);

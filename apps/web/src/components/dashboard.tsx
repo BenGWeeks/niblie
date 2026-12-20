@@ -500,12 +500,13 @@ export function Dashboard({
                           </Link>
                         </nav>
                       )}
-                      {home.serverVersion && (
-                        <dl className="settings-version">
-                          <dt>{tr("Web app version")}</dt>
-                          <dd>{home.serverVersion}</dd>
-                        </dl>
-                      )}
+                      {typeof home.serverVersion === "string" &&
+                        !!home.serverVersion.trim() && (
+                          <dl className="settings-version">
+                            <dt>{tr("Web app version")}</dt>
+                            <dd>{home.serverVersion}</dd>
+                          </dl>
+                        )}
                     </section>
                     <section className="panel">
                       <div className="section-title">
