@@ -100,6 +100,8 @@ export function PhotoQuestion({
 
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(false);
+  const { fontScale } = useWindowDimensions();
+  const singleLine = !more && fontScale <= 1.24;
   const size = compact ? 48 : 58;
   const avatar = { width: size, height: size, borderRadius: size / 2 };
   return (
@@ -128,17 +130,30 @@ export function PhotoQuestion({
       <View style={{ flex: 1, gap: 1 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
           <Sparkles size={15} color="#78509b" />
-          <Text style={s.eyebrow}>
+          <Text style={s.eyebrow} numberOfLines={singleLine ? 1 : undefined}>
             {retry ? tr("Another suggestion") : tr("AI suggestion")}
           </Text>
         </View>
-        <Text numberOfLines={2} style={[s.q, { fontSize: compact ? 21 : 24 }]}>
-          {tr("Is this")}{" "}
-          <Text style={{ fontWeight: "800", color: "#176048" }}>
-            {pet.name}
+        {/* Keep the photo anchored when a longer name needs a smaller font. */}
+        <View
+          style={[
+            singleLine && { height: (compact ? 29 : 33) * fontScale },
+            { justifyContent: "center" },
+          ]}
+        >
+          <Text
+            numberOfLines={singleLine ? 1 : undefined}
+            adjustsFontSizeToFit={singleLine}
+            minimumFontScale={0.75}
+            style={[s.q, { fontSize: compact ? 21 : 24 }]}
+          >
+            {tr("Is this")}{" "}
+            <Text style={{ fontWeight: "800", color: "#176048" }}>
+              {pet.name}
+            </Text>
+            ?
           </Text>
-          ?
-        </Text>
+        </View>
         <Text style={s.sub}>{tr("Just the outlined pet in this photo.")}</Text>
         {more && <Text style={s.sub}>{details}</Text>}
       </View>

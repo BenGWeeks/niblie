@@ -16,7 +16,7 @@ export function anchor(touches: readonly Point[], size: Size, zoom: Zoom) {
   return { x, y, span, count: touches.length, zoom };
 }
 export type Anchor = NonNullable<ReturnType<typeof anchor>>;
-export function adjust(start: Anchor, now: Anchor): Zoom {
+export function adjust(start: Anchor, now: Anchor, scene?: Box): Zoom {
   const old = start.zoom;
   if (start.count !== now.count) return old;
   const scale =
@@ -24,15 +24,31 @@ export function adjust(start: Anchor, now: Anchor): Zoom {
       ? clamp((old.scale * now.span) / start.span, 1, 4)
       : old.scale;
   if (scale <= 1.015) return fit;
+  // A full camera frame can be smaller than the card along one axis.
+  // Keep it centred until it fills that axis, then allow panning to its edges.
+  const constrain = (offset: number, extent?: Percent) => {
+    if (!extent) return clamp(offset, 1 - scale, 0);
+    const center = (1 - scale) / 2;
+    const travel = Math.max(0, (scale * parseFloat(extent)) / 100 - 1) / 2;
+    return clamp(offset, center - travel, center + travel);
+  };
   return {
     scale,
-    x: clamp(now.x - ((start.x - old.x) * scale) / old.scale, 1 - scale, 0),
-    y: clamp(now.y - ((start.y - old.y) * scale) / old.scale, 1 - scale, 0),
+    x: constrain(now.x - ((start.x - old.x) * scale) / old.scale, scene?.width),
+    y: constrain(
+      now.y - ((start.y - old.y) * scale) / old.scale,
+      scene?.height,
+    ),
   };
 }
 
 type Percent = `${number}%`;
-type Box = { left: Percent; top: Percent; width: Percent; height: Percent };
+export type Box = {
+  left: Percent;
+  top: Percent;
+  width: Percent;
+  height: Percent;
+};
 export function zoomBox(rect: Box, zoom: Zoom): Box {
   if (zoom.scale === 1) return rect;
   const axis = (v: Percent, offset = 0): Percent =>

@@ -16,12 +16,13 @@ import {
   fit,
   zoomBox,
   type Anchor,
+  type Box,
   type Zoom,
 } from "./media-zoom";
 
 // Once the second finger has touched, the entire gesture belongs to zoom.
 // Lifting the fingers separately must never become an answer or a tap.
-export function usePinchZoom() {
+export function usePinchZoom(scene?: Box) {
   const size = useRef({ width: 0, height: 0 });
   const gesture = useRef<{ start?: Anchor; owned: boolean }>({ owned: false });
   const current = useRef<Zoom>(fit);
@@ -60,7 +61,7 @@ export function usePinchZoom() {
       (now.count === 2 && g.start.span < 2)
     )
       g.start = now;
-    else update(adjust(g.start, now));
+    else update(adjust(g.start, now, scene));
     return true;
   }
   return {

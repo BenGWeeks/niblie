@@ -175,7 +175,6 @@ export function ReviewPhoto({
   guide,
   save,
   onReady,
-  onAspect,
   play,
   reload,
 }: {
@@ -187,7 +186,6 @@ export function ReviewPhoto({
   guide: number;
   save: (decision: Answer) => Promise<void>;
   onReady: (ready: boolean) => void;
-  onAspect: (aspect: number) => void;
   play: () => void;
   reload: () => void;
 }) {
@@ -200,8 +198,7 @@ export function ReviewPhoto({
     moved: boolean;
   } | null>(null);
   const answering = useRef(false);
-  const [width, setWidth] = useState(0);
-  const pinch = usePinchZoom();
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const progress = useAnimatedValue(0);
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
@@ -224,9 +221,11 @@ export function ReviewPhoto({
   const tight = width / fontScale < 278;
   const [scene, setScene] = useState(false);
   const [aspect, setAspect] = useState(0);
-  const layout = reviewLayout(box, aspect, scene);
+  const layout = reviewLayout(box, aspect, scene, width / height);
+  const pinch = usePinchZoom(scene ? layout?.photo : undefined);
   const outline = layout && visibleOutline(layout.outline, pinch.zoom);
-  const [failed, setFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const failed = loadFailed || (width > 0 && aspect > 0 && !layout);
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -235,7 +234,9 @@ export function ReviewPhoto({
     id +
     "/thumbnail?review=scene&overlay=client&target=" +
     encodeURIComponent(target);
-  const ready = !!layout && !failed && !locked && width > 0;
+  const loaded = !!layout && !failed;
+  useEffect(() => onReady(loaded), [loaded, onReady]);
+  const ready = loaded && !locked;
   function reset() {
     start.current = null;
     setDragging(false);
@@ -286,7 +287,11 @@ export function ReviewPhoto({
   return (
     <View
       style={styles.clip}
-      onLayout={({ nativeEvent: { layout } }) => setWidth(layout.width)}
+      onLayout={({ nativeEvent: { layout } }) => {
+        // Playing a clip temporarily hides the still. Retain its last size.
+        if (layout.width > 0 && layout.height > 0)
+          setSize({ width: layout.width, height: layout.height });
+      }}
     >
       {(["reject", "confirm"] as const).map((action) => (
         <Animated.View
@@ -409,23 +414,10 @@ export function ReviewPhoto({
                 ? [{ position: "absolute" }, zoomBox(layout.photo, pinch.zoom)]
                 : [styles.image, { opacity: 0 }]
             }
-            resizeMode="stretch"
-            onAspect={(ratio) => {
-              const next = reviewLayout(box, ratio, scene);
-              if (!next) {
-                setFailed(true);
-                onReady(false);
-                return;
-              }
-              setAspect(ratio);
-              onAspect(next.aspect);
-              onReady(true);
-            }}
+            resizeMode="cover"
+            onAspect={setAspect}
             fadeDuration={0}
-            onFailure={() => {
-              setFailed(true);
-              onReady(false);
-            }}
+            onFailure={() => setLoadFailed(true)}
           />
           {outline && (
             <View pointerEvents="none" style={[styles.outline, outline]}>
@@ -444,7 +436,7 @@ export function ReviewPhoto({
             style={styles.toggle}
             onPress={() => {
               setAttempt((a) => a + 1);
-              setFailed(false);
+              setLoadFailed(false);
               setAspect(0);
               reload();
             }}
@@ -482,9 +474,6 @@ export function ReviewPhoto({
                 disabled={!ready}
                 hitSlop={4}
                 onPress={() => {
-                  const next = reviewLayout(box, aspect, !scene);
-                  if (!next) return;
-                  onAspect(next.aspect);
                   setHidden(guide);
                   pinch.reset();
                   setScene((v) => !v);
@@ -507,7 +496,7 @@ export function ReviewPhoto({
           </Animated.View>
           {ready && !dragging && !pinch.zoomed && (
             <SwipeHint
-              compact={width < 254 || (!!layout && width / layout.aspect < 210)}
+              compact={width < 254 || height < 210}
               key={guide}
               immediate={guide > hidden}
               manual={guide > hidden && guide > 1}

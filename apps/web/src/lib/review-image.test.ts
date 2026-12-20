@@ -61,3 +61,65 @@ test("the outline follows the same source pixels in both views at different came
   expect(reviewLayout([0, 400, 160, 200], 16 / 9, false)).toBeUndefined();
   expect(reviewLayout([40, 38, 46, 46], 16 / 9, false)?.canZoom).toBe(false);
 });
+
+test("fixed review cards fill the same area using the widest possible view of each pet", () => {
+  for (const view of [576 / 710, 1, 1.8, 2.4]) {
+    for (const h of [480, 540, 720, 1280]) {
+      for (const box of [
+        [0, 0, 220, 300],
+        [740, h - 270, 960, h],
+        [210, 0, 710, h],
+        [901, 40, 910, 51],
+        [0, 0, 960, h],
+      ]) {
+        const layout = reviewLayout(box, 960 / h, false, view)!;
+        const { photo, outline } = layout;
+        const width = parseFloat(photo.width),
+          height = parseFloat(photo.height);
+        const left = parseFloat(photo.left),
+          top = parseFloat(photo.top);
+        expect(layout.aspect).toBeCloseTo(view);
+        expect(Math.min(width, height)).toBeCloseTo(100);
+        expect((width * view) / height).toBeCloseTo(960 / h);
+        expect(left).toBeLessThanOrEqual(0.001);
+        expect(top).toBeLessThanOrEqual(0.001);
+        expect(left + width).toBeGreaterThanOrEqual(99.999);
+        expect(top + height).toBeGreaterThanOrEqual(99.999);
+        const [x, y, r, b] = box;
+        const x1 = Math.max(0, left + (x * width) / 960);
+        const y1 = Math.max(0, top + (y * height) / h);
+        expect(parseFloat(outline.left)).toBeCloseTo(x1);
+        expect(parseFloat(outline.top)).toBeCloseTo(y1);
+        expect(parseFloat(outline.width)).toBeCloseTo(
+          Math.min(100, left + (r * width) / 960) - x1,
+        );
+        expect(parseFloat(outline.height)).toBeCloseTo(
+          Math.min(100, top + (b * height) / h) - y1,
+        );
+        expect(parseFloat(outline.width)).toBeGreaterThan(0);
+        expect(parseFloat(outline.height)).toBeGreaterThan(0);
+      }
+    }
+  }
+});
+
+test("a fixed card centres the detection, even for tiny subjects, and Full frame restores the entire scene", () => {
+  const box = [650, 230, 670, 255];
+  const close = reviewLayout(box, 16 / 9, false, 0.8)!;
+  const scene = reviewLayout(box, 16 / 9, true, 0.8)!;
+  expect(close.canZoom).toBe(true);
+  expect(
+    parseFloat(close.outline.left) + parseFloat(close.outline.width) / 2,
+  ).toBeCloseTo(50);
+  expect(scene.canZoom).toBe(true);
+  expect(scene.aspect).toBeCloseTo(close.aspect);
+  expect(parseFloat(scene.photo.left)).toBeCloseTo(0);
+  expect(parseFloat(scene.photo.top)).toBeCloseTo(27.5);
+  expect(parseFloat(scene.photo.width)).toBeCloseTo(100);
+  expect(parseFloat(scene.photo.height)).toBeCloseTo(45);
+  expect(reviewLayout(box, 16 / 9, false, 16 / 9)?.canZoom).toBe(false);
+  for (const view of [NaN, 0, -1, Infinity]) {
+    expect(reviewLayout(box, 16 / 9, false, view)).toBeUndefined();
+  }
+  expect(reviewLayout([0, 620, 200, 740], 16 / 9, true, 0.8)).toBeUndefined();
+});

@@ -193,6 +193,19 @@ test("weight charts keep one reading on the target and space later readings by d
   ).toBe(true);
 });
 
+test("panning a full camera frame cannot drag the picture out of the card", () => {
+  const photo = { left: "0%", top: "30%", width: "100%", height: "40%" };
+  const start = { x: 0.5, y: 0.5, span: 100, count: 2, zoom: fit };
+  for (const y of [-1, 2]) {
+    const zoom = adjust(start, { ...start, span: 200, y }, photo);
+    expect(parseFloat(zoomBox(photo, zoom).top)).toBeCloseTo(10);
+    const closer = adjust(start, { ...start, span: 400, y }, photo);
+    const frame = zoomBox(photo, closer);
+    expect(parseFloat(frame.top)).toBeCloseTo(y < 0 ? -60 : 0);
+    expect(parseFloat(frame.height)).toBeCloseTo(160);
+  }
+});
+
 test("two fingers keep the detail under their centre and pan only inside the image", () => {
   const size = { width: 360, height: 420 };
   const point = (locationX, locationY) => ({ locationX, locationY });

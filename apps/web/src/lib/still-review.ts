@@ -127,13 +127,45 @@ export function animalRegion(box: number[], width: number, height: number) {
   };
 }
 
+// A fixed review surface uses the largest slice of the original scene that
+// fills it. Starting from the detector crop here would zoom in a second time.
+function reviewWindow(
+  box: number[],
+  width: number,
+  height: number,
+  viewAspect: number,
+  scene: boolean,
+) {
+  const fit = scene ? Math.max : Math.min;
+  const w = fit(width, height * viewAspect);
+  const h = fit(height, width / viewAspect);
+  const origin = (start: number, end: number, size: number, span: number) => {
+    if (scene) return (size - span) / 2;
+    const center = (Math.max(0, start) + Math.min(size, end)) / 2;
+    return Math.max(0, Math.min(size - span, center - span / 2));
+  };
+  return {
+    left: origin(box[0], box[2], width, w),
+    top: origin(box[1], box[3], height, h),
+    width: w,
+    height: h,
+  };
+}
+
 // The recognition worker scales every sample to 960px wide. Use the actual
 // aspect ratio to support both widescreen and taller cameras. The photo and
 // the box share the same viewport, but the outline is drawn in display units.
-export function reviewLayout(box: number[], aspect: number, scene: boolean) {
+export function reviewLayout(
+  box: number[],
+  aspect: number,
+  scene: boolean,
+  viewAspect?: number,
+) {
   if (
     !Number.isFinite(aspect) ||
     aspect <= 0 ||
+    (viewAspect !== undefined &&
+      (!Number.isFinite(viewAspect) || viewAspect <= 0)) ||
     box.length !== 4 ||
     !box.every(Number.isFinite)
   )
@@ -141,13 +173,19 @@ export function reviewLayout(box: number[], aspect: number, scene: boolean) {
   const width = 960,
     height = Math.round(width / aspect);
   if (height < 1 || !Number.isSafeInteger(height)) return;
-  const crop = animalRegion(box, width, height);
-  const region = (!scene && crop) || { left: 0, top: 0, width, height };
+  const crop =
+    viewAspect === undefined
+      ? animalRegion(box, width, height)
+      : reviewWindow(box, width, height, viewAspect, scene);
+  const region =
+    (viewAspect !== undefined || !scene) && crop
+      ? crop
+      : { left: 0, top: 0, width, height };
   const [l, t, r, b] = box;
-  const left = Math.max(l, region.left),
-    top = Math.max(t, region.top);
-  const right = Math.min(r, region.left + region.width),
-    bottom = Math.min(b, region.top + region.height);
+  const left = Math.max(0, l, region.left),
+    top = Math.max(0, t, region.top);
+  const right = Math.min(width, r, region.left + region.width),
+    bottom = Math.min(height, b, region.top + region.height);
   if (right - left < 3 || bottom - top < 3) return;
   function frame(x: number, y: number, w: number, h: number) {
     const pct = (v: number): `${number}%` => `${v * 100}%`;
@@ -162,6 +200,6 @@ export function reviewLayout(box: number[], aspect: number, scene: boolean) {
     aspect: region.width / region.height,
     photo: frame(0, 0, width, height),
     outline: frame(left, top, right - left, bottom - top),
-    canZoom: !!crop && (crop.width < width || crop.height < height),
+    canZoom: !!crop && (crop.width !== width || crop.height !== height),
   };
 }

@@ -1,6 +1,6 @@
 export function androidRelease(tag?: string) {
   const version =
-    tag && /^v\d+\.\d+\.\d+(?:-rc\.\d+)?$/.test(tag) ? tag : "v1.0.0-rc.9";
+    tag && /^v\d+\.\d+\.\d+(?:-rc\.\d+)?$/.test(tag) ? tag : "v1.0.0-rc.10";
   return (
     "https://github.com/BenGWeeks/niblie/releases/download/" +
     version +

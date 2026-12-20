@@ -59,10 +59,11 @@ chosen time zone.
 ### Review and summaries
 
 Open **AI Training** on the web or in the phone app.
-Identify just the animal shown in the photo. Switch to the full frame to see
-its outline or watch the video for context. A second pet in the video may have
-a separate suggestion. Swipe right to confirm the photo or left to reject the
-name. On a phone, tap **?** to bring the arrows back and tap an arrow instead
+Identify just the outlined animal in the photo. On a phone, each photo fills
+the same space as you swipe. Choose **Full frame** to see the whole scene or
+pinch to zoom in. Watch the clip for context. A second pet in the clip may
+have a separate suggestion. Swipe right to confirm the photo or left to reject
+the name. On a phone, tap **?** to bring the arrows back and tap an arrow instead
 of swiping. Tap the suggested name to see the visual match score. Choose
 **Different pet** to pick from profile photos, or **Skip** to move on.
 Older moments with no saved review photo use an explicit whole-clip review.
