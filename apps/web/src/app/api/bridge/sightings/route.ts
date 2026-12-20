@@ -155,7 +155,7 @@ export async function GET(request: Request) {
         throw new HttpError(409, "Live video unavailable.");
       const signal = AbortSignal.any([
         request.signal,
-        AbortSignal.timeout(32000),
+        AbortSignal.timeout(36000),
       ]);
       const source = await cameraSource(connection, entity, signal);
       if (!source.streaming || source.recorded)

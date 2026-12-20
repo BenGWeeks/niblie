@@ -262,7 +262,7 @@ export async function videoBatch(
   deviceId: string,
   after: number,
   request: RequestBridge,
-  signal: AbortSignal = AbortSignal.timeout(35000),
+  signal: AbortSignal = AbortSignal.timeout(39000),
 ): Promise<CaptureBatch | undefined> {
   const response = await request(
     path +
@@ -330,7 +330,7 @@ async function snapshotBatch(
 }
 
 // Snapshot batches cover the wait for a complete live segment. Keep at
-// most three, and discard any that overlap the returned video.
+// most four, and discard any that may overlap the returned video.
 export async function streamOrSnapshots(
   deviceId: string,
   after: number,
@@ -345,12 +345,15 @@ export async function streamOrSnapshots(
     deviceId,
     after,
     request,
-    AbortSignal.any([stop.signal, AbortSignal.timeout(35000)]),
+    AbortSignal.any([stop.signal, AbortSignal.timeout(39000)]),
   )
     .then((batch) => {
       if (!batch) throw Error("No complete video segment.");
       return [
-        ...snapshots.filter((snapshot) => snapshot.endedAt <= batch.startedAt),
+        // The server rejects HA clock skew beyond two seconds.
+        ...snapshots.filter(
+          (snapshot) => +snapshot.endedAt + 2000 <= +batch.startedAt,
+        ),
         batch,
       ];
     })
@@ -368,11 +371,12 @@ export async function streamOrSnapshots(
         batch = await snapshotBatch(deviceId, request, active, stop.signal);
       } catch (error) {
         if (!snapshots.length) throw error;
-        break;
+        // A failing still-image endpoint need not mean a failed stream.
+        return live.catch(() => snapshots);
       }
       if (!batch || !active() || stop.signal.aborted) return;
       snapshots.push(batch);
-    } while (!unavailable && snapshots.length < 3);
+    } while (!unavailable && snapshots.length < 4);
     return snapshots;
   };
   try {
@@ -431,6 +435,10 @@ async function capture(
           "Live camera video unavailable. Using snapshots temporarily.",
         );
       }
+      // Bound the queue to one capture result while the preceding result
+      // drains. Subsequent captures can overlap processing an entire batch.
+      await processing;
+      if (!active()) return;
       for (const {
         startedAt,
         endedAt,
@@ -442,29 +450,30 @@ async function capture(
         nextCheck = movie
           ? +endedAt + Math.min(8000, (+endedAt - +startedAt) * 0.7)
           : 0;
-        await processing;
-        if (!active()) return;
         // Allow HA's recorder to commit the final transitions in the window.
         // Keep collecting the next batch concurrently with this delay.
-        processing = (async () => {
-          if (motionAllowed)
-            await Bun.sleep(Math.max(0, +endedAt + 5500 - Date.now()));
-          if (!active()) return;
-          await checkFrames(
-            deviceId,
-            startedAt,
-            frames,
-            request,
-            motionAllowed ? async () => [] : encode,
-            undefined,
-            motionAllowed,
-            endedAt,
-            undefined,
-            movie,
-          );
-        })().catch(() => {
-          console.error("Animal detection or sighting storage unavailable.");
-        });
+        processing = processing
+          .then(async () => {
+            if (!active()) return;
+            if (motionAllowed)
+              await Bun.sleep(Math.max(0, +endedAt + 5500 - Date.now()));
+            if (!active()) return;
+            await checkFrames(
+              deviceId,
+              startedAt,
+              frames,
+              request,
+              motionAllowed ? async () => [] : encode,
+              undefined,
+              motionAllowed,
+              endedAt,
+              undefined,
+              movie,
+            );
+          })
+          .catch(() => {
+            console.error("Animal detection or sighting storage unavailable.");
+          });
       }
     }
   } finally {

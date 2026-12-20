@@ -241,7 +241,10 @@ test("use only complete, timely local video segments after consent, in order", (
   });
   expect(
     nextSegment(
-      media.replace("7.998", "2").replace("8.020", "3"),
+      media
+        .replace("7.998", "2")
+        .replace("8.020", "3")
+        .replace(/^#EXT-X-PART:.*$/gm, ""),
       start,
       start + 17000,
     ),
@@ -283,7 +286,7 @@ test("the bridge uses the configured HA origin and keeps temporary streaming pat
   const prefix = "/api/hls/" + "a".repeat(32) + "/";
   const sent: string[] = [];
   const downloads: string[] = [];
-  let mode: "ok" | "invalid" | "redirect" | "skew" = "ok";
+  let mode: "ok" | "invalid" | "redirect" | "skew" | "warming" = "ok";
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -297,6 +300,13 @@ test("the bridge uses the configured HA origin and keeps temporary streaming pat
         case "master_playlist.m3u8":
           return new Response("#EXTM3U\nplaylist.m3u8");
         case "playlist.m3u8":
+          if (mode === "warming") {
+            mode = "ok";
+            return new Response(
+              '#EXTM3U\n#EXT-X-PART:DURATION=1.1,URI="./segment/0.0.m4s"',
+              { headers: { Date: new Date().toUTCString() } },
+            );
+          }
           return new Response(
             [
               "#EXTM3U",
@@ -353,12 +363,13 @@ test("the bridge uses the configured HA origin and keeps temporary streaming pat
       },
     },
   });
-  const read = (after = start) =>
+  const read = (after = start, wait = false) =>
     cameraVideo(
       { url: server.url.origin, token: "test" },
       "camera.fixture",
       after,
-      AbortSignal.timeout(3000),
+      AbortSignal.timeout(4500),
+      wait,
     );
   try {
     const video = await read();
@@ -384,6 +395,14 @@ test("the bridge uses the configured HA origin and keeps temporary streaming pat
     mode = "redirect";
     await expect(read()).rejects.toThrow();
     expect(downloads).not.toContain("/unexpected");
+    mode = "warming";
+    sent.length = 0;
+    downloads.length = 0;
+    expect(await read(start, true)).toEqual(video);
+    expect(sent).toEqual(["auth", "camera/stream"]);
+    expect(
+      downloads.filter((name) => name === prefix + "playlist.m3u8"),
+    ).toHaveLength(2);
   } finally {
     server.stop(true);
   }

@@ -95,6 +95,7 @@ export function nextSegment(playlist: string, after: number, now = Date.now()) {
     )
       throw unavailable();
     const duration = Math.round(seconds * 1000);
+    supported = true;
     // A shortened segment during start-up can't satisfy the detector's
     // sample count. A later segment on the same playlist may still work.
     if (duration < 4000) {
@@ -102,7 +103,6 @@ export function nextSegment(playlist: string, after: number, now = Date.now()) {
       seconds = NaN;
       continue;
     }
-    supported = true;
     if (
       start >= after &&
       start >= now - 30000 &&
@@ -163,7 +163,7 @@ export async function cameraVideo(
 ) {
   const origin = homeAssistantUrl(connection.url);
   const id = cameraEntity.parse(entity);
-  const signal = AbortSignal.any([request, AbortSignal.timeout(30000)]);
+  const signal = AbortSignal.any([request, AbortSignal.timeout(34000)]);
   const path = await openStream(origin, connection.token, id, signal);
   const base = new URL(path, origin);
   const manifest = (await read(base, 131072, signal)).toString("utf8");
