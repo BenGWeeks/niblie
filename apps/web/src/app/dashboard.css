@@ -57,6 +57,38 @@
   text-underline-offset: 4px;
   text-decoration-color: #b6cec2;
 }
+.personal-settings a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+}
+.personal-settings a:hover {
+  text-decoration: underline;
+}
+.settings-version {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}
+.settings-version dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
 .settings-grid [id]:focus {
   outline-offset: 2px;
 }

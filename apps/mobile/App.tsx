@@ -1,4 +1,5 @@
 import { authError } from "../web/src/lib/language";
+import type { Household } from "../web/src/lib/types";
 import { LanguagePicker, useTranslate } from "./src/language";
 import { useEffect, useState, type ReactNode } from "react";
 import { StatusBar } from "expo-status-bar";
@@ -446,11 +447,8 @@ function Membership({
   const tr = useTranslate();
 
   const authClient = getAuthClient();
-  const { data, error, loading, refresh } = useResource<{
-    id: string;
-    name: string;
-    role: string;
-  }>("/api/v1/household");
+  const { data, error, loading, refresh } =
+    useResource<Household>("/api/v1/household");
   const { refetch, data: session } = authClient.useSession();
   useLocalPhoneChecks(
     session && data

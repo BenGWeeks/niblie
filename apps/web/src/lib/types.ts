@@ -84,7 +84,13 @@ export type Recording = {
   reviewed: boolean;
   identityReviewedAt?: string | null;
 };
-export type Household = { id: string; name: string; role: string };
+export type Household = {
+  id: string;
+  name: string;
+  role: string;
+  // Older servers and the offline demo do not report a build.
+  serverVersion?: string;
+};
 
 export function confirmedAnimalIds(
   recording: Pick<Recording, "petIds" | "petId">,

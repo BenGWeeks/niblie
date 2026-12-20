@@ -29,6 +29,8 @@ import { Navigation, tabs, type Tab } from "./navigation";
 import { DaySection } from "./DaySection";
 import { dayPath } from "./day-activity";
 import { ServerSettings } from "./ServerSettings";
+import { VersionInfo } from "./VersionInfo";
+import type { Household } from "../../web/src/lib/types";
 import { validDay } from "./calendar";
 
 export function Dashboard({
@@ -39,7 +41,7 @@ export function Dashboard({
   signOut,
 }: {
   view: Tab;
-  home: { name: string; role: string };
+  home: Household;
   onRefresh: () => Promise<void>;
   onOpenCamera: (device: Device) => void;
   signOut: ReactNode;
@@ -361,6 +363,7 @@ export function Dashboard({
           <>
             <View style={ui.card}>
               <LanguagePicker />
+              <VersionInfo serverVersion={home.serverVersion} />
             </View>
             <View style={ui.card}>
               <Text style={ui.title}>{home.name}</Text>
