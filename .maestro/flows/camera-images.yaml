@@ -1,0 +1,20 @@
+# Start signed in on Devices with a working Home Assistant camera in view.
+# maestro test -e APP_ID=org.niblie.app .maestro/flows/camera-images.yaml
+appId: ${APP_ID}
+---
+- setOrientation: PORTRAIT
+- tapOn:
+    text: "Open snapshot for .*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Live images .*"
+    timeout: 20000
+- assertNotVisible: "AI Training"
+- setOrientation: LANDSCAPE_RIGHT
+- assertVisible: "Close camera .*"
+- assertVisible: "Live images .*"
+- setOrientation: PORTRAIT
+- assertVisible: "Live images .*"
+- tapOn: "Close"
+- assertVisible: "Open snapshot for .*"
+- assertVisible: "AI Training"

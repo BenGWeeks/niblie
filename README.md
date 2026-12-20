@@ -224,7 +224,7 @@ In **Devices**, cameras show muted previews on their cards. **Live** means video
 **Live images** means a Home Assistant camera refreshes its image about every
 two seconds. If video fails and only a snapshot is available, the card says
 **Still image**. Previews pause when you scroll them out of view, open a
-camera or leave the app.
+camera or leave the app. [See both kinds of preview on the Devices screen](docs/screenshots/android-camera-previews.png).
 
 Tap a preview and turn your phone sideways for full-screen viewing.
 Turn it upright to bring back the camera name and controls.
