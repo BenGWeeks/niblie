@@ -583,6 +583,15 @@ h1 em svg {
   margin: 22px auto 35px;
   max-width: 64ch;
 }
+.verify-download {
+  display: inline-block;
+  margin: 12px auto 0;
+  padding: 12px;
+  font-size: 0.94rem;
+  color: var(--green-dark);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .downloads {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

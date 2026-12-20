@@ -34,6 +34,13 @@ for (const [lang, pageName] of Object.entries(pages)) {
     await expect(
       page.locator(".downloads a[href^='https://testflight.apple.com/']"),
     ).toHaveCount(1);
+    const download = await page
+      .locator(".downloads a[href$='.apk']")
+      .getAttribute("href");
+    await expect(page.locator(".verify-download")).toHaveAttribute(
+      "href",
+      download!.replace("/download/", "/tag/").replace("/Niblie.apk", ""),
+    );
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const [panel, picture] of Object.entries(tour)) {
