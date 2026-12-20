@@ -114,8 +114,24 @@ export async function PUT(
             isNull(deviceFoods.endsAt),
           ),
         );
-      if (data.foodId)
+      if (data.foodId) {
+        const [portion] = await tx
+          .select({ id: portionCalibrations.id })
+          .from(portionCalibrations)
+          .where(
+            and(
+              eq(portionCalibrations.householdId, ctx.householdId),
+              eq(portionCalibrations.deviceId, id),
+              eq(portionCalibrations.foodId, data.foodId),
+            ),
+          )
+          .orderBy(
+            desc(portionCalibrations.createdAt),
+            desc(portionCalibrations.id),
+          )
+          .limit(1);
         await tx.insert(deviceFoods).values({
+          portionCalibrationId: portion?.id ?? null,
           id: crypto.randomUUID(),
           householdId: ctx.householdId,
           deviceId: id,
@@ -125,6 +141,7 @@ export async function PUT(
           endsAt: null,
           addedBy: ctx.user.id,
         });
+      }
     });
     return Response.json({ saved: true });
   } catch (e) {

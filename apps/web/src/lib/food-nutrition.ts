@@ -30,6 +30,19 @@ export const nutritionInput = z
   })
   .strict();
 export type FoodNutrition = z.infer<typeof nutritionInput>;
+// An unreadable field in a packaging scan is not a request to erase a
+// previously reviewed value. An explicit zero is a legitimate measurement.
+export function mergeNutrition(saved: FoodNutrition, draft?: FoodNutrition) {
+  return {
+    ...saved,
+    ...Object.fromEntries(
+      Object.entries(draft ?? {}).filter(
+        ([, v]) => v != null && (typeof v !== "string" || v.trim().length > 0),
+      ),
+    ),
+  } as FoodNutrition;
+}
+
 export const nutrientFields = [
   ["proteinPercent", "Protein", "%"],
   ["fatPercent", "Fat", "%"],

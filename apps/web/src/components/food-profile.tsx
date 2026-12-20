@@ -19,7 +19,11 @@ import {
   Wheat,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import { nutrientFields, type FoodNutrition } from "@/lib/food-nutrition";
+import {
+  mergeNutrition,
+  nutrientFields,
+  type FoodNutrition,
+} from "@/lib/food-nutrition";
 import type { Food, FoodPhoto } from "@/lib/food-types";
 type Profile = { food: Food; photos: FoodPhoto[]; canEdit: boolean };
 async function read(url: string) {
@@ -72,7 +76,7 @@ export function FoodProfile({ id }: { id: string }) {
   const { food, photos, canEdit } = data,
     front = photos.find((p) => p.role === "front"),
     nutrition = food.nutrition ?? {},
-    values = draft?.nutrition ?? nutrition;
+    values = mergeNutrition(nutrition, draft?.nutrition);
   const searchUrl = `https://www.google.com/search?q=${encodeURIComponent([food.brand, food.name, food.flavour, "pet food nutrition analytical constituents"].filter(Boolean).join(" "))}`;
   return (
     <div className="animal-profile food-profile">
@@ -421,7 +425,7 @@ export function FoodProfile({ id }: { id: string }) {
                 Food name
                 <input
                   name="name"
-                  defaultValue={draft?.name || food.name}
+                  defaultValue={draft?.name?.trim() || food.name}
                   maxLength={100}
                   required
                 />
@@ -430,7 +434,7 @@ export function FoodProfile({ id }: { id: string }) {
                 Brand
                 <input
                   name="brand"
-                  defaultValue={draft?.brand ?? food.brand ?? ""}
+                  defaultValue={draft?.brand?.trim() || food.brand || ""}
                   maxLength={100}
                 />
               </label>
@@ -438,7 +442,7 @@ export function FoodProfile({ id }: { id: string }) {
                 Flavour
                 <input
                   name="flavour"
-                  defaultValue={draft?.flavour ?? food.flavour ?? ""}
+                  defaultValue={draft?.flavour?.trim() || food.flavour || ""}
                   maxLength={120}
                 />
               </label>
