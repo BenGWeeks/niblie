@@ -446,9 +446,6 @@ function ReviewCard({
 
   const { width, height, fontScale } = useWindowDimensions();
   const [ready, setReady] = useState(false);
-  const [photoAspect, setPhotoAspect] = useState(16 / 9);
-  const [area, setArea] = useState({ width: 0, height: 0 });
-  const visibleWidth = Math.min(area.width, area.height * photoAspect);
   const [zoomed, setZoomed] = useState(false);
   const [videoAspect, setVideoAspect] = useState(4 / 3);
   const [editing, setEditing] = useState(false),
@@ -627,14 +624,11 @@ function ReviewCard({
           .join(" · ")}
       />
     ) : null;
+  // Let large text wrap with the scrollable controls so it can't move the
+  // photo between cards or push the controls off the bottom of the screen.
+  const scrollQuestion = wide || fontScale > 1.24 || (playing && height < 610);
   const needsScroll =
-    !!error ||
-    playing ||
-    editing ||
-    !target ||
-    wide ||
-    fontScale > 1.24 ||
-    height < 610;
+    !!error || playing || editing || !target || scrollQuestion || height < 610;
   return (
     <View
       style={{
@@ -643,7 +637,7 @@ function ReviewCard({
         gap: wide ? 14 : 0,
       }}
     >
-      {!wide && (!playing || (height >= 610 && fontScale <= 1.24)) && question}
+      {!scrollQuestion && question}
       {!wide && !immersive && !editing && (
         <Text
           numberOfLines={1}
@@ -668,37 +662,22 @@ function ReviewCard({
                   minHeight: 145,
                   flexShrink: 1,
                 }),
-            alignItems: "center",
-            justifyContent: "center",
             overflow: "hidden",
           }}
           pointerEvents={playing ? "none" : "auto"}
-          onLayout={({ nativeEvent: { layout } }) => {
-            if (layout.width && layout.height)
-              setArea({ width: layout.width, height: layout.height });
-          }}
         >
-          <View
-            style={
-              visibleWidth
-                ? { width: visibleWidth, height: visibleWidth / photoAspect }
-                : { width: "100%", height: "100%" }
-            }
-          >
-            <ReviewPhoto
-              id={clip.id}
-              target={target.key}
-              box={target.preview.box}
-              guide={editing || playing ? 0 : guide}
-              at={frameTime(target.preview, clip.durationSeconds)}
-              onReady={setReady}
-              onAspect={setPhotoAspect}
-              play={watchClip}
-              locked={playing || busy || editing || !confirmable}
-              save={save}
-              reload={() => void onSaved()}
-            />
-          </View>
+          <ReviewPhoto
+            id={clip.id}
+            target={target.key}
+            box={target.preview.box}
+            guide={editing || playing ? 0 : guide}
+            at={frameTime(target.preview, clip.durationSeconds)}
+            onReady={setReady}
+            play={watchClip}
+            locked={playing || busy || editing || !confirmable}
+            save={save}
+            reload={() => void onSaved()}
+          />
         </View>
       )}
       {(playing || !target) && (
@@ -749,8 +728,7 @@ function ReviewCard({
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
         >
-          {(wide || (playing && (height < 610 || fontScale > 1.24))) &&
-            question}
+          {scrollQuestion && question}
           {controls}
           {(!target || playing) && (
             <>

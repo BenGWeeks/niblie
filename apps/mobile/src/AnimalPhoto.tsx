@@ -69,6 +69,10 @@ export function AnimalPhoto({
       </View>
     );
   if (!cookie) return <View style={style} />;
+  function loadFailed() {
+    setFailed(true);
+    onFailure?.();
+  }
   return (
     <Image
       source={{
@@ -81,14 +85,15 @@ export function AnimalPhoto({
       resizeMode={resizeMode}
       accessibilityLabel={label}
       onLoad={({ nativeEvent: { source } }) => {
-        if (source?.width > 0 && source?.height > 0)
-          onAspect?.(source.width / source.height);
+        if (onAspect) {
+          if (!(source?.width > 0 && source?.height > 0)) return loadFailed();
+          const aspect = source.width / source.height;
+          if (!Number.isFinite(aspect) || aspect <= 0) return loadFailed();
+          onAspect(aspect);
+        }
         onReady?.();
       }}
-      onError={() => {
-        setFailed(true);
-        onFailure?.();
-      }}
+      onError={loadFailed}
     />
   );
 }
