@@ -8,6 +8,7 @@ import {
   cameraSource,
   currentReplay,
 } from "@/lib/camera-signals";
+import { cameraVideo } from "@/lib/camera-stream";
 import { motionPresets } from "@/lib/recording-settings";
 import {
   devices,
@@ -65,7 +66,12 @@ export async function GET(request: Request) {
               return recorded || /_live_view$/.test(entity)
                 ? undefined
                 : { deviceId };
-            if (!source.recorded) return recorded ? undefined : { deviceId };
+            if (!source.recorded) {
+              if (recorded || /_live_view$/.test(entity)) return;
+              return source.streaming
+                ? { deviceId, video: true }
+                : { deviceId };
+            }
             const now = new Date();
             const [checked] = await db
               .update(devices)
@@ -137,6 +143,60 @@ export async function GET(request: Request) {
     }
     if (d.recordedPreview)
       throw new HttpError(409, "Recorded camera requires a new event.");
+    if (params.has("video")) {
+      const after = z.coerce
+        .number()
+        .int()
+        .safe()
+        .positive()
+        .parse(params.get("after"));
+      const entity = d.homeAssistantEntityId;
+      if (/_live_view$/.test(entity))
+        throw new HttpError(409, "Live video unavailable.");
+      const source = await cameraSource(connection, entity, request.signal);
+      if (!source.streaming || source.recorded)
+        throw new HttpError(409, "Live video unavailable.");
+      const segment = await cameraVideo(
+        connection,
+        entity,
+        Math.max(after, d.replayAfter?.getTime() ?? 0),
+        request.signal,
+      ).catch(() => {
+        throw new HttpError(502, "Camera video unavailable.");
+      });
+      if (!segment) return new Response(null, { status: 204, headers });
+      // Stream start-up can take several seconds. Recheck both the device
+      // and its capture window before passing any frames to the worker.
+      const [current] = await db
+        .select({ motion: devices.recordMotion, after: devices.replayAfter })
+        .from(devices)
+        .innerJoin(
+          homeAssistantConnections,
+          eq(devices.householdId, homeAssistantConnections.householdId),
+        )
+        .where(
+          and(
+            enabled,
+            eq(devices.id, d.id),
+            eq(devices.householdId, d.householdId),
+            eq(devices.homeAssistantEntityId, entity),
+            eq(devices.recordedPreview, false),
+          ),
+        );
+      if (!current || segment.start < (current.after?.getTime() ?? 0))
+        throw new HttpError(409, "Recording source changed.");
+      return new Response(new Uint8Array(segment.video), {
+        headers: {
+          ...headers,
+          "Content-Type": "video/mp4",
+          "X-Niblie-Start": String(segment.start),
+          "X-Niblie-Duration": String(segment.duration),
+          ...(d.recordMotion && current.motion
+            ? { "X-Niblie-Motion": "1" }
+            : {}),
+        },
+      });
+    }
     const response = await homeAssistantRequest(
       connection,
       "/api/camera_proxy/" + encodeURIComponent(d.homeAssistantEntityId),
@@ -220,6 +280,13 @@ export async function POST(request: Request) {
         after: devices.replayAfter,
       });
     if (!updated) throw new HttpError(404, "Camera not monitored.");
+    if (
+      !updated.recorded &&
+      updated.after &&
+      startedAt &&
+      Date.parse(startedAt) < +updated.after
+    )
+      throw new HttpError(409, "Camera recording preferences changed.");
     let recordedSignal;
     if (updated.recorded || replay) {
       if (!updated.recorded || !updated.entity || !replay || !startedAt)

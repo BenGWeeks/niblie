@@ -30,6 +30,14 @@ export async function replayFrames(response: Response) {
     await reader.cancel().catch(() => {});
   }
   if (!chunks.length) throw Error("Empty camera replay.");
+  return sampleFrames(Buffer.concat(chunks));
+}
+
+export const movieInput = ["-protocol_whitelist", "pipe", "-f", "mov"];
+
+// Decode sparse analysis frames independently of the movie we keep. The
+// decoder has no filesystem or network inputs and never processes audio.
+export async function sampleFrames(input: Buffer, movie = false) {
   const child = Bun.spawn(
     [
       "ffmpeg",
@@ -40,17 +48,17 @@ export async function replayFrames(response: Response) {
       "1",
       "-max_pixels",
       "20000000",
-      "-f",
-      "mpjpeg",
+      ...(movie ? movieInput : ["-f", "mpjpeg"]),
       "-i",
       "pipe:0",
       "-an",
       "-vf",
-      "select='not(mod(n,15))',scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2",
+      (movie ? "setpts=PTS-STARTPTS,fps=1" : "select='not(mod(n,15))'") +
+        ",scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2",
       "-fps_mode",
       "vfr",
       "-frames:v",
-      "10",
+      movie ? "12" : "10",
       "-threads",
       "1",
       "-c:v",
@@ -61,7 +69,7 @@ export async function replayFrames(response: Response) {
       "image2pipe",
       "pipe:1",
     ],
-    { stdin: Buffer.concat(chunks), stdout: "pipe", stderr: "ignore" },
+    { stdin: input, stdout: "pipe", stderr: "ignore" },
   );
   const timer = setTimeout(() => child.kill(), 15000);
   try {
@@ -88,6 +96,7 @@ export async function replayFrames(response: Response) {
 export type CameraWatch = {
   deviceId: string;
   recorded?: boolean;
+  video?: boolean;
   motion?: boolean;
   event?: { key: string; at: number };
 };

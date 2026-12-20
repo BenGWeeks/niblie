@@ -45,7 +45,8 @@ async function request(path: string, init?: RequestInit) {
   return fetch(new URL(path, origin), {
     ...init,
     headers: { Authorization: `Bearer ${token}`, ...init?.headers },
-    signal: AbortSignal.timeout(15000),
+    redirect: "error",
+    signal: AbortSignal.timeout(path.includes("&video=1&") ? 35000 : 15000),
   });
 }
 async function cycle(deviceId: string) {

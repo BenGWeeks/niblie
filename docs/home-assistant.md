@@ -59,10 +59,18 @@ editing each camera. This is off by default and works with the browser closed.
 
 Run the [local recognition service](recognition.md) and its worker
 (`bun services/recognition/worker.ts`) with FFmpeg, bridge access and shared
-recording storage. The worker checks batches of ten snapshots taken roughly
-one second apart. If it detects an animal, it saves a short silent clip for
-identification and review. Matched pets appear in daily activity. Brief visits
-between snapshots or while a camera is unavailable can be missed.
+recording storage. On cameras that expose a compatible live stream, the server
+requests short video segments from Home Assistant over the local network. The
+worker samples the video about once a second to look for activity. When a
+segment qualifies, it saves a silent clip using the original video frames.
+This can use more bandwidth, storage and processing time than snapshots.
+Temporary stream addresses stay on the server.
+
+For live cameras without a compatible stream the worker checks ten snapshots
+about one second apart and makes a silent preview from those images. If a
+stream fails, the worker uses snapshots temporarily and retries streaming.
+Previous snapshot previews keep their original frame rate. Very brief visits
+and activity during connection failures may be missed.
 
 For doorways, select **Include other motion** as well, or **All motion** under
 **Save moments** on the phone. This also saves movement such as people and

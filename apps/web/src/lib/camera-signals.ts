@@ -13,6 +13,7 @@ const metadata = z.object({
   sensors: z.array(z.string().max(255)).max(400),
   motionSensors: z.array(z.string().max(255)).max(400).default([]),
   recorded: z.boolean(),
+  streaming: z.boolean().default(false),
   latest: z.union([z.string().max(255), z.number(), z.null()]),
   activity: z.array(z.string().max(100)).max(10),
   category: z.string().max(50).nullish(),
@@ -23,6 +24,7 @@ export type CameraSource = {
   sensors: string[];
   motionSensors: string[];
   recorded: boolean;
+  streaming: boolean;
   event?: { key: string; at: number; kind: CameraKind };
 };
 export function sensorKind(id: string): CameraKind | undefined {
@@ -90,6 +92,7 @@ export function parseCameraSource(value: unknown): CameraSource {
     sensors,
     motionSensors,
     recorded: data.recorded || !!data.latest,
+    streaming: data.streaming && !data.recorded && !data.latest,
     event,
   };
 }
@@ -120,7 +123,7 @@ export async function cameraSource(
   signal?: AbortSignal,
 ) {
   const id = cameraEntity.parse(entity);
-  const template = `{% set cam = '${id}' %}{% set dev = device_id(cam) %}{% set ids = device_entities(dev) if dev else [] %}{% set actions = expand(ids)|selectattr('entity_id','search','^sensor[.].*_last_activity$')|list %}{% set log = actions[0].entity_id if actions|length == 1 else none %}{{ {'sensors': ids|select('match','^binary_sensor[.]')|list, 'motionSensors': expand(ids)|selectattr('entity_id','match','^binary_sensor[.]')|selectattr('attributes.device_class','defined')|selectattr('attributes.device_class','eq','motion')|map(attribute='entity_id')|list, 'recorded': ('last_video_id' in states[cam].attributes if has_value(cam) else false), 'latest': state_attr(cam,'last_video_id'), 'activity':actions|map(attribute='state')|list,'category':state_attr(log,'category') if log else none,'status':state_attr(log,'recording_status') if log else none} | to_json }}`;
+  const template = `{% set cam = '${id}' %}{% set dev = device_id(cam) %}{% set ids = device_entities(dev) if dev else [] %}{% set actions = expand(ids)|selectattr('entity_id','search','^sensor[.].*_last_activity$')|list %}{% set log = actions[0].entity_id if actions|length == 1 else none %}{{ {'sensors': ids|select('match','^binary_sensor[.]')|list, 'motionSensors': expand(ids)|selectattr('entity_id','match','^binary_sensor[.]')|selectattr('attributes.device_class','defined')|selectattr('attributes.device_class','eq','motion')|map(attribute='entity_id')|list, 'streaming': (state_attr(cam,'supported_features')|int(0)|bitwise_and(2)) == 2, 'recorded': ('last_video_id' in states[cam].attributes if has_value(cam) else false), 'latest': state_attr(cam,'last_video_id'), 'activity':actions|map(attribute='state')|list,'category':state_attr(log,'category') if log else none,'status':state_attr(log,'recording_status') if log else none} | to_json }}`;
   const res = await homeAssistantRequest(
     connection,
     "/api/template",
