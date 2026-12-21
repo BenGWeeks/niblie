@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { androidDownload, defaultAndroidTag } from "../src/lib/install-links";
 
+const repo = "https://github.com/BenGWeeks/niblie";
 const pages = { en: "index", fr: "fr", es: "es", hu: "hu" };
 const tour = { activity: "day", training: "training", health: "health" };
 
@@ -27,20 +29,27 @@ for (const [lang, pageName] of Object.entries(pages)) {
       "lang",
       lang,
     );
-    await expect(page.locator(".downloads a[href$='.apk']")).toHaveAttribute(
-      "href",
-      /^https:\/\/github\.com\/BenGWeeks\/niblie\/releases\/download\/v[\d.]+(?:-rc\.\d+)?\/Niblie\.apk$/,
-    );
+    const download = page.locator(".downloads a[href$='.apk']");
+    await expect(download).toHaveAttribute("href", androidDownload);
+    const label = defaultAndroidTag.slice(1).replace("-rc.", " RC");
+    const badge = await download.locator("small").innerText();
+    expect(badge.split("·").pop()?.trim()).toBe(label);
     await expect(
       page.locator(".downloads a[href^='https://testflight.apple.com/']"),
     ).toHaveCount(1);
-    const download = await page
-      .locator(".downloads a[href$='.apk']")
-      .getAttribute("href");
     await expect(page.locator(".verify-download")).toHaveAttribute(
       "href",
-      download!.replace("/download/", "/tag/").replace("/Niblie.apk", ""),
+      `${repo}/releases/tag/${defaultAndroidTag}`,
     );
+    for (const path of [
+      `tree/${defaultAndroidTag}#start-locally`,
+      `blob/${defaultAndroidTag}/docs/recognition.md`,
+      `blob/${defaultAndroidTag}/docs/home-assistant.md`,
+      `blob/${defaultAndroidTag}/docs/local-feeding.md`,
+      `blob/${defaultAndroidTag}/LICENSE`,
+    ]) {
+      await expect(page.locator(`a[href="${repo}/${path}"]`)).toHaveCount(1);
+    }
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const [panel, picture] of Object.entries(tour)) {
