@@ -60,7 +60,7 @@ def refresh(root, now):
                (id, household_id, device_id, pet_id, pet_ids, animal_review,
                 filename, started_at, duration_seconds, source, reviewed)
                VALUES (?, ?, 'demo-station', 'demo-cat-2', '["demo-cat-2"]',
-                       'animals', ?, ?, 10, 'manual', 1)
+                       'animals', ?, ?, 10, 'synthetic', 0)
                ON CONFLICT(id) DO UPDATE SET started_at=excluded.started_at""",
             [(key, home, CLIP, stamp) for key, stamp in events.items()],
         )
