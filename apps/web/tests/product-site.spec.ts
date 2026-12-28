@@ -20,6 +20,9 @@ for (const [lang, pageName] of Object.entries(pages)) {
       resolve(__dirname, "../../../site", pageName + ".html"),
     );
     await page.goto(file.href + "#tour");
+    await expect(page.locator("#gateway li")).toHaveCount(3);
+    await expect(page.locator("#gateway")).toContainText("Frigate");
+    await expect(page.locator("#gateway")).toContainText("Home Assistant");
     const menu = page.locator(".language");
     await expect(page.locator("html")).toHaveAttribute(
       "lang",
@@ -42,6 +45,8 @@ for (const [lang, pageName] of Object.entries(pages)) {
       `${repo}/releases/tag/${defaultAndroidTag}`,
     );
     for (const path of [
+      "blob/main/docs/gateway.md",
+      `blob/${defaultAndroidTag}/docs/bridge.md`,
       `tree/${defaultAndroidTag}#start-locally`,
       `blob/${defaultAndroidTag}/docs/recognition.md`,
       `blob/${defaultAndroidTag}/docs/home-assistant.md`,

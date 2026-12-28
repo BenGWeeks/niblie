@@ -507,7 +507,7 @@
             </p>
             <a
               class="text-link"
-              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.11/docs/recognition.md"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/docs/recognition.md"
               >How recognition works
               <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
             ></a>
@@ -533,6 +533,30 @@
           Integrations
         </p>
         <h2 id="connections-title">Make use of the kit you own.</h2>
+        <div class="gateway" id="gateway">
+          <h3>Set up your Niblie gateway</h3>
+          <ol>
+            <li>
+              Run the gateway on your home server, create the owner account and
+              open its HTTPS address. Enter that same address in the mobile app.
+            </li>
+            <li>
+              Cameras are optional. For Frigate, first check the camera in Home
+              Assistant. Niblie uses Home Assistant camera entities and does not
+              import the Frigate archive.
+            </li>
+            <li>
+              In Settings → Household, connect Home Assistant. Choose a camera
+              and check its preview. For recordings, set up the worker and
+              enable Save animal sightings for each camera.
+            </li>
+          </ol>
+          <a
+            class="text-link"
+            href="https://github.com/BenGWeeks/niblie/blob/main/docs/gateway.md"
+            >Home server guide (English)</a
+          >
+        </div>
         <div class="connect-grid">
           <article>
             <svg class="icon" aria-hidden="true"><use href="#photo"></use></svg>
@@ -545,14 +569,14 @@
             <p>Camera features and cloud requirements vary by manufacturer.</p>
             <a
               class="text-link"
-              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.11/docs/home-assistant.md"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/docs/home-assistant.md"
               >Connect cameras
               <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
             ></a>
           </article>
           <article>
             <svg class="icon" aria-hidden="true"><use href="#bowl"></use></svg>
-            <h3>PETLIBRO feeders</h3>
+            <h3>Optional PETLIBRO feeders</h3>
             <p>
               Watch a supported camera feeder through a local bridge. Keep a
               food profile and weigh and count a sample to estimate grams per
@@ -562,12 +586,17 @@
               <strong>In development</strong> · Estimating how much each pet ate
               from before-and-after views of each bowl.
             </p>
-            <a
-              class="text-link"
-              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.11/docs/local-feeding.md"
-              >Check feeder support
-              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
-            ></a>
+            <div class="feeder-guides">
+              <a
+                class="text-link"
+                href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/docs/bridge.md"
+                >PLAF203 camera bridge</a
+              ><a
+                class="text-link"
+                href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/docs/local-feeding.md"
+                >PLAF103 manual feeding pilot</a
+              >
+            </div>
           </article>
         </div>
       </section>
@@ -585,7 +614,7 @@
           </p>
           <div class="downloads">
             <a
-              href="https://github.com/BenGWeeks/niblie/tree/v1.0.0-rc.11#start-locally"
+              href="https://github.com/BenGWeeks/niblie/tree/v1.0.0-rc.12#start-locally"
             >
               <svg class="icon" aria-hidden="true">
                 <use href="#branch"></use>
@@ -597,14 +626,14 @@
               <svg class="icon" aria-hidden="true"><use href="#out"></use></svg>
             </a>
             <a
-              href="https://github.com/BenGWeeks/niblie/releases/download/v1.0.0-rc.11/Niblie.apk"
+              href="https://github.com/BenGWeeks/niblie/releases/download/v1.0.0-rc.12/Niblie.apk"
             >
               <svg class="icon" aria-hidden="true">
                 <use href="#download"></use>
               </svg>
               <span
                 ><strong>Download Android APK</strong
-                ><small>Signed prerelease · 1.0.0 RC11</small></span
+                ><small>Signed prerelease · 1.0.0 RC12</small></span
               >
               <svg class="icon" aria-hidden="true">
                 <use href="#arrow"></use>
@@ -621,7 +650,7 @@
           </div>
           <a
             class="verify-download"
-            href="https://github.com/BenGWeeks/niblie/releases/tag/v1.0.0-rc.11"
+            href="https://github.com/BenGWeeks/niblie/releases/tag/v1.0.0-rc.12"
             >Android release notes and SHA-256 checksum</a
           >
         </div>
@@ -637,7 +666,7 @@
       /></a>
       <p>
         Open source under the
-        <a href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.11/LICENSE"
+        <a href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/LICENSE"
           >MIT licence</a
         >.
       </p>
