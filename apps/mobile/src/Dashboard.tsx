@@ -373,9 +373,11 @@ export function Dashboard({
               </Text>
               <Text style={ui.link}>{tr("Two-factor authentication")}</Text>
               <Text style={ui.muted}>
-                {tr(
-                  "Required for everyone. Each member sets up their own authenticator before they can access this household.",
-                )}
+                {home.requireTwoFactor === false
+                  ? tr("Optional")
+                  : tr(
+                      "Required for everyone. Each member sets up their own authenticator before they can access this household.",
+                    )}
               </Text>
               <WebLink
                 title={tr("Household, sharing and food")}

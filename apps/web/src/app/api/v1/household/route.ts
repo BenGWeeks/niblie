@@ -1,3 +1,4 @@
+import { requiresTwoFactor } from "@/lib/two-factor-policy";
 import {
   apiError,
   household,
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
       name: await householdName(ctx.householdId),
       role: ctx.role,
       serverVersion: serverVersion(),
+      requireTwoFactor: requiresTwoFactor(),
     });
   } catch (e) {
     return apiError(e);

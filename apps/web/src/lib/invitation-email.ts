@@ -1,3 +1,4 @@
+import { requiresTwoFactor } from "./two-factor-policy";
 import nodemailer from "nodemailer";
 import { publicAppURL } from "./app-url";
 import { HttpError } from "./http-error";
@@ -21,6 +22,6 @@ export async function sendInvitationEmail({
     from: process.env.SMTP_FROM,
     to: email,
     subject: `Join ${organization.name} on Niblie`,
-    text: `You’ve been invited to ${organization.name} on Niblie.\n\nOpen this link and use the email address that received this invitation. Choose Set up family access if you’re new, or Sign in if you already have an account. You’ll need an authenticator app to join.\n${invitationUrl(id)}\n\nIf you weren’t expecting this invitation, you can ignore it.\n\nNiblie`,
+    text: `You’ve been invited to ${organization.name} on Niblie.\n\nOpen this link and use the email address that received this invitation. Choose Set up family access if you’re new, or Sign in if you already have an account.${requiresTwoFactor() ? " You’ll need an authenticator app to join." : ""}\n${invitationUrl(id)}\n\nIf you weren’t expecting this invitation, you can ignore it.\n\nNiblie`,
   });
 }

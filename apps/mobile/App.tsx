@@ -378,51 +378,8 @@ export default function App(props: AppProps) {
 }
 
 function ConnectedApp({ view = "home", children }: AppProps) {
-  const tr = useTranslate();
-
-  const authClient = getAuthClient();
-  const {
-    data: session,
-    isPending,
-    refetch,
-    isRefetching,
-    error,
-  } = authClient.useSession();
-  useEffect(() => {
-    if (!session || session.user.twoFactorEnabled) return;
-    const listener = AppState.addEventListener("change", (state) => {
-      if (state === "active") void refetch();
-    });
-    return () => listener.remove();
-  }, [session, refetch]);
+  const { data: session, isPending } = getAuthClient().useSession();
   if (!session) return <Login isPending={isPending} />;
-  if (!session.user.twoFactorEnabled)
-    return (
-      <Form>
-        <Text style={ui.title}>{tr("Set up your authenticator")}</Text>
-        <Text style={ui.muted}>
-          {tr(
-            "Sign in as {0} in your browser. Save the recovery codes and come back here to continue.",
-            session.user.email,
-          )}
-        </Text>
-        <WebLink title={tr("Open security setup")} path="/security" />
-        {!!error && (
-          <Text accessibilityRole="alert" style={ui.error}>
-            {tr("Couldn’t check your setup. Please try again.")}
-          </Text>
-        )}
-        <Action
-          primary
-          title={
-            isRefetching ? tr("Checking…") : tr("I’ve finished setup · refresh")
-          }
-          disabled={isRefetching}
-          onPress={() => void refetch()}
-        />
-        <SignOut />
-      </Form>
-    );
   const org =
     "activeOrganizationId" in session.session
       ? session.session.activeOrganizationId
@@ -449,9 +406,14 @@ function Membership({
   const authClient = getAuthClient();
   const { data, error, loading, refresh } =
     useResource<Household>("/api/v1/household");
-  const { refetch, data: session } = authClient.useSession();
+  const {
+    refetch,
+    data: session,
+    isRefetching,
+    error: sessionError,
+  } = authClient.useSession();
   useLocalPhoneChecks(
-    session && data
+    session && data && !error
       ? [session.user.id, session.session.id, data.id].join("/")
       : undefined,
   );
@@ -461,6 +423,41 @@ function Membership({
     });
     return () => listener.remove();
   }, [refresh]);
+  // The authenticated household endpoint enforces the gateway's policy, including on older servers.
+  if (
+    session &&
+    !session.user.twoFactorEnabled &&
+    error instanceof ApiError &&
+    error.status === 403
+  )
+    return (
+      <Form>
+        <Text style={ui.title}>{tr("Set up your authenticator")}</Text>
+        <Text style={ui.muted}>
+          {tr(
+            "Sign in as {0} in your browser. Save the recovery codes and come back here to continue.",
+            session.user.email,
+          )}
+        </Text>
+        <WebLink title={tr("Open security setup")} path="/security" />
+        {!!sessionError && (
+          <Text accessibilityRole="alert" style={ui.error}>
+            {tr("Couldn’t check your setup. Please try again.")}
+          </Text>
+        )}
+        <Action
+          primary
+          title={
+            loading || isRefetching
+              ? tr("Checking…")
+              : tr("I’ve finished setup · refresh")
+          }
+          disabled={loading || isRefetching}
+          onPress={() => void Promise.all([refetch(), refresh()])}
+        />
+        <SignOut />
+      </Form>
+    );
   if (!data) {
     if (!error)
       return (

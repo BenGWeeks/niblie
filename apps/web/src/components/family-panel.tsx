@@ -36,9 +36,11 @@ type Family = {
 };
 export function FamilyPanel({
   householdId,
+  requireTwoFactor = true,
   demo = false,
 }: {
   householdId?: string;
+  requireTwoFactor?: boolean;
   demo?: boolean;
 }) {
   const tr = useTranslate();
@@ -150,14 +152,16 @@ export function FamilyPanel({
       <h2>
         <Users size={20} /> {tr("Family & sharing")}
       </h2>
-      <p className="muted">
-        <strong>
-          {tr("Two-factor authentication is required for everyone.")}
-        </strong>{" "}
-        {tr(
-          "Each member uses their own password and authenticator. Anyone without an authenticator must set one up when they sign in before they can access the household.",
-        )}
-      </p>
+      {requireTwoFactor && (
+        <p className="muted">
+          <strong>
+            {tr("Two-factor authentication is required for everyone.")}
+          </strong>{" "}
+          {tr(
+            "Each member uses their own password and authenticator. Anyone without an authenticator must set one up when they sign in before they can access the household.",
+          )}
+        </p>
+      )}
       {error && (
         <p role="alert">
           {tr("Family details are unavailable.")}{" "}

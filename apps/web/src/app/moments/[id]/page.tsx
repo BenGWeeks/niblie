@@ -1,3 +1,4 @@
+import { requiresTwoFactor } from "@/lib/two-factor-policy";
 import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -19,7 +20,8 @@ export default async function Page({
   const next = encodeURIComponent(`/moments/${id}`),
     session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect(`/login?next=${next}`);
-  if (!session.user.twoFactorEnabled) redirect(`/security?next=${next}`);
+  if (requiresTwoFactor() && !session.user.twoFactorEnabled)
+    redirect(`/security?next=${next}`);
   return (
     <PrivateCache
       cacheKey={`${session.user.id}:${session.session.id}:${session.session.activeOrganizationId ?? ""}`}

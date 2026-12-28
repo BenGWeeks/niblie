@@ -246,6 +246,21 @@ Open `http://localhost:3000`, sign in, set up your authenticator and save the
 recovery codes. The site opens at sign-in for visitors. The separate `/demo`
 routes show sample data only.
 
+### Two-factor enrolment policy
+
+By default, every account must enrol before accessing a household. For an
+isolated server containing only synthetic data, set `NIBLIE_REQUIRE_2FA=false`
+in the web service environment and recreate that service. This applies to the
+entire server. Keep it unset on a real household server. Any other value
+requires enrolment. Never set this in the phone build.
+
+Sign-in, invitation checks, household membership and role checks still apply.
+Enrolled users still need their second factor. Other users can enrol under
+**Settings → Account security** or at `/security`. Removing the setting and
+recreating the web service restores mandatory enrolment on the next protected request.
+Use a mobile build containing the policy change. Older clients may still
+require setup locally. Physical feed confirmation retains its enrolment check.
+
 ### Install Niblie in Microsoft Edge
 
 In the Edge profile you use for your household, open Niblie at its HTTPS

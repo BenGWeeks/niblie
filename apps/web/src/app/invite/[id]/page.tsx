@@ -1,3 +1,4 @@
+import { requiresTwoFactor } from "@/lib/two-factor-policy";
 import { LanguagePicker } from "@/components/language";
 import { serverTranslator } from "@/lib/server-language";
 import Link from "next/link";
@@ -21,6 +22,7 @@ export default async function InvitationPage({
       <AcceptInvitation
         id={id}
         allowSignup={invitedRegistrationEnabled()}
+        requireTwoFactor={requiresTwoFactor()}
         links={phoneLinks()}
       />
     );
