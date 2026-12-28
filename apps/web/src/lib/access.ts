@@ -1,3 +1,4 @@
+import { requiresTwoFactor } from "./two-factor-policy";
 import { eq } from "drizzle-orm";
 import { auth } from "./auth";
 import { trustedWebOrigins } from "./app-url";
@@ -6,10 +7,10 @@ import { member, organization } from "./schema";
 
 import { HttpError } from "./http-error";
 export { HttpError } from "./http-error";
-export async function identity(headers: Headers, requireTwoFactor = true) {
+export async function identity(headers: Headers) {
   const session = await auth.api.getSession({ headers });
   if (!session) throw new HttpError(401, "Sign in to continue.");
-  if (requireTwoFactor && !session.user.twoFactorEnabled)
+  if (requiresTwoFactor() && !session.user.twoFactorEnabled)
     throw new HttpError(403, "Set up two-factor authentication first.");
   return session;
 }

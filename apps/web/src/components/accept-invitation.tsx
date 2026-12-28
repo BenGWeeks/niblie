@@ -13,8 +13,10 @@ import { Button } from "./ui/button";
 export function AcceptInvitation({
   id,
   allowSignup,
+  requireTwoFactor = true,
   links,
 }: {
+  requireTwoFactor?: boolean;
   links?: PhoneLinks;
   id: string;
   allowSignup: boolean;
@@ -38,7 +40,8 @@ export function AcceptInvitation({
         <p>
           {tr("Use the email address on your invitation.")}{" "}
           {allowSignup
-            ? tr(
+            ? requireTwoFactor &&
+              tr(
                 "If you’re new, choose your own password and set up your authenticator. You can finish here in your browser.",
               )
             : tr(
@@ -60,7 +63,7 @@ export function AcceptInvitation({
             </Button>
             <Link href={authLink("/login", next)}>{tr("Sign in")}</Link>
           </div>
-        ) : !session.user.twoFactorEnabled ? (
+        ) : requireTwoFactor && !session.user.twoFactorEnabled ? (
           <Button asChild>
             <Link href={authLink("/security", next)}>
               {tr("Set up two-factor authentication")}

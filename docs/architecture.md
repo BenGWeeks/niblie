@@ -1,6 +1,6 @@
 # Architecture
 
-The public Next.js service authenticates people, enforces TOTP enrollment and
+The public Next.js service authenticates people, enforces the server’s TOTP enrollment policy and
 household membership, and owns the versioned `/api/v1` contract. Each request
 checks membership server-side before returning any household data.
 React Native clients use the same API with cookies stored by Better Auth's
@@ -14,7 +14,7 @@ and household in one transaction. Browser and mobile requests cannot claim
 ownership of an empty installation. New accounts require a pending, unexpired
 invitation and the matching email address. Better Auth checks both at sign-up
 and before inserting the user. A separate authenticated join request checks
-two-factor setup and the invitation before granting membership. Clients use
+the server’s enrollment policy and the invitation before granting membership. Clients use
 Niblie’s family routes for membership changes.
 
 SQLite through Drizzle and libSQL stores accounts, households, memberships,

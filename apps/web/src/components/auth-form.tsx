@@ -15,11 +15,13 @@ import { Button } from "./ui/button";
 export function AuthForm({
   register = false,
   invitationId,
+  requireTwoFactor = true,
   links,
   next,
 }: {
   register?: boolean;
   invitationId?: string;
+  requireTwoFactor?: boolean;
   links?: PhoneLinks;
   next: string;
 }) {
@@ -65,7 +67,7 @@ export function AuthForm({
           throw new Error(
             authError(result.error, tr("Could not create account."), tr),
           );
-        router.push(authLink("/security", next));
+        router.push(requireTwoFactor ? authLink("/security", next) : next);
       } else {
         const result = await authClient.signIn.email({ email, password });
         if (result.error)
@@ -112,9 +114,11 @@ export function AuthForm({
               ? tr("Enter one of your saved recovery codes.")
               : tr("Enter the six-digit code from your authenticator app.")
             : register
-              ? tr(
-                  "Use your invited email address and choose a password. You’ll set up your authenticator next.",
-                )
+              ? !requireTwoFactor
+                ? tr("Use the email address on your invitation.")
+                : tr(
+                    "Use your invited email address and choose a password. You’ll set up your authenticator next.",
+                  )
               : tr("Sign in to see how everyone’s getting on.")}
         </p>
         <form onSubmit={submit}>
@@ -179,7 +183,9 @@ export function AuthForm({
               : secondFactor
                 ? tr("Verify & continue")
                 : register
-                  ? tr("Continue to security")
+                  ? requireTwoFactor
+                    ? tr("Continue to security")
+                    : tr("Set up family access")
                   : tr("Sign in")}
             <ArrowRight size={17} />
           </Button>

@@ -1,3 +1,4 @@
+import { requiresTwoFactor } from "@/lib/two-factor-policy";
 import { redirect } from "next/navigation";
 import { phoneLinks } from "@/lib/app-url";
 import { AuthForm } from "@/components/auth-form";
@@ -12,6 +13,7 @@ export default async function Register({
   if (!invitationId) redirect(next.startsWith("/invite/") ? next : "/login");
   return (
     <AuthForm
+      requireTwoFactor={requiresTwoFactor()}
       links={phoneLinks()}
       register
       invitationId={invitationId}

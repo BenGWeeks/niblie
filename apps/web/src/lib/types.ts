@@ -90,6 +90,7 @@ export type Household = {
   role: string;
   // Older servers and the offline demo do not report a build.
   serverVersion?: string;
+  requireTwoFactor?: boolean;
 };
 
 export function confirmedAnimalIds(

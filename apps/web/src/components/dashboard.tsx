@@ -554,8 +554,18 @@ export function Dashboard({
                         <ShieldCheck size={20} /> {tr("Account security")}
                       </h2>
                       <p className="muted">
-                        {tr(
-                          "Authenticator-app verification is required for access to your household. Keep your recovery codes somewhere safe.",
+                        {home?.requireTwoFactor === false ? (
+                          !session?.user.twoFactorEnabled ? (
+                            <a href="/security">
+                              {tr("Set up two-factor authentication")}
+                            </a>
+                          ) : (
+                            tr("Two-factor authentication")
+                          )
+                        ) : (
+                          tr(
+                            "Authenticator-app verification is required for access to your household. Keep your recovery codes somewhere safe.",
+                          )
                         )}
                       </p>
                       <Button
@@ -577,7 +587,11 @@ export function Dashboard({
                     </section>
                   </div>
                   <div className="settings-column">
-                    <FamilyPanel householdId={home?.id} demo={demo} />
+                    <FamilyPanel
+                      requireTwoFactor={home?.requireTwoFactor}
+                      householdId={home?.id}
+                      demo={demo}
+                    />
                     {!demo && home && (
                       <RecordingSettings
                         editable={["owner", "admin"].includes(home.role)}
