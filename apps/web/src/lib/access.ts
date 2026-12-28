@@ -1,4 +1,5 @@
-import { requiresTwoFactor } from "./two-factor-policy";
+import { checkAccess, selectMembership } from "./access-policy";
+export { requireEditor } from "./access-policy";
 import { eq } from "drizzle-orm";
 import { auth } from "./auth";
 import { trustedWebOrigins } from "./app-url";
@@ -9,9 +10,7 @@ import { HttpError } from "./http-error";
 export { HttpError } from "./http-error";
 export async function identity(headers: Headers) {
   const session = await auth.api.getSession({ headers });
-  if (!session) throw new HttpError(401, "Sign in to continue.");
-  if (requiresTwoFactor() && !session.user.twoFactorEnabled)
-    throw new HttpError(403, "Set up two-factor authentication first.");
+  checkAccess(session);
   return session;
 }
 export async function household(headers: Headers) {
@@ -21,31 +20,13 @@ export async function household(headers: Headers) {
     .from(member)
     .where(eq(member.userId, current.user.id));
   const selected = current.session.activeOrganizationId;
-  const membership = selected
-    ? memberships.find((m) => m.organizationId === selected)
-    : memberships[0];
-  if (!membership)
-    throw new HttpError(
-      409,
-      "Open the invitation from your family to join their household.",
-    );
+  const membership = selectMembership(memberships, selected);
   return {
     ...current,
     householdId: membership.organizationId,
     memberId: membership.id,
     role: membership.role,
   };
-}
-export function requireEditor(role: string) {
-  if (
-    !role
-      .split(",")
-      .some((r) => r === "owner" || r === "admin" || r === "editor")
-  )
-    throw new HttpError(
-      403,
-      "A household owner, admin or editor must make this change.",
-    );
 }
 export function requireAdmin(role: string) {
   if (!role.split(",").some((r) => r === "owner" || r === "admin"))

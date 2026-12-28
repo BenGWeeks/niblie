@@ -257,7 +257,7 @@ requires enrolment. Never set this in the phone build.
 Sign-in, invitation checks, household membership and role checks still apply.
 Enrolled users still need their second factor. Other users can enrol under
 **Settings → Account security** or at `/security`. Removing the setting and
-restarting restores mandatory enrolment on the next protected request.
+recreating the web service restores mandatory enrolment on the next protected request.
 Use a mobile build containing the policy change. Older clients may still
 require setup locally. Physical feed confirmation retains its enrolment check.
 

@@ -413,7 +413,7 @@ function Membership({
     error: sessionError,
   } = authClient.useSession();
   useLocalPhoneChecks(
-    session && data
+    session && data && !error
       ? [session.user.id, session.session.id, data.id].join("/")
       : undefined,
   );

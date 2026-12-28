@@ -556,11 +556,11 @@ export function Dashboard({
                       <p className="muted">
                         {home?.requireTwoFactor === false ? (
                           !session?.user.twoFactorEnabled ? (
-                            <a href="/security">
+                            <Link href="/security">
                               {tr("Set up two-factor authentication")}
-                            </a>
+                            </Link>
                           ) : (
-                            tr("Two-factor authentication")
+                            tr("Keep your recovery codes somewhere safe.")
                           )
                         ) : (
                           tr(
