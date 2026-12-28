@@ -14,7 +14,7 @@ cd niblie
 mkdir -p config data/recordings
 ```
 
-Give the image's node user write access to the data directory and its contents. The following setup is for **a new empty installation**. Run it from the repository root. Replace the example origin with your own HTTPS origin, without a path or trailing slash.
+The following setup is for **a new empty installation**. Run it from the repository root. Replace the example origin with your own HTTPS origin, without a path or trailing slash.
 
 ```sh
 (
@@ -33,9 +33,13 @@ Stop if the file already exists or generation fails. Keep this file private and 
 ## 2. Start the web service and create the owner
 
 ```sh
-docker compose up -d --build web
+docker compose build web
+docker compose run --rm --no-deps --user root --entrypoint chown web node:node /data /data/recordings
+docker compose up -d web
 docker compose logs --tail 30 web
 ```
+
+The one-off command grants the image’s node user ownership of the two new directories. Keep operator configuration outside Git. Only files ending in `.local.json` are ignored by default in the config directory.
 
 Wait for migrations and startup. Check for write permission errors if the service keeps restarting. Create the first owner once, replacing the example values. Enter a password when prompted.
 
@@ -56,10 +60,11 @@ Open the HTTPS address, sign in, enrol your authenticator and save the recovery 
 A working preview does not start a recorder. Use **Live only** until the household agrees to capture. For automatic animal sightings, follow [local recognition setup](recognition.md#run-locally). The web container alone does not run the recognition worker.
 
 - On the same host, install Bun, FFmpeg and the recognition dependencies. Configure the local recognition service and worker with a shared private RECOGNITION_TOKEN as described in that guide.
-- Give the worker the gateway's BRIDGE_INGEST_TOKEN from the private environment, set NIBLIE_API_URL to the loopback HTTP origin on port 3100, and set RECORDINGS_DIR to the absolute host path of data/recordings. The worker and web service need access to the same files. Keep the worker running under a supervisor.
+- Give the worker the gateway's BRIDGE_INGEST_TOKEN from the private environment, set NIBLIE_API_URL to the loopback HTTP origin on port 3100, and set RECORDINGS_DIR to the absolute host path of data/recordings. The worker and web service need access to the same files. Run the worker with the same numeric user ID as the web service (check with `docker compose exec web id -u`) or grant both users read/write access. The gateway resolves filenames under /data/recordings inside the container. Keep the worker running under a supervisor.
+- For a Home Assistant-only installation, leave RECORDER_CONFIG unset and omit the local recorder JSON. Set RECOGNITION_URL to the private inference endpoint and configure LOCAL_VISION_URL and LOCAL_VISION_MODEL for appearance checks. You can skip the PETLIBRO bridge.
 - Edit one camera and enable **Save animal sightings**. Allow time for activity, then check **Today** and play a new moment. Compatible streams yield silent clips. Other cameras can produce sampled previews. If the preview works but moments never arrive, check the worker, FFmpeg, shared folder permissions and clocks. Review [camera options and limitations](home-assistant.md#animal-sightings) and choose a retention period appropriate for your disk.
 
 ## 5. Choose a feeder only if needed
 
-- [PLAF203 camera bridge](bridge.md) provides read-only camera access. It is separate from the Home Assistant camera setup.
+- [PLAF203 camera bridge](bridge.md) provides read-only camera access. It is separate from the Home Assistant camera setup. The standalone guide uses port 1984. The Compose web service expects its private bridge on port 1985. Match the bridge listener and CAMERA_BRIDGE_URL before testing.
 - [PLAF103 manual feeding pilot](local-feeding.md) is camera-free and requires additional Home Assistant configuration. Dispensing is off by default. Connecting a camera does not enable it.

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -6,6 +7,15 @@ import { androidDownload, defaultAndroidTag } from "../src/lib/install-links";
 const repo = "https://github.com/BenGWeeks/niblie";
 const pages = { en: "index", fr: "fr", es: "es", hu: "hu" };
 const tour = { activity: "day", training: "training", health: "health" };
+
+test("gateway setup tracks the release linked by the website", () => {
+  const guide = readFileSync(
+    resolve(__dirname, "../../../docs/gateway.md"),
+    "utf8",
+  );
+  expect(guide).toContain(`/releases/tag/${defaultAndroidTag})`);
+  expect(guide).toContain(`git clone --branch ${defaultAndroidTag} `);
+});
 
 for (const [lang, pageName] of Object.entries(pages)) {
   test(`the public site works offline in ${lang}`, async ({ page }) => {
