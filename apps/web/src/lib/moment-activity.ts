@@ -46,3 +46,15 @@ export function needsIdentityReview(r: Recording) {
         r.animalReview !== "none"))
   );
 }
+
+export function needsTraining(r: Recording) {
+  return (
+    needsIdentityReview(r) ||
+    (!!r.identifyAnimal &&
+      r.recognition?.status === "uncertain" &&
+      !r.identityReviewedAt &&
+      !r.petId &&
+      !r.petIds?.length &&
+      r.animalReview === "unidentified")
+  );
+}

@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { needsIdentityReview } from "../../web/src/lib/moment-activity";
+import { needsTraining } from "../../web/src/lib/moment-activity";
 import { StatusBar } from "expo-status-bar";
 import { MomentPlayer, PlaybackMessage } from "./MomentPlayer";
 import { SuggestedPets, PetChoices } from "./TrainingPets";
@@ -166,7 +166,7 @@ export function Moments({
   const [review, setReview] = useState(false);
   const [open, setOpen] = useState<string>();
   const [limit, setLimit] = useState(12);
-  const queue = suggestions?.filter(needsIdentityReview);
+  const queue = suggestions?.filter(needsTraining);
   const total = waiting ?? queue?.length ?? 0;
   return (
     <>
@@ -599,11 +599,17 @@ function ReviewCard({
         />
       ) : (
         <>
-          <SuggestedPets pets={known} retry={evidence?.retry} />
+          {clip.identifyAnimal ? (
+            <Text style={ui.title}>{tr("Which animal is this?")}</Text>
+          ) : (
+            <SuggestedPets pets={known} retry={evidence?.retry} />
+          )}
           <Text style={ui.muted}>
-            {tr(
-              "There’s no saved close-up for this older guess. Check the clip to label the whole moment.",
-            )}
+            {clip.identifyAnimal
+              ? tr("Watch the full clip before labelling this moment.")
+              : tr(
+                  "There’s no saved close-up for this older guess. Check the clip to label the whole moment.",
+                )}
           </Text>
           <Action
             title={tr("Watch the clip ·") + " " + clip.durationSeconds + "s"}
@@ -615,11 +621,13 @@ function ReviewCard({
             disabled={busy}
             onPress={() => setEditing(true)}
           />
-          <Action
-            title={tr("Dismiss suggestion")}
-            disabled={busy}
-            onPress={() => void save("reject")}
-          />
+          {!clip.identifyAnimal && (
+            <Action
+              title={tr("Dismiss suggestion")}
+              disabled={busy}
+              onPress={() => void save("reject")}
+            />
+          )}
           <Action title={tr("Skip")} disabled={busy} onPress={skip} />
         </>
       )}

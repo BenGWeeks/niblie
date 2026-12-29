@@ -652,9 +652,11 @@ export function AITraining({
                     <div>
                       <span>
                         <Sparkles size={16} />{" "}
-                        {evidence?.retry
-                          ? tr("Another suggestion")
-                          : tr("AI suggests")}
+                        {recording.identifyAnimal
+                          ? tr("Which animal is this?")
+                          : evidence?.retry
+                            ? tr("Another suggestion")
+                            : tr("AI suggests")}
                       </span>
                       {guesses.map((p) => (
                         <h3 key={p.id}>
@@ -741,7 +743,7 @@ export function AITraining({
                     role="group"
                     aria-label={tr("Review actions")}
                   >
-                    {!target && (
+                    {!target && !recording.identifyAnimal && (
                       <Button
                         className="training-nope"
                         title={tr(

@@ -1,3 +1,4 @@
+import { discoveries, discoveryScope } from "@/lib/discovery";
 import {
   getTableColumns,
   gte,
@@ -60,6 +61,10 @@ export async function GET(request: Request) {
               .parse(query.get("beforeTime") ?? undefined),
           }
         : null;
+    const unknown =
+      suggestions && query.get("discovery") === "1"
+        ? await discoveries(db, householdId)
+        : new Set<string>();
     const rows = await db
       .select({
         ...fields,
@@ -71,7 +76,7 @@ export async function GET(request: Request) {
           eq(recordings.householdId, householdId),
           timeline,
           deviceId ? eq(recordings.deviceId, deviceId) : undefined,
-          suggestions ? pendingGuess : undefined,
+          suggestions ? or(pendingGuess, discoveryScope(unknown)) : undefined,
           cursor ? beforeGuess(cursor) : undefined,
           petId === "unidentified"
             ? and(
@@ -109,7 +114,9 @@ export async function GET(request: Request) {
       {
         recordings: rows.map(({ waiting, ...clip }) => {
           void waiting;
-          return clip;
+          return unknown.has(clip.id)
+            ? { ...clip, identifyAnimal: true }
+            : clip;
         }),
         ...(suggestions
           ? {

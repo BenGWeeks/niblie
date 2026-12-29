@@ -92,6 +92,7 @@ export async function checkMediaReview(page: Page, origin: string) {
     "/day": { pets, devices, recordings: daily, canEdit: true },
   };
   let reserved = false;
+  let discovery: "before" | "after" | undefined;
   const decisions: string[] = [];
   let correction: unknown;
   const mock = async (route: Route) => {
@@ -145,6 +146,30 @@ export async function checkMediaReview(page: Page, origin: string) {
               r.deviceId === selected && r.startedAt.slice(0, 10) === requested,
           ),
           canEdit: true,
+        },
+      });
+    }
+    if (path === "/recordings" && discovery) {
+      const show =
+        discovery === "after" && url.searchParams.get("discovery") === "1";
+      return route.fulfill({
+        json: {
+          devices,
+          recordings: show
+            ? [
+                {
+                  ...recordings[0],
+                  animalReview: "unidentified",
+                  identifyAnimal: true,
+                  recognition: {
+                    status: "uncertain",
+                    presenceVerified: true,
+                    maxVisibleAnimals: 1,
+                    matches: [],
+                  },
+                },
+              ]
+            : [],
         },
       });
     }
@@ -256,7 +281,25 @@ export async function checkMediaReview(page: Page, origin: string) {
     await page.addInitScript(() => {
       if (location.pathname === "/app/training") Math.random = () => 0;
     });
+    await page.setViewportSize({ width: 390, height: 844 });
+    discovery = "before";
     await page.goto(origin + "/app/training");
+    await expect(page.getByText("No more guesses to review")).toBeVisible();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/d-before.png" });
+    discovery = "after";
+    await page.reload();
+    await expect(page.getByText("Which animal is this?")).toBeVisible();
+    await expect(page.locator(".training-nope")).toHaveCount(0);
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/d-after.png" });
+    await page.locator(".training-identify").click();
+    await expect(page.locator(".training-correction")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.locator(".training-skip").click();
+    await expect(page.locator(".training-identify")).toHaveCount(0);
+    discovery = undefined;
+    await page.reload();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator(".training-identify")).toBeEnabled();
     if (process.env.REVIEW_EVIDENCE)
