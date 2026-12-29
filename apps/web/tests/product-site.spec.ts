@@ -20,6 +20,9 @@ for (const [lang, pageName] of Object.entries(pages)) {
       resolve(__dirname, "../../../site", pageName + ".html"),
     );
     await page.goto(file.href + "#tour");
+    await expect(page.locator("#connections .intake-beta")).toHaveText(
+      lang === "fr" ? "Bêta" : lang === "hu" ? "Béta" : "Beta",
+    );
     const menu = page.locator(".language");
     await expect(page.locator("html")).toHaveAttribute(
       "lang",
