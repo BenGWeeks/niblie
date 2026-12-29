@@ -1,6 +1,7 @@
 import { isGoat } from "../../apps/web/src/lib/animal-species";
 
 export type Detection = {
+  clear?: boolean;
   species: string;
   box: number[];
   detectionScore: number;

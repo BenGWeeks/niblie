@@ -21,6 +21,8 @@ export type Clip = {
     presenceVerified?: boolean;
     excludedPetIds?: string[];
     retryRequested?: boolean;
+    recoveryId?: string;
+    skippedPreviews?: Preview[];
     retryPreview?: Preview;
     matches?: { petId: string; preview?: Preview }[];
   } | null;

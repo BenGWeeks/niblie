@@ -1196,6 +1196,61 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
         })
       ).status(),
     ).toBe(200);
+    await test.step("one-tap skip requests fresh evidence and blocks an old worker", async () => {
+      const skip = (target: string | null) =>
+        owner.patch("/api/v1/recordings/" + id, {
+          headers: { Origin: origin },
+          data: {
+            skip: true,
+            target,
+            expectedGuess: {
+              version: suggestion.recognition.referenceVersion,
+              petIds: [petId],
+            },
+          },
+        });
+      expect((await skip("wrong")).status()).toBe(409);
+      expect(await (await skip(null)).json()).toEqual({
+        saved: true,
+        retry: true,
+      });
+      const after = (await (await owner.get("/api/v1/recordings/" + id)).json())
+        .recording;
+      expect(after.identityReviewedAt).toBeNull();
+      expect(after.recognition.excludedPetIds).toBeUndefined();
+      expect(after.recognition.trainingState).toBe("deferred");
+      const rescore = (data: object) =>
+        owner.patch("/api/bridge/recognition", {
+          headers: recognitionHeaders,
+          data,
+        });
+      expect((await rescore(suggestion)).status()).toBe(409);
+      const improved = {
+        ...suggestion,
+        recoveryId: after.recognition.recoveryId,
+        recognition: {
+          ...suggestion.recognition,
+          matches: [
+            {
+              ...suggestion.recognition.matches[0],
+              preview: {
+                phase: "start",
+                frame: 2,
+                box: [1, 1, 80, 90],
+                detectionScore: 0.8,
+              },
+            },
+          ],
+        },
+      };
+      expect((await rescore(improved)).status()).toBe(200);
+      expect((await rescore(improved)).status()).toBe(409);
+      // Restore a legacy suggestion for the independent tests below.
+      await sqlite.execute({
+        sql: "UPDATE recording SET recognition=? WHERE id=?",
+        args: [JSON.stringify(suggestion.recognition), id],
+      });
+    });
     const suggested = (
       await (await owner.get(`/api/v1/recordings/${id}`)).json()
     ).recording;

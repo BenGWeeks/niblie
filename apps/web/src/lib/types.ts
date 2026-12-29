@@ -4,7 +4,9 @@ export type IdentityRecognition = {
   pipelineVersion?: string;
   excludedPetIds?: string[];
   retryRequested?: boolean;
-  trainingState?: "confident";
+  trainingState?: "confident" | "deferred";
+  skippedPreviews?: ReviewPreview[];
+  recoveryId?: string;
   /** A rejected identity can be reconsidered only at this exact location. */
   retryPreview?: ReviewPreview;
   /** Human labels are tied to one detection, never all frames of the clip. */
