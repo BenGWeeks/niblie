@@ -140,7 +140,13 @@ export async function PATCH(
       expected ? pendingGuess : undefined,
     );
     if ("skip" in input) {
-      if (!current || (reviewTarget(current)?.key ?? null) !== input.target)
+      if (
+        !expected ||
+        !current ||
+        clip.identityReviewedAt ||
+        confirmed.length ||
+        (reviewTarget(current)?.key ?? null) !== input.target
+      )
         throw conflict;
       const recognition = skipReview(current, crypto.randomUUID());
       if (!recognition) return Response.json({ saved: false, retry: false });

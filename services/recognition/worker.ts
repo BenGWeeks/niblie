@@ -155,19 +155,22 @@ async function cycle(deviceId: string) {
       // Sample the interleaved frames even when the original view was
       // unusable. Both passes must independently meet the usual thresholds.
       const recover = async () => {
-        extraImages = await sampleFrames(
-          clip.filename,
-          clip.durationSeconds,
-          12,
-          "start",
-        );
-        const between = await encode(extraImages, 0.25, true);
         const middle = await matchMoment(
           frames,
           examples,
           undefined,
           excludedPetIds,
         );
+        if (clip.durationSeconds < 12) return middle;
+        stage = "sample-between";
+        extraImages = await sampleFrames(
+          clip.filename,
+          clip.durationSeconds,
+          12,
+          "start",
+        );
+        stage = "encode-between";
+        const between = await encode(extraImages, 0.25, true);
         const start = await matchMoment(
           between.map((frame, i) => clearSubjects(frame, skipped!, "start", i)),
           examples,
@@ -179,7 +182,8 @@ async function cycle(deviceId: string) {
             ? { ...start, alternate: true }
             : middle;
         best.result.maxVisibleAnimals = Math.max(
-          ...raw.concat(between).map((f) => f.length),
+          middle.result.maxVisibleAnimals,
+          start.result.maxVisibleAnimals,
           0,
         );
         return best;

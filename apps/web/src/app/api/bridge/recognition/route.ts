@@ -357,7 +357,11 @@ export async function PATCH(request: Request) {
       .update(recordings)
       .set({
         recognition: retryPreview
-          ? { ...data.recognition, retryPreview }
+          ? {
+              ...data.recognition,
+              retryPreview,
+              skippedPreviews: source?.recognition?.skippedPreviews,
+            }
           : classifyReview(
               data.recordingId,
               data.recognition,
