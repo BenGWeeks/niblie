@@ -75,6 +75,7 @@ export type Recording = {
   source: string;
   routineRule?: import("./routine-moments").RoutineRule | null;
   routineMatch?: boolean;
+  protectedActivity?: boolean;
   cameraEvents?: import("./camera-events").CameraKind[];
   recognition?: IdentityRecognition | null;
   frameLabels?: {

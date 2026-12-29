@@ -32,6 +32,7 @@ export function groupedActivity(clip: Recording) {
     clip.petId ||
     clip.petIds?.length ||
     clip.animalReview === "none" ||
+    clip.protectedActivity ||
     clip.estimatedGrams != null ||
     clip.frameLabels?.some((f) => f.source === "human") ||
     clip.cameraEvents?.some((k) => k === "person" || k === "vehicle") ||

@@ -247,7 +247,7 @@ export function Moments({
               </Text>
             )}
             {open === r.id && <ClipPreview clip={r} />}
-            {open === r.id && canEdit && r.routineRule && (
+            {open === r.id && canEdit && r.routineRule && r.routineMatch && (
               <KeepClip clip={r} onSaved={onSaved} />
             )}
             <Action

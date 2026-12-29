@@ -11,7 +11,7 @@ import {
   sameOrigin,
 } from "@/lib/access";
 import { db } from "@/lib/db";
-import { devices, pets } from "@/lib/schema";
+import { devices, pets, recordings } from "@/lib/schema";
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -120,7 +120,7 @@ export async function PATCH(
       if (data.routineRule.petIds.some((id) => !allowed.has(id)))
         throw new HttpError(400, "Choose animals in this household.");
     }
-    await db
+    const save = db
       .update(devices)
       .set({
         ...data,
@@ -136,6 +136,25 @@ export async function PATCH(
           : {}),
       })
       .where(and(eq(devices.id, id), eq(devices.householdId, ctx.householdId)));
+    const reset =
+      data.recordSightings === false ||
+      (data.routineRule !== undefined &&
+        JSON.stringify(data.routineRule) !==
+          JSON.stringify(device.routineRule));
+    if (reset) {
+      await db.batch([
+        save,
+        db
+          .update(recordings)
+          .set({ routineRule: null, routineMatch: false })
+          .where(
+            and(
+              eq(recordings.householdId, ctx.householdId),
+              eq(recordings.deviceId, id),
+            ),
+          ),
+      ]);
+    } else await save;
     return Response.json({ saved: true });
   } catch (e) {
     return apiError(e);

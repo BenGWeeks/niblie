@@ -178,11 +178,14 @@ export function MomentDialog({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/v1/recordings/" + recording.id, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keep: true }),
-      });
+      const response = await fetch(
+        "/api/v1/recordings/" + encodeURIComponent(recording.id),
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keep: true }),
+        },
+      );
       if (!response.ok) throw Error();
       await onSaved();
       dialog.current?.close();
@@ -246,7 +249,7 @@ export function MomentDialog({
           </button>
         </div>
       </header>
-      {editable && recording.routineRule && (
+      {editable && recording.routineRule && recording.routineMatch && (
         <Button disabled={busy} onClick={keep}>
           {tr("Keep for normal retention")}
         </Button>

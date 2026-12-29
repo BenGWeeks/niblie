@@ -271,6 +271,9 @@ export async function checkHomeAssistant(
           })
         ).status(),
       ).toBe(200);
+      expect(
+        (await (await owner.get(endpoint)).json()).device.routineRule,
+      ).toBeNull();
     } finally {
       await page.close();
     }
