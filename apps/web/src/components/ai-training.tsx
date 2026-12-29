@@ -101,7 +101,12 @@ export function AITraining({
   } = trainingQueue(recordings, skipped, waiting);
   const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
   const [live, setLive] = useState<{ id: string; waiting: number }>();
-  const next = shuffled(queue, seed)[0];
+  const [reserved, setReserved] = useState<string[]>([]);
+  const next = shuffled(
+    queue,
+    seed,
+    (r) => !!r.recognition?.excludedPetIds?.length,
+  ).find((r) => !reserved.includes(r.id));
   const recording = snapshot
     ? queue.some((r) => r.id === snapshot.id)
       ? snapshot
@@ -119,16 +124,15 @@ export function AITraining({
       },
       (answer) => {
         if (!answer.claimed) {
-          setSkipped((old) =>
+          setReserved((old) =>
             old.includes(activeId) ? old : [...old, activeId],
           );
-          setSnapshot(null);
-          setPlayingId(null);
+          if (!snapshot) setPlayingId(null);
         } else if (answer.waiting !== undefined)
           setLive({ id: activeId, waiting: answer.waiting });
       },
     );
-  }, [activeId]);
+  }, [activeId, snapshot]);
   const count =
     waiting !== undefined &&
     !before &&
@@ -359,9 +363,11 @@ export function AITraining({
           <h2>
             {older
               ? tr("More guesses to review")
-              : before || skipped.length
-                ? tr("All remaining guesses skipped")
-                : tr("No more guesses to review")}
+              : reserved.length
+                ? tr("Other reviewers may be working on these photos.")
+                : before || skipped.length
+                  ? tr("All remaining guesses skipped")
+                  : tr("No more guesses to review")}
           </h2>
           {older && (
             <Button onClick={() => setBefore(older)}>
@@ -370,23 +376,26 @@ export function AITraining({
                 : tr("Review {0} older guesses", remaining)}
             </Button>
           )}
-          {!before && !skipped.length && (
+          {!before && !reserved.length && !skipped.length && (
             <p>
               {tr(
                 "New AI suggestions will appear here. Unidentified clips can be reviewed from Home or a device page.",
               )}
             </p>
           )}
-          {(!!before || !!skipped.length) && (
+          {(!!before || !!skipped.length || !!reserved.length) && (
             <Button
               variant="outline"
               onClick={() => {
+                setReserved([]);
                 setSkipped([]);
                 setBefore("");
                 focusNext();
               }}
             >
-              {tr("Show skipped guesses")}
+              {reserved.length
+                ? tr("Reload guesses")
+                : tr("Show skipped guesses")}
             </Button>
           )}
         </div>

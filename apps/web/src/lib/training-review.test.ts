@@ -80,6 +80,8 @@ test("same time claims have one winner and an abandoned card expires", async () 
 test("shuffle varies across sessions and removal preserves the rest", () => {
   const page = Array.from({ length: 100 }, (_, i) => ({ id: String(i) }));
   const a = shuffled(page, 1);
+  const retry = a[0];
+  expect(shuffled(page, 1, (item) => item === retry).at(-1)).toBe(retry);
   expect(new Set(a).size).toBe(100);
   expect(shuffled(page, 2)).not.toEqual(a);
   expect(shuffled(page.slice(1), 1)).toEqual(a.filter((i) => i.id !== "0"));
