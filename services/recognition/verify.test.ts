@@ -79,6 +79,8 @@ const animal = {
   color: "#b6c8a5",
   species: "cat",
   breed: "Siamese",
+  notes: "Private household notes",
+  identifyingFeatures: "White front paws",
 };
 test("appearance verifier retries busy local service, drops display metadata, preserves veto", async () => {
   let prompt = "";
@@ -93,6 +95,8 @@ test("appearance verifier retries busy local service, drops display metadata, pr
     );
     expect(f.calls()).toBe(2);
     expect(prompt).toContain(animal.breed);
+    expect(prompt).toContain(animal.identifyingFeatures);
+    expect(prompt).not.toContain(animal.notes);
     expect(prompt).not.toContain(animal.color);
     expect(prompt).not.toContain(animal.id);
   } finally {

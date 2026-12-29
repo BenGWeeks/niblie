@@ -41,6 +41,7 @@ export async function PATCH(request: Request, { params }: Context) {
           .optional(),
         sex: z.enum(["unknown", "male", "female"]).optional(),
         targetWeightKg: z.number().min(0.001).max(2000).nullable().optional(),
+        identifyingFeatures: z.string().trim().max(500).optional(),
         notes: z.string().max(2000).optional(),
       })
       .parse(await request.json());

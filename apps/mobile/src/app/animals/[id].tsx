@@ -94,6 +94,15 @@ function Profile({ id }: { id: string }) {
           {!!details.pet.notes && (
             <Text style={ui.muted}>{details.pet.notes}</Text>
           )}
+          {details.pet.identifyingFeatures !== undefined &&
+            (details.canEdit || !!details.pet.identifyingFeatures) && (
+              <Features
+                key={details.pet.identifyingFeatures}
+                initial={details.pet.identifyingFeatures ?? ""}
+                base={base}
+                editable={details.canEdit}
+              />
+            )}
           {formats.error && (
             <Text style={ui.error}>
               {tr("Date settings unavailable. Using")} {formats.timeZone}.
@@ -220,6 +229,75 @@ async function save(path: string, body: unknown, method: string) {
     body: JSON.stringify(body),
   });
   if (!result.saved) throw Error("Couldn’t save. Please try again.");
+}
+function Features({
+  initial,
+  base,
+  editable,
+}: {
+  initial: string;
+  base: string;
+  editable: boolean;
+}) {
+  const tr = useTranslate();
+  const [value, setValue] = useState(initial),
+    [saved, setSaved] = useState(initial),
+    [error, setError] = useState("");
+  const { busy, begin, finish } = useSubmission();
+  async function submit() {
+    if (!begin()) return;
+    setError("");
+    const identifyingFeatures = value.trim();
+    try {
+      await save(base, { identifyingFeatures }, "PATCH");
+      setSaved(identifyingFeatures);
+      setValue(identifyingFeatures);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : tr("Couldn’t save. Please try again."),
+      );
+    } finally {
+      finish();
+    }
+  }
+  return (
+    <View style={ui.card}>
+      <Text style={ui.title}>{tr("Identifying features")}</Text>
+      {editable ? (
+        <>
+          <Text style={ui.muted}>
+            {tr(
+              "Describe visible markings, ears, tail or collar to help local AI verify matches. Leave out names and contact details.",
+            )}
+          </Text>
+          <TextInput
+            multiline
+            maxLength={500}
+            accessibilityLabel={tr("Identifying features")}
+            style={[ui.input, { minHeight: 90, textAlignVertical: "top" }]}
+            editable={!busy}
+            value={value}
+            onChangeText={(v) => {
+              setValue(v);
+              setError("");
+            }}
+          />
+          {!!error && (
+            <Text accessibilityRole="alert" style={ui.error}>
+              {error}
+            </Text>
+          )}
+          <Action
+            title={busy ? tr("Saving…") : tr("Save features")}
+            disabled={busy || value.trim() === saved}
+            onPress={() => void submit()}
+          />
+        </>
+      ) : (
+        <Text style={ui.muted}>{initial}</Text>
+      )}
+    </View>
+  );
 }
 function Birthday({
   pet,

@@ -1597,5 +1597,8 @@
   "Could not keep this clip.": "No se pudo conservar el vídeo.",
   "Keep for normal retention": "Conservar durante el plazo normal",
   "Other reviewers may be working on these photos.": "Es posible que otras personas estén revisando estas fotos.",
-  "Which animal is this?": "¿Qué animal es?"
+  "Which animal is this?": "¿Qué animal es?",
+  "Identifying features": "Rasgos distintivos",
+  "Describe visible markings, ears, tail or collar to help local AI verify matches. Leave out names and contact details.": "Describe las marcas visibles, las orejas, la cola o el collar para ayudar a la IA local a verificar las coincidencias. Omite nombres y datos de contacto.",
+  "Save features": "Guardar rasgos"
 }

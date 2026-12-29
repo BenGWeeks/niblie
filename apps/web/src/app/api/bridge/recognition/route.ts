@@ -39,7 +39,12 @@ export async function GET(request: Request) {
       .where(eq(devices.id, deviceId));
     if (!device?.enabled) throw new HttpError(404, "Device not found.");
     const animals = await db
-      .select({ id: pets.id, species: pets.species, breed: pets.breed })
+      .select({
+        id: pets.id,
+        species: pets.species,
+        breed: pets.breed,
+        identifyingFeatures: pets.identifyingFeatures,
+      })
       .from(pets)
       .where(eq(pets.householdId, device.householdId));
     const photos = await db

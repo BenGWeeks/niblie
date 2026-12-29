@@ -1597,5 +1597,8 @@
   "Could not keep this clip.": "A videó megőrzése nem sikerült.",
   "Keep for normal retention": "Megőrzés a szokásos ideig",
   "Other reviewers may be working on these photos.": "Mások éppen ezeket a képeket nézhetik át.",
-  "Which animal is this?": "Melyik állat ez?"
+  "Which animal is this?": "Melyik állat ez?",
+  "Identifying features": "Ismertetőjegyek",
+  "Describe visible markings, ears, tail or collar to help local AI verify matches. Leave out names and contact details.": "Írd le a látható mintázatot, a füleket, a farkat vagy a nyakörvet, hogy a helyi MI ellenőrizhesse az egyezéseket. Ne adj meg neveket vagy elérhetőségeket.",
+  "Save features": "Ismertetőjegyek mentése"
 }

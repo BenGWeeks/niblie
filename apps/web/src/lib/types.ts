@@ -40,6 +40,7 @@ export type Pet = {
   species: string;
   sex?: "unknown" | "male" | "female";
   breed?: string | null;
+  identifyingFeatures?: string | null;
   color: string;
   weightKg?: number | null;
   targetWeightGrams?: number | null;

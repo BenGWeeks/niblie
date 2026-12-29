@@ -7,6 +7,7 @@ export async function checkProfileForms(page: Page, origin: string) {
     deviceId = "22222222-2222-4222-8222-222222222222",
     foodA = "33333333-3333-4333-8333-333333333333",
     foodB = "44444444-4444-4444-8444-444444444444";
+  let identifyingFeatures = "";
   let target: number | null = null,
     currentFood = foodA,
     lastProfile: Record<string, unknown> | null = null;
@@ -30,6 +31,8 @@ export async function checkProfileForms(page: Page, origin: string) {
     if (path === `/api/v1/pets/${petId}`) {
       if (request.method() === "PATCH") {
         const input = request.postDataJSON();
+        if (typeof input.identifyingFeatures === "string")
+          identifyingFeatures = input.identifyingFeatures;
         target =
           input.targetWeightKg == null
             ? null
@@ -40,6 +43,7 @@ export async function checkProfileForms(page: Page, origin: string) {
           pet: {
             id: petId,
             name: "Demo cat",
+            identifyingFeatures,
             species: "Cat",
             color: "Grey",
             targetWeightGrams: target,
@@ -126,6 +130,23 @@ export async function checkProfileForms(page: Page, origin: string) {
     });
   });
   await page.goto(origin + `/app/pets/${petId}`);
+  await page.getByRole("button", { name: "Edit pet", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "Edit pet" });
+  await edit
+    .locator('[name="identifyingFeatures"]')
+    .fill("White paws and a striped tail");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(edit).not.toBeVisible();
+  await expect(
+    page
+      .locator(".pet-description p")
+      .filter({ hasText: "White paws and a striped tail" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Edit pet", exact: true }).click();
+  await expect(edit.locator('[name="identifyingFeatures"]')).toHaveValue(
+    "White paws and a striped tail",
+  );
+  await edit.getByRole("button", { name: "Cancel", exact: true }).click();
   const canvas = page.getByLabel("Demo cat's weight history", { exact: true });
   await expect(canvas).toBeVisible();
   const intake = page.getByRole("region", { name: /Estimated food intake/ });
