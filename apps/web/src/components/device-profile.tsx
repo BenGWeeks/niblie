@@ -1,5 +1,5 @@
 "use client";
-import { compactMoments } from "@/lib/routine-moments";
+
 import { useTranslate } from "@/components/language";
 
 import { useDates } from "./date-preferences";
@@ -74,7 +74,7 @@ export function DeviceProfile({ id }: { id: string }) {
   const [editing, setEditing] = useState(false),
     [saving, setSaving] = useState(false),
     [message, setMessage] = useState("");
-  const [expanded, setExpanded] = useState(false);
+
   if (error) return <p role="alert">{error.message}</p>;
   if (!data) return <p>{tr("Opening your device…")}</p>;
   const { device, details } = data;
@@ -82,11 +82,10 @@ export function DeviceProfile({ id }: { id: string }) {
   const controlNote = feederControlNote(device);
   const canWatch = !!(device.streamKey || device.homeAssistantEntityId);
   const hasCamera = canWatch || device.kind.includes("camera");
-  const allClips = (clips?.recordings ?? []).filter(
+  const recordings = (clips?.recordings ?? []).filter(
     (clip) => clip.deviceId === device.id,
   );
-  const summary = compactMoments(allClips);
-  const recordings = expanded ? allClips : summary;
+
   const schedule = isFeeder && (
     <section className="device-schedule" aria-label={tr("Feeding schedule")}>
       <div className="schedule-heading">
@@ -370,14 +369,6 @@ export function DeviceProfile({ id }: { id: string }) {
             {tr("Try again")}
           </button>
         </p>
-      )}
-      {summary.length < allClips.length && (
-        <button
-          className="secondary-button"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? tr("Group routine clips") : tr("Show all clips")}
-        </button>
       )}
       {recordings.length > 0 && (
         <DeviceMoments

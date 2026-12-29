@@ -162,7 +162,6 @@ export function DaySection({
       </>
     );
 
-  const summary = compactMoments(data.recordings);
   const showAll = expanded || pet || requested;
   const {
     rows: sourceRows,
@@ -170,15 +169,7 @@ export function DaySection({
     view,
     feeds,
     mode,
-  } = dayActivity(
-    showAll ? data : { ...data, recordings: summary },
-    range,
-    formats.timeZone,
-    homeMode,
-    filter,
-    pet,
-    device,
-  );
+  } = dayActivity(data, range, formats.timeZone, homeMode, filter, pet, device);
   const rows = sourceRows.map((row) =>
     mode === "pets" && !row.pet ? { ...row, name: tr("Other moments") } : row,
   );
@@ -188,7 +179,9 @@ export function DaySection({
     : group &&
       current?.moments.filter(({ clip }) => group.clipIds.has(clip.id));
   const selected = selection?.length ? selection : null;
-  const clips = (selected ?? view.moments).map((m) => m.clip).reverse();
+  const allClips = (selected ?? view.moments).map((m) => m.clip).reverse();
+  const summary = compactMoments(allClips);
+  const clips = showAll || selected ? allClips : summary;
   const linked = notificationClip(clips, device?.id, requested);
   const { start, zoom } = range;
   const span = ranges[zoom];
@@ -346,11 +339,10 @@ export function DaySection({
           }}
         />
       )}
-      {!pet && !requested && summary.length < data.recordings.length && (
+      {!pet && !selected && !requested && summary.length < allClips.length && (
         <Action
           title={expanded ? tr("Group routine clips") : tr("Show all clips")}
           onPress={() => {
-            clearSelection();
             setExpanded(!expanded);
           }}
         />

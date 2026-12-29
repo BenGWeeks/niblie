@@ -12,6 +12,7 @@ export function routineMatch(
     !!rule &&
     result.status === "matched" &&
     result.appearanceChecked === true &&
+    result.allDetectionsMatched === true &&
     result.presenceVerified !== false &&
     ids.size > 0 &&
     ids.size === result.maxVisibleAnimals &&

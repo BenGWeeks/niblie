@@ -13,6 +13,7 @@ const result: IdentityRecognition = {
   reason: "fixture",
   status: "matched",
   appearanceChecked: true,
+  allDetectionsMatched: true,
   presenceVerified: true,
   referenceCount: 3,
   maxVisibleAnimals: 1,
@@ -35,6 +36,7 @@ test("only a complete, checked match qualifies for shorter retention", () => {
   expect(routineMatch(rule, result)).toBe(true);
   for (const change of [
     { appearanceChecked: false },
+    { allDetectionsMatched: undefined },
     { presenceVerified: false },
     { maxVisibleAnimals: 2 },
     { matches: [] },

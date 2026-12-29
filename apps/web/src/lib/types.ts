@@ -20,6 +20,7 @@ export type IdentityRecognition = {
   referenceCount: number;
   maxVisibleAnimals: number;
   appearanceChecked?: boolean;
+  allDetectionsMatched?: boolean;
   presenceVerified?: boolean;
   appearanceModel?: string;
   reason: string;

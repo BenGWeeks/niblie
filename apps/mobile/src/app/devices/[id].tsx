@@ -56,7 +56,9 @@ function CameraRecording({
   const rule = group && mode !== "off" ? { petIds: ids, minutes } : null;
   const changed =
     !!animals.data &&
-    JSON.stringify(rule) !== JSON.stringify(device.routineRule);
+    (rule?.minutes !== device.routineRule?.minutes ||
+      rule?.petIds.length !== device.routineRule?.petIds.length ||
+      !!rule?.petIds.some((id) => !device.routineRule?.petIds.includes(id)));
   const { busy, begin, finish } = useSubmission();
   const [error, setError] = useState("");
   async function save() {

@@ -281,6 +281,7 @@ export async function PATCH(request: Request) {
             referenceCount: z.number().int().min(0).max(10000),
             maxVisibleAnimals: z.number().int().min(0).max(8),
             appearanceChecked: z.boolean().optional(),
+            allDetectionsMatched: z.boolean().optional(),
             presenceVerified: z.boolean().optional(),
             appearanceModel: z.string().max(100).optional(),
             reason: z.string().max(300),
