@@ -6,10 +6,10 @@ The **gateway** is the Niblie web server. One household can use it from a browse
 
 Use a Linux host with Git, Docker Compose v2, OpenSSL, persistent storage and an HTTPS reverse proxy. The supplied [Compose file](../compose.yml) uses host networking. Restrict TCP port 3100 to the proxy, including on IPv6, before starting. Choose an HTTPS hostname that your phone can reach and a certificate it trusts. Route that hostname to port 3100 on the host. Preserve the original Host and forwarded HTTPS scheme. A VPN can provide remote access. Keep camera endpoints, worker ports and Home Assistant private.
 
-Clone the [release](https://github.com/BenGWeeks/niblie/releases/tag/v1.0.0-rc.12) into a new directory. Existing installations should first back up their data and configuration and retain their existing secrets.
+Clone the [release](https://github.com/BenGWeeks/niblie/releases/tag/v1.0.0-rc.13) into a new directory. Existing installations should first back up their data and configuration and retain their existing secrets.
 
 ```sh
-git clone --branch v1.0.0-rc.12 https://github.com/BenGWeeks/niblie.git
+git clone --branch v1.0.0-rc.13 https://github.com/BenGWeeks/niblie.git
 cd niblie
 mkdir -p config data/recordings
 ```
