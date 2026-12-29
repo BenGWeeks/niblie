@@ -1,0 +1,52 @@
+name: Nostr release note
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to preview or announce
+        required: true
+        type: string
+      publish:
+        description: Request an Amber signature and publish (including a prerelease)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nostr-release-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    if: >-
+      !github.event.repository.private &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # Append the verified public link to this release.
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.1"
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Preview or sign and publish
+        timeout-minutes: 12
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          PUBLISH: ${{ inputs.publish || (github.event_name == 'release' && vars.NOSTR_RELEASE_ENABLED == 'true') }}
+          GH_TOKEN: ${{ github.token }}
+          NOSTR_RELEASE_PUBKEY: ${{ vars.NOSTR_RELEASE_PUBKEY }}
+          NOSTR_RELEASE_RELAYS: ${{ vars.NOSTR_RELEASE_RELAYS }}
+          NOSTR_RELEASE_BUNKER_URI: ${{ (inputs.publish || (github.event_name == 'release' && vars.NOSTR_RELEASE_ENABLED == 'true')) && secrets.NOSTR_RELEASE_BUNKER_URI || '' }}
+          NOSTR_RELEASE_CLIENT_KEY: ${{ (inputs.publish || (github.event_name == 'release' && vars.NOSTR_RELEASE_ENABLED == 'true')) && secrets.NOSTR_RELEASE_CLIENT_KEY || '' }}
+        run: bun scripts/nostr-release.ts
