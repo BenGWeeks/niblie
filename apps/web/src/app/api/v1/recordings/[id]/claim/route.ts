@@ -1,3 +1,4 @@
+import { visitFilter } from "@/lib/review-visits";
 import { sql, and, eq, count } from "drizzle-orm";
 import { apiError, household, requireEditor, sameOrigin } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -17,6 +18,7 @@ export async function POST(
     const scope = and(
       eq(recordings.householdId, ctx.householdId),
       pendingGuess,
+      await visitFilter(db, ctx.householdId),
       sql`json_extract(${recordings.recognition}, '$.trainingState') is null`,
     );
     const [clip] = await db

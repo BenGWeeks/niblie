@@ -252,6 +252,17 @@ export async function checkMediaReview(page: Page, origin: string) {
     await expect(page.locator(".training-identify")).toBeEnabled();
     if (process.env.REVIEW_EVIDENCE)
       await page.screenshot({ path: "/tmp/lease-before.png" });
+    if (process.env.REVIEW_EVIDENCE) {
+      await page.screenshot({ path: "/tmp/visit-before.png" });
+      const other = recordings.pop()!;
+      await page.reload();
+      await expect(page.locator(".training-identify")).toBeEnabled();
+      await expect(page.locator(".training-queue-count")).toContainText(
+        "1 guess waiting",
+      );
+      await page.screenshot({ path: "/tmp/visit-after.png" });
+      recordings.push(other);
+    }
     reserved = true;
     await page.reload();
     await expect(page.locator(".training-guess h3")).toContainText("Clover");
