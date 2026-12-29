@@ -42,6 +42,7 @@ export function needsTraining(r: Recording) {
 }
 
 export function needsIdentityReview(r: Recording) {
+  if (r.groupedForTraining) return false;
   return (
     r.recognition?.status === "matched" &&
     (hasSuggestedIdentity(r) ||

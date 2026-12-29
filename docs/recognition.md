@@ -25,6 +25,12 @@ validated feeding controller. Similarity values are not probabilities.
 
 Each session shuffles its current page, leaving the chronological cursor intact. The web and mobile clients ask for a 90-second reservation when a card opens and renew it every 30 seconds. This updates the all-dates count while the first page is active. A filtered page or a session with skipped items keeps a local count. A card held by another member is bypassed for this session. If a client goes offline or closes, its lease expires. Reservations are advisory. The first valid save wins and the existing stale-answer checks still protect human decisions. Apply the database migrations before upgrading the gateway.
 
+## One question per likely visit
+
+The gateway filters Training before counting or paging. Within each camera a visit spans at most two minutes from the newest clip. Only a single suggested animal with overlapping boxes can share a question. A different guess, a detection of multiple animals or an uncertain clip breaks the group. The representative has the highest detector score, a proxy for clarity. A confirmed single still for the same animal takes priority. Other clips keep their own labels and remain in Moments. No additional controls are required.
+
+The all-dates queue checks the most recent 20,000 recordings for the selected household or camera. Older recordings remain separate. The day view groups within the selected local day. Existing clients get the shorter suggestions list from the gateway. Updated clients also honour the day view flag.
+
 ## Goat recognition
 
 The detector can find an animal while getting its species wrong. Its model has

@@ -1,3 +1,4 @@
+import { visitFilter } from "@/lib/review-visits";
 import {
   getTableColumns,
   gte,
@@ -65,6 +66,9 @@ export async function GET(request: Request) {
               .parse(query.get("beforeTime") ?? undefined),
           }
         : null;
+    const visible = suggestions
+      ? await visitFilter(db, householdId)
+      : undefined;
     const rows = await db
       .select({
         ...fields,
@@ -75,6 +79,7 @@ export async function GET(request: Request) {
         and(
           eq(recordings.householdId, householdId),
           timeline,
+          visible,
           deviceId ? eq(recordings.deviceId, deviceId) : undefined,
           suggestions ? trainingPending : undefined,
           cursor ? beforeGuess(cursor) : undefined,

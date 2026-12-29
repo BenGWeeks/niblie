@@ -61,6 +61,40 @@ async function fixture() {
 
 import { reserve } from "./reserve";
 import { shuffled } from "./reviewer-session";
+import { visitFilter } from "./review-visits";
+test("visit filtering happens before the page limit and never crosses households", async () => {
+  const { db, client } = await fixture();
+  try {
+    const candidate = {
+      ...recognition,
+      matches: [
+        {
+          ...recognition.matches[0],
+          preview: {
+            frame: 1,
+            phase: "middle" as const,
+            detectionScore: 0.9,
+            box: [0, 0, 100, 120],
+          },
+        },
+      ],
+    };
+    await db.insert(recordings).values([
+      { ...row("a"), recognition: candidate },
+      { ...row("b"), recognition: candidate },
+      { ...row("c", "two"), recognition: candidate },
+    ]);
+    const filter = await visitFilter(db, "one");
+    expect(
+      (await db.select().from(recordings).where(and(filter, pendingGuess)))
+        .map((x) => x.id)
+        .sort(),
+    ).toEqual(["b", "c"]);
+    expect(await db.select().from(recordings)).toHaveLength(3);
+  } finally {
+    client.close();
+  }
+});
 test("same time claims have one winner and an abandoned card expires", async () => {
   const { db, client } = await fixture();
   try {

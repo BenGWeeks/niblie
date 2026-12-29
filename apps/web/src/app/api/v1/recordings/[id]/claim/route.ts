@@ -1,3 +1,4 @@
+import { visitFilter } from "@/lib/review-visits";
 import { sql, and, eq, count } from "drizzle-orm";
 import { apiError, household, requireEditor, sameOrigin } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -17,6 +18,7 @@ export async function POST(
     const scope = and(
       eq(recordings.householdId, ctx.householdId),
       pendingGuess,
+
       sql`json_extract(${recordings.recognition}, '$.trainingState') is null`,
     );
     const [clip] = await db
@@ -27,7 +29,7 @@ export async function POST(
     const [{ waiting }] = await db
       .select({ waiting: count() })
       .from(recordings)
-      .where(scope);
+      .where(and(scope, await visitFilter(db, ctx.householdId, true)));
     return Response.json({ claimed, waiting });
   } catch (e) {
     return apiError(e);
