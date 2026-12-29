@@ -1,4 +1,5 @@
 "use client";
+
 import { useTranslate } from "@/components/language";
 
 import { useDates } from "./date-preferences";
@@ -73,6 +74,7 @@ export function DeviceProfile({ id }: { id: string }) {
   const [editing, setEditing] = useState(false),
     [saving, setSaving] = useState(false),
     [message, setMessage] = useState("");
+
   if (error) return <p role="alert">{error.message}</p>;
   if (!data) return <p>{tr("Opening your device…")}</p>;
   const { device, details } = data;
@@ -83,6 +85,7 @@ export function DeviceProfile({ id }: { id: string }) {
   const recordings = (clips?.recordings ?? []).filter(
     (clip) => clip.deviceId === device.id,
   );
+
   const schedule = isFeeder && (
     <section className="device-schedule" aria-label={tr("Feeding schedule")}>
       <div className="schedule-heading">
@@ -414,6 +417,14 @@ export function DeviceProfile({ id }: { id: string }) {
                     ? {
                         recordSightings: fields.has("recordSightings"),
                         recordMotion: fields.has("recordMotion"),
+                        ...(animals && {
+                          routineRule: fields.has("regular")
+                            ? {
+                                petIds: fields.getAll("regular"),
+                                minutes: Number(fields.get("interval")),
+                              }
+                            : null,
+                        }),
                       }
                     : {}),
                 }),
@@ -454,6 +465,8 @@ export function DeviceProfile({ id }: { id: string }) {
             <SightingOption
               enabled={device.recordSightings}
               motion={device.recordMotion}
+              animals={animals?.pets}
+              rule={device.routineRule}
             />
           )}
           {message && (

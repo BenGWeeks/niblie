@@ -1,4 +1,5 @@
 "use client";
+import { compactMoments } from "@/lib/routine-moments";
 import { useTranslate } from "@/components/language";
 
 import { useState } from "react";
@@ -23,7 +24,7 @@ import {
 import {
   matchesEvent,
   hasSuggestedIdentity,
-  needsIdentityReview,
+  needsTraining,
 } from "@/lib/moment-activity";
 import { calendarDay } from "@/lib/calendar-day";
 import { demoDevices, demoPets, demoRecordings } from "@/lib/demo";
@@ -112,11 +113,13 @@ export function TodayDashboard({
         feeds: [],
       }
     : remote;
+  const [expanded, setExpanded] = useState(false);
   const events = (data?.recordings ?? []).filter(
     (r) =>
       (!device || r.deviceId === device.id) &&
       (!pet || momentAnimalIds(r).includes(pet.id)),
   );
+
   const view = activityView(
     !pet && filter ? events.filter((r) => matchesEvent(r, filter)) : events,
     range,
@@ -128,7 +131,9 @@ export function TodayDashboard({
           (r) => r.id === lane,
         )
       : undefined;
-  const filtered = (row?.moments ?? view.moments).map((m) => m.clip).reverse();
+  const allClips = (row?.moments ?? view.moments).map((m) => m.clip).reverse();
+  const summary = compactMoments(allClips);
+  const filtered = expanded || pet ? allClips : summary;
   function selectLane(next?: string) {
     setLane(next);
     setVisible(12);
@@ -169,7 +174,7 @@ export function TodayDashboard({
   );
   const petCount = data?.pets.filter((p) => confirmed.has(p.id)).length ?? 0;
   const cameraCount = new Set(events.map((r) => r.deviceId)).size;
-  const toReview = events.filter(needsIdentityReview).length;
+  const toReview = events.filter(needsTraining).length;
   function pickDay(value: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today) return;
     setChosen(value === today && !demo ? null : value);
@@ -411,6 +416,14 @@ export function TodayDashboard({
                   </select>
                 </label>
               </div>
+              {!pet && summary.length < allClips.length && (
+                <button
+                  className="secondary-button"
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded ? tr("Group routine clips") : tr("Show all clips")}
+                </button>
+              )}
               {!filtered.length ? (
                 <div className="today-empty">
                   <Clock3 size={30} />

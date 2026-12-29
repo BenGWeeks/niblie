@@ -1,3 +1,4 @@
+import { rememberReview, undoReview } from "@/lib/review-undo";
 import { publicAppURL } from "@/lib/app-url";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -16,7 +17,8 @@ import {
   unchangedLabels,
 } from "@/lib/training-review";
 import { confirmedAnimalIds } from "@/lib/types";
-import { decideStill } from "@/lib/still-review";
+import { skipReview } from "@/lib/adaptive-review";
+import { reviewTarget, decideStill } from "@/lib/still-review";
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -25,6 +27,26 @@ export async function PATCH(
     sameOrigin(request);
     const ctx = await household(request.headers);
     requireEditor(ctx.role);
+    const body = await request.json();
+    if (
+      z
+        .object({ keep: z.literal(true) })
+        .strict()
+        .safeParse(body).success
+    ) {
+      const kept = await db
+        .update(recordings)
+        .set({ routineRule: null, routineMatch: false })
+        .where(
+          and(
+            eq(recordings.id, (await params).id),
+            eq(recordings.householdId, ctx.householdId),
+          ),
+        )
+        .returning({ id: recordings.id });
+      if (!kept.length) throw new HttpError(404, "Moment not found.");
+      return Response.json({ saved: true });
+    }
     const [clip] = await db
       .select(reviewFields)
       .from(recordings)
@@ -50,6 +72,14 @@ export async function PATCH(
       .strict();
     const input = z
       .union([
+        z.object({ undo: z.uuid() }).strict(),
+        z
+          .object({
+            skip: z.literal(true),
+            target: z.string().max(160).nullable(),
+            expectedGuess,
+          })
+          .strict(),
         z
           .object({
             still: z
@@ -90,7 +120,7 @@ export async function PATCH(
           .strict(),
         z.object({ petId: z.uuid().nullable() }).strict(),
       ])
-      .parse(await request.json());
+      .parse(body);
     const expected = "expectedGuess" in input ? input.expectedGuess : undefined;
     const review = "expectedReview" in input ? input.expectedReview : undefined;
     const current = clip.recognition;
@@ -108,6 +138,10 @@ export async function PATCH(
           JSON.stringify(expected.petIds))
     )
       throw conflict;
+    if ("undo" in input) {
+      if (!(await undoReview(ctx.user.id, clip, input.undo))) throw conflict;
+      return Response.json({ saved: true });
+    }
     const confirmed = confirmedAnimalIds(clip);
     if (
       review &&
@@ -131,6 +165,25 @@ export async function PATCH(
       unchangedLabels(clip),
       expected ? pendingGuess : undefined,
     );
+    if ("skip" in input) {
+      if (
+        !expected ||
+        !current ||
+        clip.identityReviewedAt ||
+        confirmed.length ||
+        (reviewTarget(current)?.key ?? null) !== input.target
+      )
+        throw conflict;
+      const recognition = skipReview(current, crypto.randomUUID());
+      if (!recognition) return Response.json({ saved: false, retry: false });
+      const updated = await db
+        .update(recordings)
+        .set({ recognition })
+        .where(scope)
+        .returning({ id: recordings.id });
+      if (!updated.length) throw conflict;
+      return Response.json({ saved: true, retry: !!recognition.recoveryId });
+    }
     if ("still" in input) {
       const decided = current && decideStill(current, input.still);
       if (!decided || expected?.petIds.length !== current?.matches.length)
@@ -147,6 +200,8 @@ export async function PATCH(
       const updated = await db
         .update(recordings)
         .set({
+          routineRule: null,
+          routineMatch: false,
           recognition: decided.recognition,
           ...(decided.confirmed.length
             ? {
@@ -159,9 +214,13 @@ export async function PATCH(
             : {}),
         })
         .where(scope)
-        .returning({ id: recordings.id });
+        .returning(reviewFields);
       if (!updated.length) throw conflict;
-      return Response.json({ saved: true, retry: decided.retry });
+      return Response.json({
+        saved: true,
+        undo: rememberReview(ctx.user.id, clip, updated[0]),
+        retry: decided.retry,
+      });
     }
     // A whole-recording vote from an older app must not replace a partial
     // review of another animal. Explicit edits use the current human labels.
@@ -183,8 +242,11 @@ export async function PATCH(
       const updated = await db
         .update(recordings)
         .set({
+          routineRule: null,
+          routineMatch: false,
           recognition: {
             ...current!,
+            trainingState: undefined,
             ...(rejected
               ? {
                   excludedPetIds: Array.from(
@@ -203,9 +265,14 @@ export async function PATCH(
           },
         })
         .where(scope)
-        .returning({ id: recordings.id });
+        .returning(reviewFields);
       if (!updated.length) throw conflict;
-      return Response.json({ saved: true });
+      return Response.json({
+        saved: true,
+        undo: expected
+          ? rememberReview(ctx.user.id, clip, updated[0])
+          : undefined,
+      });
     }
     const petIds = [
       ...new Set(
@@ -239,6 +306,8 @@ export async function PATCH(
     const changed = await db
       .update(recordings)
       .set({
+        routineRule: null,
+        routineMatch: false,
         ...(current?.stillLabels?.length
           ? {
               recognition: {
@@ -262,9 +331,14 @@ export async function PATCH(
         identityReviewedAt: new Date(),
       })
       .where(scope)
-      .returning({ id: recordings.id });
+      .returning(reviewFields);
     if (!changed.length) throw conflict;
-    return Response.json({ saved: true });
+    return Response.json({
+      saved: true,
+      undo: expected
+        ? rememberReview(ctx.user.id, clip, changed[0])
+        : undefined,
+    });
   } catch (e) {
     return apiError(e);
   }

@@ -37,12 +37,26 @@ export function hasSuggestedIdentity(r: Recording) {
 }
 
 /** Home counts the same pending guesses that Training offers for review. */
+
 export function needsIdentityReview(r: Recording) {
+  if (r.groupedForTraining) return false;
   return (
     r.recognition?.status === "matched" &&
     (hasSuggestedIdentity(r) ||
       (!!r.recognition.stillLabels?.length &&
         !!r.recognition.matches.length &&
         r.animalReview !== "none"))
+  );
+}
+
+export function needsTraining(r: Recording) {
+  return (
+    (!r.recognition?.trainingState && needsIdentityReview(r)) ||
+    (!!r.identifyAnimal &&
+      r.recognition?.status === "uncertain" &&
+      !r.identityReviewedAt &&
+      !r.petId &&
+      !r.petIds?.length &&
+      r.animalReview === "unidentified")
   );
 }

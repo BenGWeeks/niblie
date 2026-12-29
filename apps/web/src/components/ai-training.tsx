@@ -1,4 +1,5 @@
 "use client";
+import { shuffled, watchReview, type Claim } from "@/lib/reviewer-session";
 import { useTranslate } from "@/components/language";
 
 import Image from "next/image";
@@ -14,11 +15,15 @@ import {
   Pencil,
   Play,
   SkipForward,
+  Undo2,
   Sparkles,
 } from "lucide-react";
 import {
   reviewEvidence,
   reviewExpectation,
+  skipRequest,
+  undoRequest,
+  type ReviewUndo,
   trainingExpectation,
   trainingQueue,
 } from "@/lib/training-queue";
@@ -77,6 +82,36 @@ export function AITraining({
 
   const [snapshot, setSnapshot] = useState<Recording | null>(null);
   const reviewId = snapshot?.id;
+  const [undo, setUndo] = useState<ReviewUndo>();
+  useEffect(() => {
+    if (!undo) return;
+    const timeout = setTimeout(() => setUndo(undefined), 6000);
+    return () => clearTimeout(timeout);
+  }, [undo]);
+  async function reverse() {
+    if (!undo || busy) return;
+    setBusy(true);
+    setNotice("");
+    setUndo(undefined);
+    try {
+      const response = await fetch(
+        "/api/v1/recordings/" + undo.id,
+        undoRequest(undo),
+      );
+      if (!response.ok) throw Error();
+      cancelCorrection();
+      setPlayingId(null);
+    } catch {
+      setNotice(tr("Could not undo this review."));
+    }
+    try {
+      await onSaved();
+    } catch {
+      setNotice(tr("Could not refresh saved moments."));
+    } finally {
+      setBusy(false);
+    }
+  }
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [sceneId, setSceneId] = useState<string>();
@@ -98,11 +133,48 @@ export function AITraining({
     remaining,
     older,
   } = trainingQueue(recordings, skipped, waiting);
+  const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
+  const [live, setLive] = useState<{ id: string; waiting: number }>();
+  const [reserved, setReserved] = useState<string[]>([]);
+  const next = shuffled(
+    queue,
+    seed,
+    (r) => !!r.recognition?.excludedPetIds?.length,
+  ).find((r) => !reserved.includes(r.id));
   const recording = snapshot
     ? queue.some((r) => r.id === snapshot.id)
       ? snapshot
       : undefined
-    : queue[0];
+    : next;
+  const activeId = editable ? recording?.id : undefined;
+  useEffect(() => {
+    if (!activeId) return;
+    return watchReview(
+      activeId,
+      async (path) => {
+        const response = await fetch(path, { method: "POST" });
+        if (!response.ok) throw Error("Reservation unavailable");
+        return (await response.json()) as Claim;
+      },
+      (answer) => {
+        if (!answer.claimed) {
+          setReserved((old) =>
+            old.includes(activeId) ? old : [...old, activeId],
+          );
+          if (!snapshot) setPlayingId(null);
+        } else if (answer.waiting !== undefined)
+          setLive({ id: activeId, waiting: answer.waiting });
+      },
+    );
+  }, [activeId, snapshot]);
+  const count =
+    waiting !== undefined &&
+    !before &&
+    !skipped.length &&
+    live &&
+    live.id === activeId
+      ? live.waiting
+      : remaining;
   const evidence = recording ? reviewEvidence(recording, tr) : undefined;
   const target = evidence?.target;
   const scene = sceneId === recording?.id;
@@ -228,6 +300,7 @@ export function AITraining({
       card.current.style.setProperty("--exit", swipeExitMs + "ms");
       drag(card.current, action === "confirm" ? 1 : -1);
     }
+    setUndo(undefined);
     setNotice("");
     setError("");
     try {
@@ -260,6 +333,7 @@ export function AITraining({
         throw Error((await r.json()).error ?? tr("Could not save review."));
       const result = await r.json();
       await onSaved();
+      if (result.undo) setUndo({ id: recording.id, token: result.undo });
       if (result.retry)
         setNotice(tr("Niblie will look for another match for that photo."));
       else if (target && (recording.recognition?.matches.length ?? 0) > 1)
@@ -294,6 +368,15 @@ export function AITraining({
         }
       }}
     >
+      {!recording && undo && !busy && !viewing && !correct && (
+        <button
+          type="button"
+          className="review-notice review-undo"
+          onClick={() => void reverse()}
+        >
+          {tr("Undo")}
+        </button>
+      )}
       {notice && (
         <p className="review-notice" role="alert">
           {notice}
@@ -301,7 +384,21 @@ export function AITraining({
       )}
       {recording && (
         <h2>
-          <Sparkles size={20} /> {tr("Review guesses")}
+          <span className="review-symbol">
+            <Sparkles size={20} />
+            {undo && !busy && !viewing && !correct && (
+              <button
+                className="undo-vote"
+                type="button"
+                aria-label={tr("Undo")}
+                title={tr("Undo")}
+                onClick={() => void reverse()}
+              >
+                <Undo2 size={19} />
+              </button>
+            )}
+          </span>{" "}
+          {tr("Review guesses")}
         </h2>
       )}
       {!recording && reviewId ? (
@@ -325,9 +422,11 @@ export function AITraining({
           <h2>
             {older
               ? tr("More guesses to review")
-              : before || skipped.length
-                ? tr("All remaining guesses skipped")
-                : tr("No more guesses to review")}
+              : reserved.length
+                ? tr("Other reviewers may be working on these photos.")
+                : before || skipped.length
+                  ? tr("All remaining guesses skipped")
+                  : tr("No more guesses to review")}
           </h2>
           {older && (
             <Button onClick={() => setBefore(older)}>
@@ -336,32 +435,36 @@ export function AITraining({
                 : tr("Review {0} older guesses", remaining)}
             </Button>
           )}
-          {!before && !skipped.length && (
+          {!before && !reserved.length && !skipped.length && (
             <p>
               {tr(
                 "New AI suggestions will appear here. Unidentified clips can be reviewed from Home or a device page.",
               )}
             </p>
           )}
-          {(!!before || !!skipped.length) && (
+          {(!!before || !!skipped.length || !!reserved.length) && (
             <Button
               variant="outline"
               onClick={() => {
+                if (reserved.length) void onSaved();
+                setReserved([]);
                 setSkipped([]);
                 setBefore("");
                 focusNext();
               }}
             >
-              {tr("Show skipped guesses")}
+              {reserved.length
+                ? tr("Reload guesses")
+                : tr("Show skipped guesses")}
             </Button>
           )}
         </div>
       ) : (
         <>
           <p className="training-queue-count" role="status">
-            {remaining} {remaining === 1 ? tr("guess") : tr("guesses")}{" "}
+            {count} {count === 1 ? tr("guess") : tr("guesses")}{" "}
             {skipped.length || before
-              ? tr("left this session. Skipped clips stay in the queue.")
+              ? tr("left this session. Skipped clips remain in Moments.")
               : tr("waiting")}
           </p>
           <div className="training-review" data-target={!!target}>
@@ -618,9 +721,11 @@ export function AITraining({
                     <div>
                       <span>
                         <Sparkles size={16} />{" "}
-                        {evidence?.retry
-                          ? tr("Another suggestion")
-                          : tr("AI suggests")}
+                        {recording.identifyAnimal
+                          ? tr("Which animal is this?")
+                          : evidence?.retry
+                            ? tr("Another suggestion")
+                            : tr("AI suggests")}
                       </span>
                       {guesses.map((p) => (
                         <h3 key={p.id}>
@@ -707,7 +812,7 @@ export function AITraining({
                     role="group"
                     aria-label={tr("Review actions")}
                   >
-                    {!target && (
+                    {!target && !recording.identifyAnimal && (
                       <Button
                         className="training-nope"
                         title={tr(
@@ -727,6 +832,12 @@ export function AITraining({
                       onClick={() => {
                         setNotice("");
                         setSkipped((s) => [...s, recording.id]);
+                        // Keep the session skip even if an older gateway cannot reprocess it.
+                        if (editable && !recording.identifyAnimal)
+                          void fetch(
+                            "/api/v1/recordings/" + recording.id,
+                            skipRequest(recording),
+                          ).catch(() => undefined);
                         setPlayingId(null);
                         cancelCorrection();
                         focusNext();

@@ -91,15 +91,34 @@ export async function checkMediaReview(page: Page, origin: string) {
     "/pets/pet0/summary": { day: "2026-01-15", summary: "A calm day." },
     "/day": { pets, devices, recordings: daily, canEdit: true },
   };
+  let reserved = false;
+  let discovery: "before" | "after" | undefined;
   const decisions: string[] = [];
   let correction: unknown;
   const mock = async (route: Route) => {
     const request = route.request(),
       url = new URL(request.url()),
       path = url.pathname.slice("/api/v1".length);
+    if (path.endsWith("/claim"))
+      return route.fulfill({
+        json: {
+          claimed: !reserved || !path.includes("moment0"),
+          waiting: recordings.length,
+        },
+      });
     // Keep keyboard and swipe decisions inside the mock, even on a signed-in page.
     if (request.method() === "PATCH" && path.startsWith("/recordings/")) {
       const decision = request.postDataJSON();
+      if (decision.undo) {
+        expect(decision.undo).toBe("last-answer");
+        recordings.unshift(daily[0]);
+        decisions.pop();
+        return route.fulfill({ json: { saved: true } });
+      }
+      if (decision.skip) {
+        expect(decision.target).toBe("middle_0_250_75_630_465");
+        return route.fulfill({ json: { saved: true, retry: true } });
+      }
       decisions.push(
         decision.still
           ? (decision.still.petId ?? "dismiss")
@@ -114,7 +133,7 @@ export async function checkMediaReview(page: Page, origin: string) {
         const i = daily.findIndex((r) => path === `/recordings/${r.id}`);
         if (i !== -1) Object.assign(daily[i], { petIds: decision.petIds });
       }
-      return route.fulfill({ json: { saved: true } });
+      return route.fulfill({ json: { saved: true, undo: "last-answer" } });
     }
     if (request.method() !== "GET") return route.abort();
     if (request.resourceType() === "image")
@@ -140,6 +159,30 @@ export async function checkMediaReview(page: Page, origin: string) {
         },
       });
     }
+    if (path === "/recordings" && discovery) {
+      const show =
+        discovery === "after" && url.searchParams.get("discovery") === "1";
+      return route.fulfill({
+        json: {
+          devices,
+          recordings: show
+            ? [
+                {
+                  ...recordings[0],
+                  animalReview: "unidentified",
+                  identifyAnimal: true,
+                  recognition: {
+                    status: "uncertain",
+                    presenceVerified: true,
+                    maxVisibleAnimals: 1,
+                    matches: [],
+                  },
+                },
+              ]
+            : [],
+        },
+      });
+    }
     if (path === "/recordings")
       return route.fulfill({
         json: {
@@ -150,6 +193,15 @@ export async function checkMediaReview(page: Page, origin: string) {
       });
     return route.fulfill({ json: fixtures[path] ?? {} });
   };
+  // Reuse the signed-in session across synthetic UI reloads so this test
+  // doesn't exhaust the shared auth limit for later security tests.
+  const session = await page.request.get(origin + "/api/auth/get-session");
+  expect(session.ok()).toBeTruthy();
+  const data = await session.json();
+  expect(data?.user?.id).toBeTruthy();
+  const sessionUrl = "**/api/auth/get-session*";
+  const readSession = (route: Route) => route.fulfill({ json: data });
+  await page.route(sessionUrl, readSession);
   await page.route("**/api/v1/**", mock);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -236,8 +288,80 @@ export async function checkMediaReview(page: Page, origin: string) {
     expect(
       await timeline.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     ).toBeTruthy();
+    await page.addInitScript(() => {
+      if (location.pathname === "/app/training") Math.random = () => 0;
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    discovery = "before";
     await page.goto(origin + "/app/training");
+    await expect(page.getByText("No more guesses to review")).toBeVisible();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/d-before.png" });
+    discovery = "after";
+    await page.reload();
+    await expect(page.getByText("Which animal is this?")).toBeVisible();
+    await expect(page.locator(".training-nope")).toHaveCount(0);
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/d-after.png" });
+    await page.locator(".training-identify").click();
+    await expect(page.locator(".training-correction")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.locator(".training-skip").click();
+    await expect(page.locator(".training-identify")).toHaveCount(0);
+    discovery = undefined;
+    await page.reload();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator(".training-identify")).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/lease-before.png" });
+    if (process.env.REVIEW_EVIDENCE) {
+      await page.screenshot({ path: "/tmp/visit-before.png" });
+      const other = recordings.pop()!;
+      await page.reload();
+      await expect(page.locator(".training-identify")).toBeEnabled();
+      await expect(page.locator(".training-queue-count")).toContainText(
+        "1 guess waiting",
+      );
+      await page.screenshot({ path: "/tmp/visit-after.png" });
+      recordings.push(other);
+    }
+    reserved = true;
+    await page.reload();
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(page.locator(".training-identify")).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/lease-after.png" });
+    reserved = false;
+    await page.reload();
     const identify = page.locator(".training-identify");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/review-before.png" });
+    await expect(page.locator(".training-guess h3")).toContainText("Miso");
+    Object.assign(recordings[0].recognition, { trainingState: "confident" });
+    await page.reload();
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/review-after.png" });
+    Reflect.deleteProperty(recordings[0].recognition, "trainingState");
+    await page.reload();
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/skip-before.png" });
+    const skipped = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/recordings/moment0") &&
+        r.request().method() === "PATCH",
+    );
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    expect((await skipped).ok()).toBe(true);
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/skip-after.png" });
+    await page.reload();
     for (const [width, height] of [
       [1440, 900],
       [390, 844],
@@ -324,6 +448,29 @@ export async function checkMediaReview(page: Page, origin: string) {
     );
     await expect(identify).toBeEnabled();
     await expect(card).toBeFocused();
+    const undo = page.getByRole("button", {
+      name: "Undo",
+      exact: true,
+      includeHidden: true,
+    });
+    await expect(undo).toBeInViewport({ ratio: 1 });
+    const pageHeight = () =>
+      page.evaluate(() => document.documentElement.scrollHeight);
+    const withButton = await pageHeight();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/undo-after.png" });
+    await undo.evaluate((el) => (el.style.display = "none"));
+    expect(await pageHeight()).toBe(withButton);
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/undo-before.png" });
+    await undo.evaluate((el) => (el.style.display = ""));
+    await undo.click();
+    await expect(page.locator(".training-guess h3")).toContainText("Miso");
+    await expect(identify).toBeEnabled();
+    await card.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(identify).toBeEnabled();
     const still = page.locator(".training-still");
     await expect(outline).toBeVisible();
     await expect(still.getByRole("button", { name: "Full frame" })).toHaveCount(
@@ -389,6 +536,7 @@ export async function checkMediaReview(page: Page, origin: string) {
     await expect(thumbs.first()).toBeFocused();
   } finally {
     await page.goto("about:blank");
+    await page.unroute(sessionUrl, readSession);
     await page.unroute("**/api/v1/**", mock);
     if (original) await page.setViewportSize(original);
   }

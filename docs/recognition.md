@@ -21,6 +21,16 @@ therefore a shared candidate family; individual identity still requires visual
 similarity and an appearance check. This is an experimental matcher, not a
 validated feeding controller. Similarity values are not probabilities.
 
+## Reviewing together
+
+Each session shuffles its current page, leaving the chronological cursor intact. The web and mobile clients ask for a 90-second reservation when a card opens and renew it every 30 seconds. This updates the all-dates count while the first page is active. A filtered page or a session with skipped items keeps a local count. A card held by another member is bypassed for this session. If a client goes offline or closes, its lease expires. Reservations are advisory. The first valid save wins and the existing stale-answer checks still protect human decisions. Apply the database migrations before upgrading the gateway.
+
+## One question per likely visit
+
+The gateway filters Training before counting or paging. Within each camera a visit spans at most two minutes from the newest clip. Only a single suggested animal with overlapping boxes can share a question. A different guess, a detection of multiple animals or an uncertain clip breaks the group. The representative has the highest detector score, a proxy for clarity. A confirmed single still for the same animal takes priority. Other clips keep their own labels and remain in Moments. No additional controls are required.
+
+The all-dates queue checks the most recent 20,000 recordings for the selected household or camera. Older recordings remain separate. The day view groups within the selected local day. Existing clients get the shorter suggestions list from the gateway. Updated clients also honour the day view flag.
+
 ## Goat recognition
 
 The detector can find an animal while getting its species wrong. Its model has
@@ -144,3 +154,35 @@ because the inference pipeline runs. Human confirmation remains necessary.
 
 No automatic dispensing, nutritional decisions, eating detection or biscuit
 counting is enabled by identity suggestions.
+
+## Group routine camera clips
+
+Open **Devices**, choose a Home Assistant camera and edit its recording settings.
+Enable **Save animal sightings** and **Group routine clips**, choose the regular
+animals for that camera and select 15, 30 (default) or 60 minutes. Only an owner
+or administrator can change this household setting. It starts off for every
+camera and applies to new clips. Turning it off also restores normal retention for existing clips.
+
+The grouped view shows one example per camera per clock interval, preferring a
+recognised regular over unidentified movement. **Show all clips** expands the
+loaded list. The camera still records and runs recognition. Camera alerts are
+quiet while identification is pending, for unidentified activity and for
+matches limited to the selected animals. Another recognised animal, a tagged
+person or vehicle, and scheduled feeds stay separate. A missed identification
+can put a visitor in a group. Leave grouping off where every alert matters.
+
+The normal household expiry limit always applies. A new unreviewed clip also
+expires after 48 hours if every detected animal matches a selected profile and
+passes the appearance check. Uncertain clips retain their normal lifetime.
+Editors can open a clip and choose **Keep for normal retention**. Reviewing the
+identity also restores normal retention. The training queue remains ungrouped.
+
+## Which suggestions need a person?
+
+New and reprocessed suggestions stay available for correction in Moments. Training sets aside a single match only when one animal was visible, presence and appearance checks passed, detection scored at least 0.90, similarity at least 0.80, margin at least 0.18, and at least four frames each had three supporting examples. These are provisional thresholds, not probabilities. Exclusions and human decisions take priority. A stable sample of roughly one in ten eligible recording IDs stays in Training for spot checks. No automatic suggestion becomes a confirmed label or reference. The backlog can grow as new recordings arrive.
+
+## One-tap Skip
+
+A skip is not a negative label. A pending, unreviewed guess moves out of Training while the local worker samples both normal and interleaved frames. It looks for separate detections, discards overlapping or low-detail candidates and reruns identity and appearance checks against current examples. These checks are heuristics. A single merged detection cannot always be separated. The worker never guesses a split by cutting a box in half.
+
+Skipped crops are remembered. Without a usable alternative, the recording remains in Moments, where it can still be labelled. After three skipped crops the system stops prompting on that recording. Human-labelled subjects and retries fixed to a rejected crop are skipped locally only. Older gateways and connection failures also fall back to a session-only skip. Upgrade the local recognition server and worker together with the gateway before use.

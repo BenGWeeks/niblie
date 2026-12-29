@@ -11,7 +11,7 @@ import numpy as np
 import onnxruntime as ort
 from huggingface_hub import hf_hub_download
 from fastapi import FastAPI, Header, HTTPException
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageFilter, ImageStat
 from pydantic import BaseModel, Field
 from torchvision.ops import nms
 from transformers import RTDetrImageProcessor, RTDetrV2ForObjectDetection
@@ -39,6 +39,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 class Encode(BaseModel):
     images: list[str] = Field(min_length=1, max_length=12)
+    refine: bool = False
     detection_threshold: float = Field(default=0.6, ge=0.25, le=0.8, alias="detectionThreshold")
 
 def auth(authorization):
@@ -50,6 +51,14 @@ def auth(authorization):
 def health(authorization: str | None = Header(default=None)):
     auth(authorization)
     return {"ready": bool(models), "model": MODEL_VERSION, "device": models.get("device")}
+
+def clear_crop(crop):
+    # Compare at a fixed scale. Reject extreme lighting, low contrast,
+    # and crops with almost no edge detail before matching a skipped still.
+    grey = crop.convert("L").resize((96, 96))
+    stats = ImageStat.Stat(grey)
+    edges = grey.filter(ImageFilter.FIND_EDGES).crop((2, 2, 94, 94))
+    return 22 < stats.mean[0] < 238 and stats.stddev[0] >= 12 and ImageStat.Stat(edges).mean[0] >= 5
 
 @app.post("/encode")
 def encode(payload: Encode, authorization: str | None = Header(default=None)):
@@ -78,7 +87,7 @@ def encode(payload: Encode, authorization: str | None = Header(default=None)):
                 allowed = [(i, models["detector"].config.id2label[int(label)]) for i, label in enumerate(detected["labels"])
                     if models["detector"].config.id2label[int(label)] in {"cat", "dog", "sheep", "cow", "horse", "bird"}]
                 indices = torch.tensor([i for i, _ in allowed], device=models["device"], dtype=torch.long)
-                keep = nms(detected["boxes"][indices], detected["scores"][indices], 0.45).tolist() if len(indices) else []
+                keep = nms(detected["boxes"][indices], detected["scores"][indices], 0.70 if payload.refine else 0.45).tolist() if len(indices) else []
                 detections, crops = [], []
                 for k in keep[:8]:
                     i, species = allowed[k]
@@ -90,6 +99,8 @@ def encode(payload: Encode, authorization: str | None = Header(default=None)):
                     crop=image.crop((max(0,int(x1-dx)),max(0,int(y1-dy)),min(image.width,int(x2+dx)),min(image.height,int(y2+dy))))
                     crops.append(crop.resize((224,224),Image.Resampling.BICUBIC))
                     detections.append({"species":species,"box":[round(v,1) for v in box],"detectionScore":round(float(detected["scores"][i]),4)})
+                    if payload.refine:
+                        detections[-1]["clear"] = clear_crop(crop)
                 if crops:
                     pixels=np.stack([np.asarray(crop,dtype=np.float32).transpose(2,0,1)/255.0 for crop in crops])
                     pixels=(pixels-np.array([0.485,0.456,0.406],dtype=np.float32)[None,:,None,None])/np.array([0.229,0.224,0.225],dtype=np.float32)[None,:,None,None]

@@ -44,6 +44,7 @@ export function decideStill(current: IdentityRecognition, choice: StillChoice) {
   const retry = !remaining.length && !confirmed.length && !choice.petId;
   const next: IdentityRecognition = {
     ...current,
+    trainingState: undefined,
     matches: remaining,
     status: remaining.length ? "matched" : "uncertain",
     reason: remaining.length

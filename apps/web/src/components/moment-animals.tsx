@@ -174,6 +174,27 @@ export function MomentDialog({
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
+  async function keep() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(
+        "/api/v1/recordings/" + encodeURIComponent(recording.id),
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keep: true }),
+        },
+      );
+      if (!response.ok) throw Error();
+      await onSaved();
+      dialog.current?.close();
+    } catch {
+      setError(tr("Could not keep this clip."));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save() {
     setBusy(true);
     setError("");
@@ -228,6 +249,11 @@ export function MomentDialog({
           </button>
         </div>
       </header>
+      {editable && recording.routineRule && recording.routineMatch && (
+        <Button disabled={busy} onClick={keep}>
+          {tr("Keep for normal retention")}
+        </Button>
+      )}
       <video
         aria-label={tr("Moment playback")}
         key={recording.id}

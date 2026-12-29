@@ -1,3 +1,4 @@
+import { classifyReview } from "@/lib/adaptive-review";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -15,6 +16,7 @@ import sharp from "sharp";
 import { apiError, HttpError } from "@/lib/access";
 import { requireBridge } from "@/lib/bridge-access";
 import { db } from "@/lib/db";
+import { routineMatch } from "@/lib/routine-moments";
 import { goatIds } from "@/lib/animal-species";
 import type { ReviewPreview } from "@/lib/types";
 import { targetKey } from "@/lib/still-review";
@@ -239,6 +241,7 @@ export async function PATCH(request: Request) {
       .object({
         deviceId: z.uuid(),
         recordingId: z.uuid(),
+        recoveryId: z.uuid().optional(),
         recognition: z
           .object({
             model: z.literal("rtdetr-v2-r18+pet-reid-small-v1"),
@@ -280,6 +283,7 @@ export async function PATCH(request: Request) {
             referenceCount: z.number().int().min(0).max(10000),
             maxVisibleAnimals: z.number().int().min(0).max(8),
             appearanceChecked: z.boolean().optional(),
+            allDetectionsMatched: z.boolean().optional(),
             presenceVerified: z.boolean().optional(),
             appearanceModel: z.string().max(100).optional(),
             reason: z.string().max(300),
@@ -317,7 +321,10 @@ export async function PATCH(request: Request) {
     if (data.recognition.matches.some((m) => excluded.includes(m.petId)))
       throw new HttpError(409, "A reviewer already ruled out this animal.");
     const [source] = await db
-      .select({ recognition: recordings.recognition })
+      .select({
+        recognition: recordings.recognition,
+        routineRule: recordings.routineRule,
+      })
       .from(recordings)
       .where(
         and(
@@ -326,6 +333,8 @@ export async function PATCH(request: Request) {
           eq(recordings.deviceId, device.id),
         ),
       );
+    if (data.recoveryId !== source?.recognition?.recoveryId)
+      throw new HttpError(409, "Review changed.");
     const retryPreview = source?.recognition?.retryPreview;
     if (
       retryPreview &&
@@ -341,6 +350,7 @@ export async function PATCH(request: Request) {
     const scope = and(
       sql`coalesce(json_extract(${recordings.recognition}, '$.excludedPetIds'), '[]') = ${JSON.stringify(excluded)}`,
       notDismissed(data.recognition.referenceVersion),
+      sql`json_extract(${recordings.recognition}, '$.recoveryId') is ${data.recoveryId ?? null}`,
       eq(recordings.id, data.recordingId),
       eq(recordings.deviceId, device.id),
       eq(recordings.householdId, device.householdId),
@@ -351,9 +361,20 @@ export async function PATCH(request: Request) {
     const changed = await db
       .update(recordings)
       .set({
+        routineMatch:
+          !retryPreview &&
+          routineMatch(source?.routineRule ?? null, data.recognition),
         recognition: retryPreview
-          ? { ...data.recognition, retryPreview }
-          : data.recognition,
+          ? {
+              ...data.recognition,
+              retryPreview,
+              skippedPreviews: source?.recognition?.skippedPreviews,
+            }
+          : classifyReview(
+              data.recordingId,
+              data.recognition,
+              source?.recognition?.skippedPreviews,
+            ),
         ...(data.recognition.matches.length ||
         data.recognition.presenceVerified === true
           ? { source: "animal-camera" }

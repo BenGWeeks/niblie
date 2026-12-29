@@ -1,3 +1,8 @@
+import {
+  shuffled,
+  watchReview,
+  type Claim,
+} from "../../web/src/lib/reviewer-session";
 import { useTranslate } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -10,7 +15,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { needsIdentityReview } from "../../web/src/lib/moment-activity";
+import { compactMoments } from "../../web/src/lib/routine-moments";
+import { needsTraining } from "../../web/src/lib/moment-activity";
 import { StatusBar } from "expo-status-bar";
 import { MomentPlayer, PlaybackMessage } from "./MomentPlayer";
 import { SuggestedPets, PetChoices } from "./TrainingPets";
@@ -23,6 +29,9 @@ import {
 import { ReviewPhoto } from "./ReviewPhoto";
 import {
   trainingQueue,
+  skipRequest,
+  undoRequest,
+  type ReviewUndo,
   trainingExpectation,
   reviewEvidence,
 } from "../../web/src/lib/training-queue";
@@ -147,7 +156,8 @@ type QueuePage = {
 export function Moments({
   pets,
   formats,
-  recordings,
+  recordings: allClips,
+  canEdit,
   devices,
   suggestions,
   waiting,
@@ -155,13 +165,20 @@ export function Moments({
   setBefore,
   onSaved,
 }: ReviewProps &
-  QueuePage & { recordings?: Recording[]; suggestions?: Recording[] }) {
+  QueuePage & {
+    canEdit?: boolean;
+    recordings?: Recording[];
+    suggestions?: Recording[];
+  }) {
   const tr = useTranslate();
 
+  const [expanded, setExpanded] = useState(false);
+  const summary = compactMoments(allClips ?? []);
+  const recordings = expanded ? allClips : summary;
   const [review, setReview] = useState(false);
   const [open, setOpen] = useState<string>();
   const [limit, setLimit] = useState(12);
-  const queue = suggestions?.filter(needsIdentityReview);
+  const queue = suggestions?.filter(needsTraining);
   const total = waiting ?? queue?.length ?? 0;
   return (
     <>
@@ -208,6 +225,12 @@ export function Moments({
           )}
         </View>
       )}
+      {!!allClips && summary.length < allClips.length && (
+        <Action
+          title={expanded ? tr("Group routine clips") : tr("Show all clips")}
+          onPress={() => setExpanded(!expanded)}
+        />
+      )}
       {recordings?.slice(0, limit).map((r) => {
         const { status, ids } = identity(r);
         const names = ids.map(
@@ -234,6 +257,9 @@ export function Moments({
               </Text>
             )}
             {open === r.id && <ClipPreview clip={r} />}
+            {open === r.id && canEdit && r.routineRule && r.routineMatch && (
+              <KeepClip clip={r} onSaved={onSaved} />
+            )}
             <Action
               title={open === r.id ? tr("Close preview") : tr("View moment")}
               onPress={() => setOpen(open === r.id ? undefined : r.id)}
@@ -247,7 +273,7 @@ export function Moments({
           onPress={() => setLimit(limit + 12)}
         />
       )}
-      {recordings?.length === 0 && (
+      {allClips?.length === 0 && (
         <Text style={ui.muted}>
           {tr(
             "No moments yet. Recorded visits appear here after a recorder is connected.",
@@ -270,6 +296,30 @@ function ReviewQueue({
 
   const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [undo, setUndo] = useState<ReviewUndo>();
+  useEffect(() => {
+    if (!undo) return;
+    const timeout = setTimeout(() => setUndo(undefined), 6000);
+    return () => clearTimeout(timeout);
+  }, [undo]);
+  async function reverse() {
+    if (!undo || busy) return;
+    setBusy(true);
+    setNotice("");
+    setUndo(undefined);
+    try {
+      await request("/api/v1/recordings/" + undo.id, undoRequest(undo));
+    } catch {
+      setNotice(tr("Could not undo this review."));
+    }
+    try {
+      await props.onSaved();
+    } catch {
+      setNotice(tr("Could not refresh saved moments."));
+    } finally {
+      setBusy(false);
+    }
+  }
   const [notice, setNotice] = useState("");
   useEffect(() => {
     if (!notice || busy) return;
@@ -277,7 +327,39 @@ function ReviewQueue({
     return () => clearTimeout(timer);
   }, [notice, busy]);
   const { shown, remaining, older } = trainingQueue(clips, skipped, waiting);
-  const clip = shown[0];
+  const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
+  const [live, setLive] = useState<{ id: string; waiting: number }>();
+  const [reserved, setReserved] = useState<string[]>([]);
+  const next = shuffled(
+    shown,
+    seed,
+    (r) => !!r.recognition?.excludedPetIds?.length,
+  ).find((r) => !reserved.includes(r.id));
+  const clip = next;
+  const activeId = clip?.id;
+  useEffect(() => {
+    if (!activeId) return;
+    return watchReview(
+      activeId,
+      (path) => request<Claim>(path, { method: "POST" }),
+      (answer) => {
+        if (!answer.claimed) {
+          setReserved((old) =>
+            old.includes(activeId) ? old : [...old, activeId],
+          );
+        } else if (answer.waiting !== undefined)
+          setLive({ id: activeId, waiting: answer.waiting });
+      },
+    );
+  }, [activeId]);
+  const count =
+    waiting !== undefined &&
+    !before &&
+    !skipped.length &&
+    live &&
+    live.id === activeId
+      ? live.waiting
+      : remaining;
   const target = clip && reviewEvidence(clip)?.target;
   const [watching, setWatching] = useState<string>();
   const { width, height } = useWindowDimensions();
@@ -314,10 +396,11 @@ function ReviewQueue({
         <StatusBar hidden={immersive} style={immersive ? "light" : "dark"} />
         {!immersive && (
           <ReviewHeader
-            remaining={remaining}
+            remaining={count}
             skipped={!!(skipped.length || before)}
             busy={busy}
             playing={playing}
+            undo={undo && !playing && !busy ? () => void reverse() : undefined}
             close={playing ? () => setWatching(undefined) : close}
             help={
               !playing && target && clip
@@ -351,9 +434,15 @@ function ReviewQueue({
             busy={busy}
             setBusy={setBusy}
             setNotice={setNotice}
+            setUndo={setUndo}
             skip={() => {
               setNotice("");
               setSkipped((ids) => [...ids, clip.id]);
+              if (clip.identifyAnimal) return;
+              void request(
+                "/api/v1/recordings/" + clip.id,
+                skipRequest(clip),
+              ).catch(() => undefined);
             }}
           />
         ) : (
@@ -361,9 +450,11 @@ function ReviewQueue({
             <Text style={ui.title}>
               {older
                 ? tr("More guesses to review")
-                : skipped.length || before
-                  ? tr("All remaining guesses skipped")
-                  : tr("No more guesses to review")}
+                : reserved.length
+                  ? tr("Other reviewers may be working on these photos.")
+                  : skipped.length || before
+                    ? tr("All remaining guesses skipped")
+                    : tr("No more guesses to review")}
             </Text>
             {!!older && (
               <Action
@@ -376,10 +467,16 @@ function ReviewQueue({
                 onPress={() => setBefore?.(older)}
               />
             )}
-            {(skipped.length > 0 || !!before) && (
+            {(skipped.length > 0 || !!before || !!reserved.length) && (
               <Action
-                title={tr("Show skipped guesses")}
+                title={
+                  reserved.length
+                    ? tr("Reload guesses")
+                    : tr("Show skipped guesses")
+                }
                 onPress={() => {
+                  if (reserved.length) void props.onSaved();
+                  setReserved([]);
                   setSkipped([]);
                   setBefore?.("");
                 }}
@@ -434,7 +531,9 @@ function ReviewCard({
   setBusy,
   skip,
   setNotice,
+  setUndo,
 }: ReviewProps & {
+  setUndo: (value: ReviewUndo | undefined) => void;
   setNotice: (message: string) => void;
   playing: boolean;
   setPlaying: (value: boolean) => void;
@@ -496,6 +595,7 @@ function ReviewCard({
             ? { petIds: selected }
             : { noAnimals: true };
     saving.current = true;
+    setUndo(undefined);
     setNotice("");
     setBusy(true);
     setError("");
@@ -504,6 +604,7 @@ function ReviewCard({
         saveLabels(clip, choice),
         target && action !== "edit" ? showSwipeAnswer() : undefined,
       ]);
+      if (result.undo) setUndo({ id: clip.id, token: result.undo });
       if (result.retry)
         setNotice(tr("Niblie will look for another match for that photo."));
       else if (target && expectedGuess.petIds.length > 1)
@@ -569,11 +670,17 @@ function ReviewCard({
         />
       ) : (
         <>
-          <SuggestedPets pets={known} retry={evidence?.retry} />
+          {clip.identifyAnimal ? (
+            <Text style={ui.title}>{tr("Which animal is this?")}</Text>
+          ) : (
+            <SuggestedPets pets={known} retry={evidence?.retry} />
+          )}
           <Text style={ui.muted}>
-            {tr(
-              "There’s no saved close-up for this older guess. Check the clip to label the whole moment.",
-            )}
+            {clip.identifyAnimal
+              ? tr("Watch the full clip before labelling this moment.")
+              : tr(
+                  "There’s no saved close-up for this older guess. Check the clip to label the whole moment.",
+                )}
           </Text>
           <Action
             title={tr("Watch the clip ·") + " " + clip.durationSeconds + "s"}
@@ -585,11 +692,13 @@ function ReviewCard({
             disabled={busy}
             onPress={() => setEditing(true)}
           />
-          <Action
-            title={tr("Dismiss suggestion")}
-            disabled={busy}
-            onPress={() => void save("reject")}
-          />
+          {!clip.identifyAnimal && (
+            <Action
+              title={tr("Dismiss suggestion")}
+              disabled={busy}
+              onPress={() => void save("reject")}
+            />
+          )}
           <Action title={tr("Skip")} disabled={busy} onPress={skip} />
         </>
       )}
@@ -756,19 +865,20 @@ async function saveLabels(
     | { noAnimals: boolean }
     | { rejectSuggestion: boolean; tryAnother?: boolean },
 ) {
-  const result = await request<{ saved: boolean; retry?: boolean }>(
-    "/api/v1/recordings/" + clip.id,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...choice,
-        ...("still" in choice
-          ? trainingExpectation(clip)
-          : reviewExpectation(clip)),
-      }),
-    },
-  );
+  const result = await request<{
+    saved: boolean;
+    undo?: string;
+    retry?: boolean;
+  }>("/api/v1/recordings/" + clip.id, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...choice,
+      ...("still" in choice
+        ? trainingExpectation(clip)
+        : reviewExpectation(clip)),
+    }),
+  });
   if (!result.saved) throw Error("The review wasn’t saved. Try again.");
   return result;
 }
@@ -844,5 +954,38 @@ export function MomentCorrection({
         />
       )}
     </View>
+  );
+}
+
+export function KeepClip({
+  clip,
+  onSaved,
+}: {
+  clip: Recording;
+  onSaved: () => Promise<void>;
+}) {
+  const tr = useTranslate();
+  const [busy, setBusy] = useState(false);
+  async function keep() {
+    setBusy(true);
+    try {
+      await request("/api/v1/recordings/" + encodeURIComponent(clip.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keep: true }),
+      });
+      await onSaved();
+    } catch {
+      Alert.alert(tr("Could not keep this clip."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Action
+      title={tr("Keep for normal retention")}
+      disabled={busy}
+      onPress={() => void keep()}
+    />
   );
 }

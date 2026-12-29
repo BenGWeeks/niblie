@@ -1,6 +1,6 @@
 import type { Translate } from "./language";
 import { reviewTarget } from "./still-review";
-import { needsIdentityReview } from "./moment-activity";
+import { needsIdentityReview, needsTraining } from "./moment-activity";
 import { confirmedAnimalIds, momentAnimalIds, type Recording } from "./types";
 
 // A dated queue contains the whole day. All dates uses a bounded page with
@@ -11,7 +11,7 @@ export function trainingQueue(
   total?: number,
 ) {
   const suggestions = records
-    .filter(needsIdentityReview)
+    .filter(needsTraining)
     .sort((a, b) => Number(isRetry(a)) - Number(isRetry(b)));
   const shown = suggestions.filter((r) => !skipped.includes(r.id));
   const remaining =
@@ -67,7 +67,19 @@ export function trainingExpectation(clip: Recording) {
   };
 }
 
-export const suggestionsPath = "/api/v1/recordings?suggestions=1";
+export function skipRequest(clip: Recording) {
+  return {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...trainingExpectation(clip),
+      skip: true,
+      target: reviewTarget(clip.recognition)?.key ?? null,
+    }),
+  };
+}
+
+export const suggestionsPath = "/api/v1/recordings?suggestions=1&discovery=1";
 
 // Send only the decision the reviewer saw. An old machine guess may still
 // be present on a manually labelled moment and must never trump that review.
@@ -86,4 +98,13 @@ export function reviewExpectation(clip: Recording) {
           animalReview: clip.animalReview ?? "unidentified",
         },
       };
+}
+
+export type ReviewUndo = { id: string; token: string };
+export function undoRequest(undo: ReviewUndo) {
+  return {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ undo: undo.token }),
+  };
 }

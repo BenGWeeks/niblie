@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import {
+  Undo2,
   ArrowLeft,
   ChevronRight,
   CircleHelp,
@@ -24,6 +25,7 @@ import type { Pet } from "./api";
 import { ui } from "./ui";
 
 export function ReviewHeader({
+  undo,
   remaining,
   skipped,
   help,
@@ -31,6 +33,7 @@ export function ReviewHeader({
   close,
   busy,
 }: {
+  undo?: () => void;
   remaining: number;
   skipped: boolean;
   help?: () => void;
@@ -44,11 +47,30 @@ export function ReviewHeader({
   const roomy = width / fontScale > 337;
   return (
     <View style={s.header}>
-      <Image
-        accessible={false}
-        source={require("../assets/niblie-cat-icon.png")}
-        style={s.logo}
-      />
+      {undo ? (
+        <Pressable
+          style={[
+            s.logo,
+            {
+              backgroundColor: "#184d3a",
+              alignItems: "center",
+              justifyContent: "center",
+            },
+          ]}
+          hitSlop={5}
+          accessibilityRole="button"
+          accessibilityLabel={tr("Undo")}
+          onPress={undo}
+        >
+          <Undo2 size={20} color="white" />
+        </Pressable>
+      ) : (
+        <Image
+          accessible={false}
+          source={require("../assets/niblie-cat-icon.png")}
+          style={s.logo}
+        />
+      )}
       {width / fontScale > 298 && (
         <Text style={s.title}>{tr("AI Training")}</Text>
       )}

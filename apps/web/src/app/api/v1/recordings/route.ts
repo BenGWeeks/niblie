@@ -1,3 +1,5 @@
+import { visitFilter } from "@/lib/review-visits";
+import { discoveries, discoveryScope } from "@/lib/discovery";
 import {
   getTableColumns,
   gte,
@@ -11,7 +13,12 @@ import {
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import { beforeGuess, firstGuess, pendingGuess } from "@/lib/training-review";
+import {
+  beforeGuess,
+  firstGuess,
+  pendingGuess,
+  trainingPending,
+} from "@/lib/training-review";
 import { apiError, household } from "@/lib/access";
 import { db } from "@/lib/db";
 import { devices, recordings } from "@/lib/schema";
@@ -60,6 +67,13 @@ export async function GET(request: Request) {
               .parse(query.get("beforeTime") ?? undefined),
           }
         : null;
+    const visible = suggestions
+      ? await visitFilter(db, householdId)
+      : undefined;
+    const unknown =
+      suggestions && query.get("discovery") === "1"
+        ? await discoveries(db, householdId)
+        : new Set<string>();
     const rows = await db
       .select({
         ...fields,
@@ -70,8 +84,11 @@ export async function GET(request: Request) {
         and(
           eq(recordings.householdId, householdId),
           timeline,
+          visible,
           deviceId ? eq(recordings.deviceId, deviceId) : undefined,
-          suggestions ? pendingGuess : undefined,
+          suggestions
+            ? or(trainingPending, discoveryScope(unknown))
+            : undefined,
           cursor ? beforeGuess(cursor) : undefined,
           petId === "unidentified"
             ? and(
@@ -109,7 +126,9 @@ export async function GET(request: Request) {
       {
         recordings: rows.map(({ waiting, ...clip }) => {
           void waiting;
-          return clip;
+          return unknown.has(clip.id)
+            ? { ...clip, identifyAnimal: true }
+            : clip;
         }),
         ...(suggestions
           ? {

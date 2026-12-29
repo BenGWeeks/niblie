@@ -19,7 +19,8 @@ import type { Pet, Device } from "./api";
 import type { DateFormats } from "./dates";
 import { moveDay } from "./calendar";
 import { useResource } from "./resource";
-import { ui, RequestState } from "./ui";
+import { compactMoments } from "../../web/src/lib/routine-moments";
+import { Action, ui, RequestState } from "./ui";
 import {
   dayActivity,
   dayPath,
@@ -71,6 +72,7 @@ export function DaySection({
     setLane(null);
     setGroup(null);
   }
+  const [expanded, setExpanded] = useState(false);
   const [paused, setPaused] = useState(false);
   const day = chosen ?? formats.currentDay();
   const resource = useResource<Day>(
@@ -160,6 +162,7 @@ export function DaySection({
       </>
     );
 
+  const showAll = expanded || pet || requested;
   const {
     rows: sourceRows,
     stats,
@@ -176,7 +179,9 @@ export function DaySection({
     : group &&
       current?.moments.filter(({ clip }) => group.clipIds.has(clip.id));
   const selected = selection?.length ? selection : null;
-  const clips = (selected ?? view.moments).map((m) => m.clip).reverse();
+  const allClips = (selected ?? view.moments).map((m) => m.clip).reverse();
+  const summary = compactMoments(allClips);
+  const clips = showAll || selected ? allClips : summary;
   const linked = notificationClip(clips, device?.id, requested);
   const { start, zoom } = range;
   const span = ranges[zoom];
@@ -331,6 +336,14 @@ export function DaySection({
             setRequested(undefined);
             setFilter(value);
             clearSelection();
+          }}
+        />
+      )}
+      {!pet && !selected && !requested && summary.length < allClips.length && (
+        <Action
+          title={expanded ? tr("Group routine clips") : tr("Show all clips")}
+          onPress={() => {
+            setExpanded(!expanded);
           }}
         />
       )}

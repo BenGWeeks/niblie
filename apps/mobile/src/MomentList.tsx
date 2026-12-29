@@ -18,7 +18,7 @@ import { cameraSubjects } from "../../web/src/lib/camera-events";
 import { eventKind } from "../../web/src/lib/moment-activity";
 import { Action, ui } from "./ui";
 import { AnimalPhoto } from "./AnimalPhoto";
-import { ClipPreview, MomentCorrection } from "./Moments";
+import { KeepClip, ClipPreview, MomentCorrection } from "./Moments";
 
 export function MomentList({
   clips,
@@ -191,6 +191,15 @@ export function MomentList({
                 !!identity(open).confirmed.length && (
                   <Text style={ui.muted}>{tr("Reviewed in AI Training")}</Text>
                 )}
+              {editable && open.routineRule && open.routineMatch && (
+                <KeepClip
+                  clip={open}
+                  onSaved={async () => {
+                    change();
+                    await onSaved();
+                  }}
+                />
+              )}
               {editable && (
                 <MomentCorrection
                   clip={open}

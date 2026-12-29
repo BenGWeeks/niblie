@@ -1,4 +1,5 @@
 "use client";
+import { compactMoments } from "@/lib/routine-moments";
 import { useTranslate } from "@/components/language";
 
 import { matchesEvent } from "@/lib/moment-activity";
@@ -40,7 +41,8 @@ export function DeviceMoments({
     [to, setTo] = useState("");
   const [visible, setVisible] = useState(24);
   const dayKey = (value: string) => calendarDay(value, preferences.timeZone);
-  const filtered = recordings.filter((r) => {
+  const [expanded, setExpanded] = useState(false);
+  const allClips = recordings.filter((r) => {
     const ids = momentAnimalIds(r);
     const key = dayKey(r.startedAt);
     return (
@@ -59,8 +61,19 @@ export function DeviceMoments({
       (!to || key <= to)
     );
   });
+  const summary = compactMoments(allClips);
+  const filtered = expanded ? allClips : summary;
   return (
     <section className="profile-panel device-moments-panel">
+      {" "}
+      {summary.length < allClips.length && (
+        <button
+          className="secondary-button"
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? tr("Group routine clips") : tr("Show all clips")}
+        </button>
+      )}
       <div className="moments-section-heading">
         <div>
           <h2>{tr("Saved moments")}</h2>

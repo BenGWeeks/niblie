@@ -1,6 +1,7 @@
 import { isGoat } from "../../apps/web/src/lib/animal-species";
 
 export type Detection = {
+  clear?: boolean;
   species: string;
   box: number[];
   detectionScore: number;
@@ -81,6 +82,17 @@ export type Evidence = {
   references: Example[];
 };
 
+// Every vote covers at most one detection per animal per frame.
+// A visitor can appear in different frames without changing peak occupancy.
+export function coversDetections(
+  frames: Detection[][],
+  matches: IdentityResult["matches"],
+) {
+  const count = frames.reduce((total, frame) => total + frame.length, 0);
+  return (
+    count > 0 && count === matches.reduce((total, m) => total + m.frames, 0)
+  );
+}
 export function matchFrames(
   frames: Detection[][],
   references: Example[],

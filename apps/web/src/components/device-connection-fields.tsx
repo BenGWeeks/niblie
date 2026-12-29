@@ -256,13 +256,19 @@ export function DeviceConnectionFields({
 export function SightingOption({
   enabled = false,
   motion = false,
+  animals,
+  rule,
 }: {
   enabled?: boolean;
   motion?: boolean;
+  animals?: { id: string; name: string }[];
+  rule?: import("@/lib/routine-moments").RoutineRule | null;
 }) {
   const tr = useTranslate();
 
   const [active, setActive] = useState(enabled);
+  const [group, setGroup] = useState(!!rule);
+  const [selected, setSelected] = useState(rule?.petIds ?? []);
   return (
     <>
       <label className="sighting-option">
@@ -281,6 +287,67 @@ export function SightingOption({
           </small>
         </span>
       </label>
+      {active && !!animals?.length && (
+        <>
+          <label className="sighting-option">
+            <input
+              type="checkbox"
+              checked={group}
+              onChange={(e) => setGroup(e.target.checked)}
+            />
+            <span>
+              {tr("Group routine clips")}
+              <small>
+                {tr(
+                  "Show one clip per interval and mute alerts for selected animals and unidentified activity. Other recognised animals stay visible.",
+                )}
+              </small>
+            </span>
+          </label>
+          {group && (
+            <fieldset>
+              <legend>{tr("Regular animals")}</legend>
+              {animals.map((p) => (
+                <label className="sighting-option" key={p.id}>
+                  <input
+                    type="checkbox"
+                    name="regular"
+                    value={p.id}
+                    checked={selected.includes(p.id)}
+                    required={
+                      !animals.some((a) => selected.includes(a.id)) &&
+                      p === animals[0]
+                    }
+                    onChange={(e) =>
+                      setSelected(
+                        e.target.checked
+                          ? [...selected, p.id]
+                          : selected.filter((id) => id !== p.id),
+                      )
+                    }
+                  />
+                  {p.name}
+                </label>
+              ))}
+              <label>
+                {tr("Interval")}
+                <select name="interval" defaultValue={rule?.minutes ?? 30}>
+                  {[15, 30, 60].map((m) => (
+                    <option key={m} value={m}>
+                      {tr("{0} min", m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small>
+                {tr(
+                  "New clips matching only these animals expire after 48 hours unless kept or reviewed. Household limits still apply.",
+                )}
+              </small>
+            </fieldset>
+          )}
+        </>
+      )}
       {active && (
         <label className="sighting-option">
           <input type="checkbox" name="recordMotion" defaultChecked={motion} />

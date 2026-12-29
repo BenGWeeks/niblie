@@ -1196,6 +1196,61 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
         })
       ).status(),
     ).toBe(200);
+    await test.step("one-tap skip requests fresh evidence and blocks an old worker", async () => {
+      const skip = (target: string | null) =>
+        owner.patch("/api/v1/recordings/" + id, {
+          headers: { Origin: origin },
+          data: {
+            skip: true,
+            target,
+            expectedGuess: {
+              version: suggestion.recognition.referenceVersion,
+              petIds: [petId],
+            },
+          },
+        });
+      expect((await skip("wrong")).status()).toBe(409);
+      expect(await (await skip(null)).json()).toEqual({
+        saved: true,
+        retry: true,
+      });
+      const after = (await (await owner.get("/api/v1/recordings/" + id)).json())
+        .recording;
+      expect(after.identityReviewedAt).toBeNull();
+      expect(after.recognition.excludedPetIds).toBeUndefined();
+      expect(after.recognition.trainingState).toBe("deferred");
+      const rescore = (data: object) =>
+        owner.patch("/api/bridge/recognition", {
+          headers: recognitionHeaders,
+          data,
+        });
+      expect((await rescore(suggestion)).status()).toBe(409);
+      const improved = {
+        ...suggestion,
+        recoveryId: after.recognition.recoveryId,
+        recognition: {
+          ...suggestion.recognition,
+          matches: [
+            {
+              ...suggestion.recognition.matches[0],
+              preview: {
+                phase: "start",
+                frame: 2,
+                box: [1, 1, 80, 90],
+                detectionScore: 0.8,
+              },
+            },
+          ],
+        },
+      };
+      expect((await rescore(improved)).status()).toBe(200);
+      expect((await rescore(improved)).status()).toBe(409);
+      // Restore a legacy suggestion for the independent tests below.
+      await sqlite.execute({
+        sql: "UPDATE recording SET recognition=? WHERE id=?",
+        args: [JSON.stringify(suggestion.recognition), id],
+      });
+    });
     const suggested = (
       await (await owner.get(`/api/v1/recordings/${id}`)).json()
     ).recording;
@@ -1206,6 +1261,16 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
         (p: { id: string }) => p.id === petId,
       ).stats.taggedMomentCount,
     ).toBe(0);
+    const lease = await owner.post(`/api/v1/recordings/${id}/claim`, {
+      headers: { Origin: origin },
+    });
+    expect(await lease.json()).toMatchObject({ claimed: true });
+    const foreign = await visitor.post(`/api/v1/recordings/${id}/claim`, {
+      headers: { Origin: origin },
+    });
+    if (foreign.ok())
+      expect(await foreign.json()).toMatchObject({ claimed: false });
+    else expect([401, 403]).toContain(foreign.status());
     expect(suggested.recognition.matches[0].petId).toBe(petId);
     expect(
       (await (await owner.get(`/api/v1/recordings?petId=${petId}`)).json())
@@ -1287,6 +1352,33 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       },
     };
     const reviewPath = `/api/v1/recordings/${id}`;
+    await test.step("Undo restores either vote once and cannot replace later labels", async () => {
+      const answer = async (data: object) => {
+        const result = await owner.patch(reviewPath, {
+          ...reject,
+          data: { expectedGuess: reject.data.expectedGuess, ...data },
+        });
+        expect(result.status()).toBe(200);
+        const { undo } = await result.json();
+        expect(typeof undo).toBe("string");
+        return { headers: reject.headers, data: { undo } };
+      };
+      for (const decision of [
+        { petIds: [petId] },
+        { rejectSuggestion: true, tryAnother: true },
+      ]) {
+        const reversal = await answer(decision);
+        expect((await visitor.patch(reviewPath, reversal)).ok()).toBe(false);
+        expect((await owner.patch(reviewPath, reversal)).status()).toBe(200);
+        expect((await owner.patch(reviewPath, reversal)).status()).toBe(409);
+      }
+      const stale = await answer({ rejectSuggestion: true });
+      await sqlite.execute({
+        sql: "UPDATE recording SET recognition=? WHERE id=?",
+        args: [JSON.stringify(suggestion.recognition), id],
+      });
+      expect((await owner.patch(reviewPath, stale)).status()).toBe(409);
+    });
     await test.step("a second guess excludes a rejected identity and cannot race a stale worker", async () => {
       const askAgain = {
         ...reject,
@@ -1950,6 +2042,14 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       health: expect.any(String),
       nutrition: expect.any(String),
     });
+    expect(
+      (
+        await visitor.patch(reviewPath, {
+          headers: reject.headers,
+          data: { keep: true },
+        })
+      ).status(),
+    ).toBe(404);
     expect((await visitor.patch(reviewPath, reject)).status()).toBe(404);
     expect((await visitor.get(`/api/v1/recordings/${id}`)).status()).toBe(404);
     expect(
