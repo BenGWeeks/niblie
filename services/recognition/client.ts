@@ -23,8 +23,14 @@ function endpoint() {
 // The local detector accepts just one request at a time. Serialise callers
 // here, where each camera already bounds its in-memory batches.
 let detectorReady = Promise.resolve();
-export async function encode(images: string[], detectionThreshold = 0.6) {
-  const job = detectorReady.then(() => encodeBatch(images, detectionThreshold));
+export async function encode(
+  images: string[],
+  detectionThreshold = 0.6,
+  refine = false,
+) {
+  const job = detectorReady.then(() =>
+    encodeBatch(images, detectionThreshold, refine),
+  );
   detectorReady = job.then(
     () => {},
     () => {},
@@ -34,6 +40,7 @@ export async function encode(images: string[], detectionThreshold = 0.6) {
 async function encodeBatch(
   images: string[],
   detectionThreshold = 0.6,
+  refine = false,
 ): Promise<Detection[][]> {
   const token = process.env.RECOGNITION_TOKEN;
   if (!token || token.length < 32)
@@ -46,7 +53,11 @@ async function encodeBatch(
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ images, detectionThreshold }),
+      body: JSON.stringify({
+        images,
+        detectionThreshold,
+        ...(refine ? { refine } : {}),
+      }),
     },
     180000,
   );

@@ -19,6 +19,7 @@ import {
 import {
   reviewEvidence,
   reviewExpectation,
+  skipRequest,
   trainingExpectation,
   trainingQueue,
 } from "@/lib/training-queue";
@@ -361,7 +362,7 @@ export function AITraining({
           <p className="training-queue-count" role="status">
             {remaining} {remaining === 1 ? tr("guess") : tr("guesses")}{" "}
             {skipped.length || before
-              ? tr("left this session. Skipped clips stay in the queue.")
+              ? tr("left this session. Skipped clips remain in Moments.")
               : tr("waiting")}
           </p>
           <div className="training-review" data-target={!!target}>
@@ -727,6 +728,12 @@ export function AITraining({
                       onClick={() => {
                         setNotice("");
                         setSkipped((s) => [...s, recording.id]);
+                        // Keep the session skip even if an older gateway cannot reprocess it.
+                        if (editable)
+                          void fetch(
+                            "/api/v1/recordings/" + recording.id,
+                            skipRequest(recording),
+                          ).catch(() => undefined);
                         setPlayingId(null);
                         cancelCorrection();
                         focusNext();

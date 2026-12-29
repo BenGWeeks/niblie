@@ -67,6 +67,18 @@ export function trainingExpectation(clip: Recording) {
   };
 }
 
+export function skipRequest(clip: Recording) {
+  return {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...trainingExpectation(clip),
+      skip: true,
+      target: reviewTarget(clip.recognition)?.key ?? null,
+    }),
+  };
+}
+
 export const suggestionsPath = "/api/v1/recordings?suggestions=1";
 
 // Send only the decision the reviewer saw. An old machine guess may still

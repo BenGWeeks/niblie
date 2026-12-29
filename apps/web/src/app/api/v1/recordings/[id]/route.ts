@@ -16,7 +16,8 @@ import {
   unchangedLabels,
 } from "@/lib/training-review";
 import { confirmedAnimalIds } from "@/lib/types";
-import { decideStill } from "@/lib/still-review";
+import { skipReview } from "@/lib/adaptive-review";
+import { reviewTarget, decideStill } from "@/lib/still-review";
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -50,6 +51,13 @@ export async function PATCH(
       .strict();
     const input = z
       .union([
+        z
+          .object({
+            skip: z.literal(true),
+            target: z.string().max(160).nullable(),
+            expectedGuess,
+          })
+          .strict(),
         z
           .object({
             still: z
@@ -131,6 +139,19 @@ export async function PATCH(
       unchangedLabels(clip),
       expected ? pendingGuess : undefined,
     );
+    if ("skip" in input) {
+      if (!current || (reviewTarget(current)?.key ?? null) !== input.target)
+        throw conflict;
+      const recognition = skipReview(current, crypto.randomUUID());
+      if (!recognition) return Response.json({ saved: false, retry: false });
+      const updated = await db
+        .update(recordings)
+        .set({ recognition })
+        .where(scope)
+        .returning({ id: recordings.id });
+      if (!updated.length) throw conflict;
+      return Response.json({ saved: true, retry: !!recognition.recoveryId });
+    }
     if ("still" in input) {
       const decided = current && decideStill(current, input.still);
       if (!decided || expected?.petIds.length !== current?.matches.length)

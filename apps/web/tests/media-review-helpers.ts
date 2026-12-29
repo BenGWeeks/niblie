@@ -100,6 +100,10 @@ export async function checkMediaReview(page: Page, origin: string) {
     // Keep keyboard and swipe decisions inside the mock, even on a signed-in page.
     if (request.method() === "PATCH" && path.startsWith("/recordings/")) {
       const decision = request.postDataJSON();
+      if (decision.skip) {
+        expect(decision.target).toBe("middle_0_250_75_630_465");
+        return route.fulfill({ json: { saved: true, retry: true } });
+      }
       decisions.push(
         decision.still
           ? (decision.still.petId ?? "dismiss")
@@ -249,6 +253,21 @@ export async function checkMediaReview(page: Page, origin: string) {
     if (process.env.REVIEW_EVIDENCE)
       await page.screenshot({ path: "/tmp/review-after.png" });
     Reflect.deleteProperty(recordings[0].recognition, "trainingState");
+    await page.reload();
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/skip-before.png" });
+    const skipped = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/recordings/moment0") &&
+        r.request().method() === "PATCH",
+    );
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    expect((await skipped).ok()).toBe(true);
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/skip-after.png" });
     await page.reload();
     for (const [width, height] of [
       [1440, 900],

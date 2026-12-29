@@ -23,6 +23,7 @@ import {
 import { ReviewPhoto } from "./ReviewPhoto";
 import {
   trainingQueue,
+  skipRequest,
   trainingExpectation,
   reviewEvidence,
 } from "../../web/src/lib/training-queue";
@@ -352,6 +353,10 @@ function ReviewQueue({
             skip={() => {
               setNotice("");
               setSkipped((ids) => [...ids, clip.id]);
+              void request(
+                "/api/v1/recordings/" + clip.id,
+                skipRequest(clip),
+              ).catch(() => undefined);
             }}
           />
         ) : (

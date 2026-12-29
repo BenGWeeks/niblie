@@ -1,3 +1,4 @@
+import { clearSubjects } from "./recovery";
 import { monitorSightings } from "./sightings";
 import { readFile } from "node:fs/promises";
 import { cropAnimal, sampleFrames } from "./frames";
@@ -144,27 +145,65 @@ async function cycle(deviceId: string) {
         retry?.phase ?? "middle",
       );
       stage = "encode";
-      const frames = await encode(images, 0.35);
+      const skipped = retry ? undefined : clip.recognition?.skippedPreviews;
+      const raw = await encode(images, skipped ? 0.25 : 0.35, !!skipped);
+      const frames = skipped
+        ? raw.map((frame, i) => clearSubjects(frame, skipped, "middle", i))
+        : raw;
       let extraImages: string[] = [];
       const excludedPetIds = clip.recognition?.excludedPetIds ?? [];
-      const { result, evidence, alternate } = await matchMoment(
-        frames,
-        examples,
-        !retry && clip.durationSeconds >= 12
-          ? async () => {
-              stage = "sample-between";
-              extraImages = await sampleFrames(
-                clip.filename,
-                clip.durationSeconds,
-                12,
-                "start",
-              );
-              stage = "encode-between";
-              return encode(extraImages, 0.35);
-            }
-          : undefined,
-        excludedPetIds,
-      );
+      // Sample the interleaved frames even when the original view was
+      // unusable. Both passes must independently meet the usual thresholds.
+      const recover = async () => {
+        extraImages = await sampleFrames(
+          clip.filename,
+          clip.durationSeconds,
+          12,
+          "start",
+        );
+        const between = await encode(extraImages, 0.25, true);
+        const middle = await matchMoment(
+          frames,
+          examples,
+          undefined,
+          excludedPetIds,
+        );
+        const start = await matchMoment(
+          between.map((frame, i) => clearSubjects(frame, skipped!, "start", i)),
+          examples,
+          undefined,
+          excludedPetIds,
+        );
+        const best =
+          start.result.matches.length > middle.result.matches.length
+            ? { ...start, alternate: true }
+            : middle;
+        best.result.maxVisibleAnimals = Math.max(
+          ...raw.concat(between).map((f) => f.length),
+          0,
+        );
+        return best;
+      };
+      const { result, evidence, alternate } = skipped
+        ? await recover()
+        : await matchMoment(
+            frames,
+            examples,
+            !retry && clip.durationSeconds >= 12
+              ? async () => {
+                  stage = "sample-between";
+                  extraImages = await sampleFrames(
+                    clip.filename,
+                    clip.durationSeconds,
+                    12,
+                    "start",
+                  );
+                  stage = "encode-between";
+                  return encode(extraImages, 0.35);
+                }
+              : undefined,
+            excludedPetIds,
+          );
       const evidenceImages = alternate ? extraImages : images;
       const verified = [];
       for (const match of result.matches) {
@@ -221,9 +260,9 @@ async function cycle(deviceId: string) {
       stage = "presence";
       const presenceVerified = verified.length
         ? true
-        : frames.some((f) => f.length)
+        : raw.some((f) => f.length)
           ? await verifyPresence(
-              frames.flatMap((detections, index) =>
+              raw.flatMap((detections, index) =>
                 detections.length ? [images[index]] : [],
               ),
             )
@@ -235,6 +274,7 @@ async function cycle(deviceId: string) {
         body: JSON.stringify({
           deviceId,
           recordingId: clip.id,
+          recoveryId: clip.recognition?.recoveryId,
           recognition: {
             ...result,
             ...(excludedPetIds.length ? { excludedPetIds } : {}),

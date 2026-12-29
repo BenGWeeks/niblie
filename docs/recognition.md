@@ -148,3 +148,9 @@ counting is enabled by identity suggestions.
 ## Which suggestions need a person?
 
 New and reprocessed suggestions stay available for correction in Moments. Training sets aside a single match only when one animal was visible, presence and appearance checks passed, detection scored at least 0.90, similarity at least 0.80, margin at least 0.18, and at least four frames each had three supporting examples. These are provisional thresholds, not probabilities. Exclusions and human decisions take priority. A stable sample of roughly one in ten eligible recording IDs stays in Training for spot checks. No automatic suggestion becomes a confirmed label or reference. The backlog can grow as new recordings arrive.
+
+## One-tap Skip
+
+A skip is not a negative label. A pending, unreviewed guess moves out of Training while the local worker samples both normal and interleaved frames. It looks for separate detections, discards overlapping or low-detail candidates and reruns identity and appearance checks against current examples. These checks are heuristics. A single merged detection cannot always be separated. The worker never guesses a split by cutting a box in half.
+
+Skipped crops are remembered. Without a usable alternative, the recording remains in Moments, where it can still be labelled. After three skipped crops the system stops prompting on that recording. Human-labelled subjects and retries fixed to a rejected crop are skipped locally only. Older gateways and connection failures also fall back to a session-only skip. Upgrade the local recognition server and worker together with the gateway before use.

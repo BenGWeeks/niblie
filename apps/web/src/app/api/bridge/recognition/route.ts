@@ -240,6 +240,7 @@ export async function PATCH(request: Request) {
       .object({
         deviceId: z.uuid(),
         recordingId: z.uuid(),
+        recoveryId: z.uuid().optional(),
         recognition: z
           .object({
             model: z.literal("rtdetr-v2-r18+pet-reid-small-v1"),
@@ -327,6 +328,8 @@ export async function PATCH(request: Request) {
           eq(recordings.deviceId, device.id),
         ),
       );
+    if (data.recoveryId !== source?.recognition?.recoveryId)
+      throw new HttpError(409, "Review changed.");
     const retryPreview = source?.recognition?.retryPreview;
     if (
       retryPreview &&
@@ -342,6 +345,7 @@ export async function PATCH(request: Request) {
     const scope = and(
       sql`coalesce(json_extract(${recordings.recognition}, '$.excludedPetIds'), '[]') = ${JSON.stringify(excluded)}`,
       notDismissed(data.recognition.referenceVersion),
+      sql`json_extract(${recordings.recognition}, '$.recoveryId') is ${data.recoveryId ?? null}`,
       eq(recordings.id, data.recordingId),
       eq(recordings.deviceId, device.id),
       eq(recordings.householdId, device.householdId),
@@ -354,7 +358,11 @@ export async function PATCH(request: Request) {
       .set({
         recognition: retryPreview
           ? { ...data.recognition, retryPreview }
-          : classifyReview(data.recordingId, data.recognition),
+          : classifyReview(
+              data.recordingId,
+              data.recognition,
+              source?.recognition?.skippedPreviews,
+            ),
         ...(data.recognition.matches.length ||
         data.recognition.presenceVerified === true
           ? { source: "animal-camera" }
