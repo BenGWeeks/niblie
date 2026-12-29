@@ -209,6 +209,7 @@ export async function PATCH(
           routineMatch: false,
           recognition: {
             ...current!,
+            trainingState: undefined,
             ...(rejected
               ? {
                   excludedPetIds: Array.from(

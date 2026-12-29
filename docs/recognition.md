@@ -151,7 +151,7 @@ Open **Devices**, choose a Home Assistant camera and edit its recording settings
 Enable **Save animal sightings** and **Group routine clips**, choose the regular
 animals for that camera and select 15, 30 (default) or 60 minutes. Only an owner
 or administrator can change this household setting. It starts off for every
-camera and applies to new clips. Turning it off affects future captures.
+camera and applies to new clips. Turning it off also restores normal retention for existing clips.
 
 The grouped view shows one example per camera per clock interval, preferring a
 recognised regular over unidentified movement. **Show all clips** expands the
@@ -166,3 +166,6 @@ expires after 48 hours if every detected animal matches a selected profile and
 passes the appearance check. Uncertain clips retain their normal lifetime.
 Editors can open a clip and choose **Keep for normal retention**. Reviewing the
 identity also restores normal retention. The training queue remains ungrouped.
+## Which suggestions need a person?
+
+New and reprocessed suggestions stay available for correction in Moments. Training sets aside a single match only when one animal was visible, presence and appearance checks passed, detection scored at least 0.90, similarity at least 0.80, margin at least 0.18, and at least four frames each had three supporting examples. These are provisional thresholds, not probabilities. Exclusions and human decisions take priority. A stable sample of roughly one in ten eligible recording IDs stays in Training for spot checks. No automatic suggestion becomes a confirmed label or reference. The backlog can grow as new recordings arrive.

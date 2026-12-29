@@ -24,7 +24,7 @@ import {
 import {
   matchesEvent,
   hasSuggestedIdentity,
-  needsIdentityReview,
+  needsTraining,
 } from "@/lib/moment-activity";
 import { calendarDay } from "@/lib/calendar-day";
 import { demoDevices, demoPets, demoRecordings } from "@/lib/demo";
@@ -174,7 +174,7 @@ export function TodayDashboard({
   );
   const petCount = data?.pets.filter((p) => confirmed.has(p.id)).length ?? 0;
   const cameraCount = new Set(events.map((r) => r.deviceId)).size;
-  const toReview = events.filter(needsIdentityReview).length;
+  const toReview = events.filter(needsTraining).length;
   function pickDay(value: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today) return;
     setChosen(value === today && !demo ? null : value);

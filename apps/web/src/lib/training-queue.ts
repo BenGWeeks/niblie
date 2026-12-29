@@ -1,6 +1,6 @@
 import type { Translate } from "./language";
 import { reviewTarget } from "./still-review";
-import { needsIdentityReview } from "./moment-activity";
+import { needsIdentityReview, needsTraining } from "./moment-activity";
 import { confirmedAnimalIds, momentAnimalIds, type Recording } from "./types";
 
 // A dated queue contains the whole day. All dates uses a bounded page with
@@ -11,7 +11,7 @@ export function trainingQueue(
   total?: number,
 ) {
   const suggestions = records
-    .filter(needsIdentityReview)
+    .filter(needsTraining)
     .sort((a, b) => Number(isRetry(a)) - Number(isRetry(b)));
   const shown = suggestions.filter((r) => !skipped.includes(r.id));
   const remaining =

@@ -150,6 +150,15 @@ export async function checkMediaReview(page: Page, origin: string) {
       });
     return route.fulfill({ json: fixtures[path] ?? {} });
   };
+  // Reuse the signed-in session across synthetic UI reloads so this test
+  // doesn't exhaust the shared auth limit for later security tests.
+  const session = await page.request.get(origin + "/api/auth/get-session");
+  expect(session.ok()).toBeTruthy();
+  const data = await session.json();
+  expect(data?.user?.id).toBeTruthy();
+  const sessionUrl = "**/api/auth/get-session*";
+  const readSession = (route: Route) => route.fulfill({ json: data });
+  await page.route(sessionUrl, readSession);
   await page.route("**/api/v1/**", mock);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -238,6 +247,19 @@ export async function checkMediaReview(page: Page, origin: string) {
     ).toBeTruthy();
     await page.goto(origin + "/app/training");
     const identify = page.locator(".training-identify");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/review-before.png" });
+    await expect(page.locator(".training-guess h3")).toContainText("Miso");
+    Object.assign(recordings[0].recognition, { trainingState: "confident" });
+    await page.reload();
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/review-after.png" });
+    Reflect.deleteProperty(recordings[0].recognition, "trainingState");
+    await page.reload();
     for (const [width, height] of [
       [1440, 900],
       [390, 844],
@@ -389,6 +411,7 @@ export async function checkMediaReview(page: Page, origin: string) {
     await expect(thumbs.first()).toBeFocused();
   } finally {
     await page.goto("about:blank");
+    await page.unroute(sessionUrl, readSession);
     await page.unroute("**/api/v1/**", mock);
     if (original) await page.setViewportSize(original);
   }

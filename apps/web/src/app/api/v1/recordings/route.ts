@@ -11,7 +11,12 @@ import {
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import { beforeGuess, firstGuess, pendingGuess } from "@/lib/training-review";
+import {
+  beforeGuess,
+  firstGuess,
+  pendingGuess,
+  trainingPending,
+} from "@/lib/training-review";
 import { apiError, household } from "@/lib/access";
 import { db } from "@/lib/db";
 import { devices, recordings } from "@/lib/schema";
@@ -71,7 +76,7 @@ export async function GET(request: Request) {
           eq(recordings.householdId, householdId),
           timeline,
           deviceId ? eq(recordings.deviceId, deviceId) : undefined,
-          suggestions ? pendingGuess : undefined,
+          suggestions ? trainingPending : undefined,
           cursor ? beforeGuess(cursor) : undefined,
           petId === "unidentified"
             ? and(
