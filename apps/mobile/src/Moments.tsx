@@ -339,11 +339,11 @@ function ReviewQueue({
         <StatusBar hidden={immersive} style={immersive ? "light" : "dark"} />
         {!immersive && (
           <ReviewHeader
-            undo={undo && !playing && !busy ? () => void reverse() : undefined}
             remaining={remaining}
             skipped={!!(skipped.length || before)}
             busy={busy}
             playing={playing}
+            undo={undo && !playing && !busy ? () => void reverse() : undefined}
             close={playing ? () => setWatching(undefined) : close}
             help={
               !playing && target && clip
