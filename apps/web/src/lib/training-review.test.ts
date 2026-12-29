@@ -259,32 +259,28 @@ test("sample single verified animals across cameras without refilling a reviewed
       presenceVerified: true,
     };
     const sample = (id: string) => ({ ...row(id), recognition: unknown });
-    await db
-      .insert(schema.devices)
-      .values({
-        id: "outdoor",
-        householdId: "one",
-        kind: "camera",
-        name: "Outside",
-        createdAt: now,
-      });
-    await db
-      .insert(recordings)
-      .values([
-        sample("a"),
-        sample("b"),
-        { ...sample("c"), deviceId: "outdoor" },
-        { ...row("elsewhere", "two"), recognition: unknown },
-        { ...sample("later"), startedAt: new Date(+now + 21600000) },
-        { ...sample("old"), startedAt: new Date(+now - 8 * 86400000) },
-        { ...sample("0"), recognition: { ...unknown, maxVisibleAnimals: 2 } },
-        {
-          ...sample("1"),
-          recognition: { ...unknown, presenceVerified: false },
-        },
-        { ...sample("2"), recognition: { ...unknown, excludedPetIds: ["x"] } },
-        row("named"),
-      ]);
+    await db.insert(schema.devices).values({
+      id: "outdoor",
+      householdId: "one",
+      kind: "camera",
+      name: "Outside",
+      createdAt: now,
+    });
+    await db.insert(recordings).values([
+      sample("a"),
+      sample("b"),
+      { ...sample("c"), deviceId: "outdoor" },
+      { ...row("elsewhere", "two"), recognition: unknown },
+      { ...sample("later"), startedAt: new Date(+now + 21600000) },
+      { ...sample("old"), startedAt: new Date(+now - 8 * 86400000) },
+      { ...sample("0"), recognition: { ...unknown, maxVisibleAnimals: 2 } },
+      {
+        ...sample("1"),
+        recognition: { ...unknown, presenceVerified: false },
+      },
+      { ...sample("2"), recognition: { ...unknown, excludedPetIds: ["x"] } },
+      row("named"),
+    ]);
     const ids = await discoveries(db, "one", +now + 21600000);
     expect([...ids].sort()).toEqual(["a", "c", "later"]);
     const clips = await db.select().from(recordings).where(discoveryScope(ids));
