@@ -1,4 +1,5 @@
 "use client";
+import { shuffled, watchReview, type Claim } from "@/lib/reviewer-session";
 import { useTranslate } from "@/components/language";
 
 import Image from "next/image";
@@ -98,11 +99,44 @@ export function AITraining({
     remaining,
     older,
   } = trainingQueue(recordings, skipped, waiting);
+  const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
+  const [live, setLive] = useState<{ id: string; waiting: number }>();
+  const next = shuffled(queue, seed)[0];
   const recording = snapshot
     ? queue.some((r) => r.id === snapshot.id)
       ? snapshot
       : undefined
-    : queue[0];
+    : next;
+  const activeId = editable ? recording?.id : undefined;
+  useEffect(() => {
+    if (!activeId) return;
+    return watchReview(
+      activeId,
+      async (path) => {
+        const response = await fetch(path, { method: "POST" });
+        if (!response.ok) throw Error("Reservation unavailable");
+        return (await response.json()) as Claim;
+      },
+      (answer) => {
+        if (!answer.claimed) {
+          setSkipped((old) =>
+            old.includes(activeId) ? old : [...old, activeId],
+          );
+          setSnapshot(null);
+          setPlayingId(null);
+        } else if (answer.waiting !== undefined)
+          setLive({ id: activeId, waiting: answer.waiting });
+      },
+    );
+  }, [activeId]);
+  const count =
+    waiting !== undefined &&
+    !before &&
+    !skipped.length &&
+    live &&
+    live.id === activeId
+      ? live.waiting
+      : remaining;
   const evidence = recording ? reviewEvidence(recording, tr) : undefined;
   const target = evidence?.target;
   const scene = sceneId === recording?.id;
@@ -359,7 +393,7 @@ export function AITraining({
       ) : (
         <>
           <p className="training-queue-count" role="status">
-            {remaining} {remaining === 1 ? tr("guess") : tr("guesses")}{" "}
+            {count} {count === 1 ? tr("guess") : tr("guesses")}{" "}
             {skipped.length || before
               ? tr("left this session. Skipped clips stay in the queue.")
               : tr("waiting")}

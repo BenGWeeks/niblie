@@ -91,12 +91,20 @@ export async function checkMediaReview(page: Page, origin: string) {
     "/pets/pet0/summary": { day: "2026-01-15", summary: "A calm day." },
     "/day": { pets, devices, recordings: daily, canEdit: true },
   };
+  let reserved = false;
   const decisions: string[] = [];
   let correction: unknown;
   const mock = async (route: Route) => {
     const request = route.request(),
       url = new URL(request.url()),
       path = url.pathname.slice("/api/v1".length);
+    if (path.endsWith("/claim"))
+      return route.fulfill({
+        json: {
+          claimed: !reserved || !path.includes("moment0"),
+          waiting: recordings.length,
+        },
+      });
     // Keep keyboard and swipe decisions inside the mock, even on a signed-in page.
     if (request.method() === "PATCH" && path.startsWith("/recordings/")) {
       const decision = request.postDataJSON();
@@ -236,7 +244,22 @@ export async function checkMediaReview(page: Page, origin: string) {
     expect(
       await timeline.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     ).toBeTruthy();
+    await page.addInitScript(() => {
+      if (location.pathname === "/app/training") Math.random = () => 0;
+    });
     await page.goto(origin + "/app/training");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator(".training-identify")).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/lease-before.png" });
+    reserved = true;
+    await page.reload();
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(page.locator(".training-identify")).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/lease-after.png" });
+    reserved = false;
+    await page.reload();
     const identify = page.locator(".training-identify");
     for (const [width, height] of [
       [1440, 900],
