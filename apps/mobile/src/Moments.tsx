@@ -438,6 +438,7 @@ function ReviewQueue({
             skip={() => {
               setNotice("");
               setSkipped((ids) => [...ids, clip.id]);
+              if (clip.identifyAnimal) return;
               void request(
                 "/api/v1/recordings/" + clip.id,
                 skipRequest(clip),
@@ -668,11 +669,17 @@ function ReviewCard({
         />
       ) : (
         <>
-          <SuggestedPets pets={known} retry={evidence?.retry} />
+          {clip.identifyAnimal ? (
+            <Text style={ui.title}>{tr("Which animal is this?")}</Text>
+          ) : (
+            <SuggestedPets pets={known} retry={evidence?.retry} />
+          )}
           <Text style={ui.muted}>
-            {tr(
-              "There’s no saved close-up for this older guess. Check the clip to label the whole moment.",
-            )}
+            {clip.identifyAnimal
+              ? tr("Watch the full clip before labelling this moment.")
+              : tr(
+                  "There’s no saved close-up for this older guess. Check the clip to label the whole moment.",
+                )}
           </Text>
           <Action
             title={tr("Watch the clip ·") + " " + clip.durationSeconds + "s"}
@@ -684,11 +691,13 @@ function ReviewCard({
             disabled={busy}
             onPress={() => setEditing(true)}
           />
-          <Action
-            title={tr("Dismiss suggestion")}
-            disabled={busy}
-            onPress={() => void save("reject")}
-          />
+          {!clip.identifyAnimal && (
+            <Action
+              title={tr("Dismiss suggestion")}
+              disabled={busy}
+              onPress={() => void save("reject")}
+            />
+          )}
           <Action title={tr("Skip")} disabled={busy} onPress={skip} />
         </>
       )}

@@ -1,5 +1,6 @@
 import { visitFilter } from "@/lib/review-visits";
-import { sql, and, eq, count } from "drizzle-orm";
+import { discoveries, discoveryScope } from "@/lib/discovery";
+import { sql, or, and, eq, count } from "drizzle-orm";
 import { apiError, household, requireEditor, sameOrigin } from "@/lib/access";
 import { db } from "@/lib/db";
 import { recordings } from "@/lib/schema";
@@ -17,8 +18,7 @@ export async function POST(
     const { id } = await params;
     const scope = and(
       eq(recordings.householdId, ctx.householdId),
-      pendingGuess,
-
+      or(pendingGuess, discoveryScope(await discoveries(db, ctx.householdId))),
       sql`json_extract(${recordings.recognition}, '$.trainingState') is null`,
     );
     const [clip] = await db

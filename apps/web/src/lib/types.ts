@@ -69,6 +69,7 @@ export type Device = {
 };
 export type Recording = {
   groupedForTraining?: boolean;
+  identifyAnimal?: boolean;
   id: string;
   deviceId: string;
   petId?: string | null;

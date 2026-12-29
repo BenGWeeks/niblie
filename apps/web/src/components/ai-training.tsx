@@ -720,9 +720,11 @@ export function AITraining({
                     <div>
                       <span>
                         <Sparkles size={16} />{" "}
-                        {evidence?.retry
-                          ? tr("Another suggestion")
-                          : tr("AI suggests")}
+                        {recording.identifyAnimal
+                          ? tr("Which animal is this?")
+                          : evidence?.retry
+                            ? tr("Another suggestion")
+                            : tr("AI suggests")}
                       </span>
                       {guesses.map((p) => (
                         <h3 key={p.id}>
@@ -809,7 +811,7 @@ export function AITraining({
                     role="group"
                     aria-label={tr("Review actions")}
                   >
-                    {!target && (
+                    {!target && !recording.identifyAnimal && (
                       <Button
                         className="training-nope"
                         title={tr(
@@ -830,7 +832,7 @@ export function AITraining({
                         setNotice("");
                         setSkipped((s) => [...s, recording.id]);
                         // Keep the session skip even if an older gateway cannot reprocess it.
-                        if (editable)
+                        if (editable && !recording.identifyAnimal)
                           void fetch(
                             "/api/v1/recordings/" + recording.id,
                             skipRequest(recording),

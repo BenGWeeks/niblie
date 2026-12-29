@@ -79,7 +79,7 @@ export function skipRequest(clip: Recording) {
   };
 }
 
-export const suggestionsPath = "/api/v1/recordings?suggestions=1";
+export const suggestionsPath = "/api/v1/recordings?suggestions=1&discovery=1";
 
 // Send only the decision the reviewer saw. An old machine guess may still
 // be present on a manually labelled moment and must never trump that review.

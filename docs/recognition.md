@@ -176,6 +176,7 @@ expires after 48 hours if every detected animal matches a selected profile and
 passes the appearance check. Uncertain clips retain their normal lifetime.
 Editors can open a clip and choose **Keep for normal retention**. Reviewing the
 identity also restores normal retention. The training queue remains ungrouped.
+
 ## Which suggestions need a person?
 
 New and reprocessed suggestions stay available for correction in Moments. Training sets aside a single match only when one animal was visible, presence and appearance checks passed, detection scored at least 0.90, similarity at least 0.80, margin at least 0.18, and at least four frames each had three supporting examples. These are provisional thresholds, not probabilities. Exclusions and human decisions take priority. A stable sample of roughly one in ten eligible recording IDs stays in Training for spot checks. No automatic suggestion becomes a confirmed label or reference. The backlog can grow as new recordings arrive.

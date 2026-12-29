@@ -356,3 +356,59 @@ test("strong single-animal matches stay correctable without training on guesses"
     client.close();
   }
 });
+
+import { discoveries, discoveryScope } from "./discovery";
+import { reviewExpectation } from "./training-queue";
+test("sample single verified animals across cameras without refilling a reviewed block", async () => {
+  const { db, client } = await fixture();
+  try {
+    const unknown: IdentityRecognition = {
+      ...recognition,
+      status: "uncertain",
+      matches: [],
+      presenceVerified: true,
+    };
+    const sample = (id: string) => ({ ...row(id), recognition: unknown });
+    await db.insert(schema.devices).values({
+      id: "outdoor",
+      householdId: "one",
+      kind: "camera",
+      name: "Outside",
+      createdAt: now,
+    });
+    await db.insert(recordings).values([
+      sample("a"),
+      sample("b"),
+      { ...sample("c"), deviceId: "outdoor" },
+      { ...row("elsewhere", "two"), recognition: unknown },
+      { ...sample("later"), startedAt: new Date(+now + 21600000) },
+      { ...sample("old"), startedAt: new Date(+now - 8 * 86400000) },
+      { ...sample("0"), recognition: { ...unknown, maxVisibleAnimals: 2 } },
+      {
+        ...sample("1"),
+        recognition: { ...unknown, presenceVerified: false },
+      },
+      { ...sample("2"), recognition: { ...unknown, excludedPetIds: ["x"] } },
+      row("named"),
+    ]);
+    const ids = await discoveries(db, "one", +now + 21600000);
+    expect([...ids].sort()).toEqual(["a", "c", "later"]);
+    const clips = await db.select().from(recordings).where(discoveryScope(ids));
+    const clip = JSON.parse(
+      JSON.stringify({ ...clips[0], identifyAnimal: true }),
+    ) as Recording;
+    expect(trainingQueue([clip], []).remaining).toBe(1);
+    expect(trainingQueue([clip], [clip.id]).remaining).toBe(0);
+    expect(reviewExpectation(clip)).toHaveProperty("expectedReview");
+    expect(reviewEvidence(clip)).toBeUndefined();
+    await db
+      .update(recordings)
+      .set({ identityReviewedAt: now, animalReview: "none" })
+      .where(eq(recordings.id, "a"));
+    expect([...(await discoveries(db, "one", +now + 21600000))].sort()).toEqual(
+      ["c", "later"],
+    );
+  } finally {
+    client.close();
+  }
+});

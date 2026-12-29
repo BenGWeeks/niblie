@@ -1,4 +1,5 @@
 import { visitFilter } from "@/lib/review-visits";
+import { discoveries, discoveryScope } from "@/lib/discovery";
 import {
   getTableColumns,
   gte,
@@ -69,6 +70,10 @@ export async function GET(request: Request) {
     const visible = suggestions
       ? await visitFilter(db, householdId)
       : undefined;
+    const unknown =
+      suggestions && query.get("discovery") === "1"
+        ? await discoveries(db, householdId)
+        : new Set<string>();
     const rows = await db
       .select({
         ...fields,
@@ -81,7 +86,9 @@ export async function GET(request: Request) {
           timeline,
           visible,
           deviceId ? eq(recordings.deviceId, deviceId) : undefined,
-          suggestions ? trainingPending : undefined,
+          suggestions
+            ? or(trainingPending, discoveryScope(unknown))
+            : undefined,
           cursor ? beforeGuess(cursor) : undefined,
           petId === "unidentified"
             ? and(
@@ -119,7 +126,9 @@ export async function GET(request: Request) {
       {
         recordings: rows.map(({ waiting, ...clip }) => {
           void waiting;
-          return clip;
+          return unknown.has(clip.id)
+            ? { ...clip, identifyAnimal: true }
+            : clip;
         }),
         ...(suggestions
           ? {

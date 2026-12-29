@@ -1,5 +1,6 @@
 import { and, eq, gte, lt, desc, sql } from "drizzle-orm";
 import { repeatedReviews } from "@/lib/review-visits";
+import { discoveries } from "@/lib/discovery";
 import { z } from "zod";
 import { apiError, household, HttpError } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -80,6 +81,7 @@ export async function GET(request: Request) {
       (r) => calendarDay(r.startedAt, timeZone) === day,
     );
     const grouped = repeatedReviews(events);
+    const unknown = await discoveries(db, ctx.householdId);
     const animals = await db
       .select()
       .from(pets)
@@ -106,7 +108,9 @@ export async function GET(request: Request) {
         recordings: events.map((event) =>
           grouped.has(event.id)
             ? { ...event, groupedForTraining: true }
-            : event,
+            : unknown.has(event.id)
+              ? { ...event, identifyAnimal: true }
+              : event,
         ),
         pets: animals,
         devices: cameras,
