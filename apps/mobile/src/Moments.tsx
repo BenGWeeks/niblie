@@ -421,6 +421,7 @@ function ReviewQueue({
                     : tr("Show skipped guesses")
                 }
                 onPress={() => {
+                  if (reserved.length) void props.onSaved();
                   setReserved([]);
                   setSkipped([]);
                   setBefore?.("");
