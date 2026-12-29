@@ -1,4 +1,4 @@
-export const defaultAndroidTag = "v1.0.0-rc.13";
+export const defaultAndroidTag = "v1.0.0-rc.14";
 
 export function androidRelease(tag?: string) {
   const version =
