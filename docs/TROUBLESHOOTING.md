@@ -107,3 +107,16 @@ the opt-in alone does not solve account coexistence.
 Existing water readings will become stale. Local camera playback uses a separate
 protocol and can continue without cloud polling. Do not reset devices or change
 feeding schedules to address account sign-outs.
+
+## Diagnose a rejected sign-in
+
+By default Niblie omits attempted addresses. To troubleshoot an autofill problem,
+set `NIBLIE_LOG_FAILED_SIGNINS=true` on the web service and restart it.
+When email and password sign-in fails with invalid credentials, the private
+server log will include a `sign_in_rejected` event and the submitted email.
+This does not change the message shown to the person signing in.
+Successful requests, authenticator challenges and malformed addresses are
+excluded. Passwords, codes, session data and request bodies are never included
+in this diagnostic. Someone can still type sensitive text shaped like an email
+in the address field. Limit log access, use a short retention period and turn
+the option off after testing. Earlier attempts cannot be recovered.
