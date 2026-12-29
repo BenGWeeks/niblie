@@ -1,3 +1,4 @@
+import { rejectedSignIn } from "./sign-in-diagnostics";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import {
@@ -44,6 +45,18 @@ export const auth = betterAuth({
     disableSignUp: !invitedRegistrationEnabled(),
   },
   hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      const outcome = ctx.context.returned;
+      if (!(outcome instanceof APIError)) return;
+      const line = rejectedSignIn(
+        process.env.NIBLIE_LOG_FAILED_SIGNINS === "true",
+        ctx.path,
+        outcome.body?.code,
+        ctx.body?.email,
+        ctx.body?.password,
+      );
+      if (line) console.warn(line);
+    }),
     before: createAuthMiddleware(async (ctx) => {
       // Only Niblie's household routes apply membership, role and 2FA checks.
       if (ctx.request && ctx.path.startsWith("/organization/"))

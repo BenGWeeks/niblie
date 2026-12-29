@@ -513,7 +513,7 @@
             </p>
             <a
               class="text-link"
-              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.11/docs/recognition.md"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/docs/recognition.md"
               >Découvrir la reconnaissance
               <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
             ></a>
@@ -539,6 +539,33 @@
           Intégrations
         </p>
         <h2 id="connections-title">Gardez vos équipements.</h2>
+        <div class="gateway" id="gateway">
+          <h3>Configurer votre passerelle Niblie</h3>
+          <ol>
+            <li>
+              Installez la passerelle sur votre serveur domestique, créez le
+              compte propriétaire et ouvrez son adresse HTTPS. Saisissez cette
+              même adresse dans l’application mobile.
+            </li>
+            <li>
+              Les caméras sont facultatives. Pour Frigate, vérifiez d’abord la
+              caméra dans Home Assistant. Niblie utilise les entités caméra de
+              Home Assistant sans importer les archives de Frigate.
+            </li>
+            <li>
+              Dans les paramètres du foyer, connectez Home Assistant. Choisissez
+              une caméra et vérifiez l’aperçu. Pour les enregistrements,
+              configurez le service en arrière-plan et activez la capture des
+              passages d’animaux sur chaque caméra.
+            </li>
+          </ol>
+          <a
+            class="text-link"
+            href="https://github.com/BenGWeeks/niblie/blob/main/docs/gateway.md"
+            >Guide du serveur domestique (anglais)
+            <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
+          ></a>
+        </div>
         <div class="connect-grid">
           <article>
             <svg class="icon" aria-hidden="true"><use href="#photo"></use></svg>
@@ -551,14 +578,14 @@
             <p>Les fonctions et le recours au cloud dépendent du fabricant.</p>
             <a
               class="text-link"
-              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.11/docs/home-assistant.md"
+              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/docs/home-assistant.md"
               >Connecter des caméras
               <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
             ></a>
           </article>
           <article>
             <svg class="icon" aria-hidden="true"><use href="#bowl"></use></svg>
-            <h3>Distributeurs PETLIBRO</h3>
+            <h3>Distributeurs PETLIBRO en option</h3>
             <p>
               Regardez les images d’un distributeur compatible via une
               passerelle locale. Créez une fiche par aliment, puis pesez et
@@ -566,16 +593,25 @@
               commandes varient selon le modèle.
             </p>
             <p>
-              <strong class="intake-beta">Bêta</strong> En développement ·
-              Estimation de la quantité mangée par chaque animal en comparant
-              les images de chaque gamelle avant et après son passage.
+              <strong class="intake-beta">Bêta</strong> · Estimation de la
+              quantité mangée par chaque animal en comparant les images de
+              chaque gamelle avant et après son passage.
             </p>
-            <a
-              class="text-link"
-              href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.11/docs/local-feeding.md"
-              >Voir les modèles compatibles
-              <svg class="icon" aria-hidden="true"><use href="#out"></use></svg
-            ></a>
+            <div class="feeder-guides">
+              <a
+                class="text-link"
+                href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/docs/bridge.md"
+                >Passerelle caméra PLAF203
+                <svg class="icon" aria-hidden="true">
+                  <use href="#out"></use></svg></a
+              ><a
+                class="text-link"
+                href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/docs/local-feeding.md"
+                >Projet pilote de distribution manuelle PLAF103
+                <svg class="icon" aria-hidden="true">
+                  <use href="#out"></use></svg
+              ></a>
+            </div>
           </article>
         </div>
       </section>
@@ -594,7 +630,7 @@
           </p>
           <div class="downloads">
             <a
-              href="https://github.com/BenGWeeks/niblie/tree/v1.0.0-rc.11#start-locally"
+              href="https://github.com/BenGWeeks/niblie/tree/v1.0.0-rc.12#start-locally"
             >
               <svg class="icon" aria-hidden="true">
                 <use href="#branch"></use>
@@ -606,14 +642,14 @@
               <svg class="icon" aria-hidden="true"><use href="#out"></use></svg>
             </a>
             <a
-              href="https://github.com/BenGWeeks/niblie/releases/download/v1.0.0-rc.11/Niblie.apk"
+              href="https://github.com/BenGWeeks/niblie/releases/download/v1.0.0-rc.12/Niblie.apk"
             >
               <svg class="icon" aria-hidden="true">
                 <use href="#download"></use>
               </svg>
               <span
                 ><strong>Télécharger l’APK Android</strong
-                ><small>Préversion signée · 1.0.0 RC11</small></span
+                ><small>Préversion signée · 1.0.0 RC12</small></span
               >
               <svg class="icon" aria-hidden="true">
                 <use href="#arrow"></use>
@@ -630,7 +666,7 @@
           </div>
           <a
             class="verify-download"
-            href="https://github.com/BenGWeeks/niblie/releases/tag/v1.0.0-rc.11"
+            href="https://github.com/BenGWeeks/niblie/releases/tag/v1.0.0-rc.12"
             >Notes de version Android et somme de contrôle SHA-256</a
           >
         </div>
@@ -646,7 +682,7 @@
       /></a>
       <p>
         Code ouvert sous
-        <a href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.11/LICENSE"
+        <a href="https://github.com/BenGWeeks/niblie/blob/v1.0.0-rc.12/LICENSE"
           >licence MIT</a
         >.
       </p>
