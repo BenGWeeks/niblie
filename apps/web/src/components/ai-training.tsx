@@ -446,6 +446,7 @@ export function AITraining({
             <Button
               variant="outline"
               onClick={() => {
+                if (reserved.length) void onSaved();
                 setReserved([]);
                 setSkipped([]);
                 setBefore("");
