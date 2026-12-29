@@ -191,7 +191,7 @@ export function MomentList({
                 !!identity(open).confirmed.length && (
                   <Text style={ui.muted}>{tr("Reviewed in AI Training")}</Text>
                 )}
-              {editable && open.routineRule && (
+              {editable && open.routineRule && open.routineMatch && (
                 <KeepClip
                   clip={open}
                   onSaved={async () => {
