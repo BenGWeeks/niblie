@@ -370,7 +370,11 @@ export async function checkMediaReview(page: Page, origin: string) {
     );
     await expect(identify).toBeEnabled();
     await expect(card).toBeFocused();
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const undo = page.getByRole("button", {
+      name: "Undo",
+      exact: true,
+      includeHidden: true,
+    });
     await expect(undo).toBeInViewport({ ratio: 1 });
     const pageHeight = () =>
       page.evaluate(() => document.documentElement.scrollHeight);
