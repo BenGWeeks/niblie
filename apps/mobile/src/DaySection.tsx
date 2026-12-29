@@ -19,7 +19,8 @@ import type { Pet, Device } from "./api";
 import type { DateFormats } from "./dates";
 import { moveDay } from "./calendar";
 import { useResource } from "./resource";
-import { ui, RequestState } from "./ui";
+import { compactMoments } from "../../web/src/lib/routine-moments";
+import { Action, ui, RequestState } from "./ui";
 import {
   dayActivity,
   dayPath,
@@ -71,6 +72,7 @@ export function DaySection({
     setLane(null);
     setGroup(null);
   }
+  const [expanded, setExpanded] = useState(false);
   const [paused, setPaused] = useState(false);
   const day = chosen ?? formats.currentDay();
   const resource = useResource<Day>(
@@ -160,13 +162,23 @@ export function DaySection({
       </>
     );
 
+  const summary = compactMoments(data.recordings);
+  const showAll = expanded || pet || requested;
   const {
     rows: sourceRows,
     stats,
     view,
     feeds,
     mode,
-  } = dayActivity(data, range, formats.timeZone, homeMode, filter, pet, device);
+  } = dayActivity(
+    showAll ? data : { ...data, recordings: summary },
+    range,
+    formats.timeZone,
+    homeMode,
+    filter,
+    pet,
+    device,
+  );
   const rows = sourceRows.map((row) =>
     mode === "pets" && !row.pet ? { ...row, name: tr("Other moments") } : row,
   );
@@ -331,6 +343,15 @@ export function DaySection({
             setRequested(undefined);
             setFilter(value);
             clearSelection();
+          }}
+        />
+      )}
+      {!pet && !requested && summary.length < data.recordings.length && (
+        <Action
+          title={expanded ? tr("Group routine clips") : tr("Show all clips")}
+          onPress={() => {
+            clearSelection();
+            setExpanded(!expanded);
           }}
         />
       )}

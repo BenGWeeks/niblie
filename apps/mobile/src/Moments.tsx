@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { compactMoments } from "../../web/src/lib/routine-moments";
 import { needsIdentityReview } from "../../web/src/lib/moment-activity";
 import { StatusBar } from "expo-status-bar";
 import { MomentPlayer, PlaybackMessage } from "./MomentPlayer";
@@ -147,7 +148,8 @@ type QueuePage = {
 export function Moments({
   pets,
   formats,
-  recordings,
+  recordings: allClips,
+  canEdit,
   devices,
   suggestions,
   waiting,
@@ -155,9 +157,16 @@ export function Moments({
   setBefore,
   onSaved,
 }: ReviewProps &
-  QueuePage & { recordings?: Recording[]; suggestions?: Recording[] }) {
+  QueuePage & {
+    canEdit?: boolean;
+    recordings?: Recording[];
+    suggestions?: Recording[];
+  }) {
   const tr = useTranslate();
 
+  const [expanded, setExpanded] = useState(false);
+  const summary = compactMoments(allClips ?? []);
+  const recordings = expanded ? allClips : summary;
   const [review, setReview] = useState(false);
   const [open, setOpen] = useState<string>();
   const [limit, setLimit] = useState(12);
@@ -208,6 +217,12 @@ export function Moments({
           )}
         </View>
       )}
+      {!!allClips && summary.length < allClips.length && (
+        <Action
+          title={expanded ? tr("Group routine clips") : tr("Show all clips")}
+          onPress={() => setExpanded(!expanded)}
+        />
+      )}
       {recordings?.slice(0, limit).map((r) => {
         const { status, ids } = identity(r);
         const names = ids.map(
@@ -232,6 +247,9 @@ export function Moments({
               </Text>
             )}
             {open === r.id && <ClipPreview clip={r} />}
+            {open === r.id && canEdit && r.routineRule && (
+              <KeepClip clip={r} onSaved={onSaved} />
+            )}
             <Action
               title={open === r.id ? tr("Close preview") : tr("View moment")}
               onPress={() => setOpen(open === r.id ? undefined : r.id)}
@@ -245,7 +263,7 @@ export function Moments({
           onPress={() => setLimit(limit + 12)}
         />
       )}
-      {recordings?.length === 0 && (
+      {allClips?.length === 0 && (
         <Text style={ui.muted}>
           {tr(
             "No moments yet. Recorded visits appear here after a recorder is connected.",
@@ -842,5 +860,38 @@ export function MomentCorrection({
         />
       )}
     </View>
+  );
+}
+
+export function KeepClip({
+  clip,
+  onSaved,
+}: {
+  clip: Recording;
+  onSaved: () => Promise<void>;
+}) {
+  const tr = useTranslate();
+  const [busy, setBusy] = useState(false);
+  async function keep() {
+    setBusy(true);
+    try {
+      await request("/api/v1/recordings/" + encodeURIComponent(clip.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keep: true }),
+      });
+      await onSaved();
+    } catch {
+      Alert.alert(tr("Could not keep this clip."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Action
+      title={tr("Keep for normal retention")}
+      disabled={busy}
+      onPress={() => void keep()}
+    />
   );
 }

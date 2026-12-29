@@ -1,4 +1,5 @@
 "use client";
+import { compactMoments } from "@/lib/routine-moments";
 import { useTranslate } from "@/components/language";
 
 import { useState } from "react";
@@ -112,11 +113,14 @@ export function TodayDashboard({
         feeds: [],
       }
     : remote;
-  const events = (data?.recordings ?? []).filter(
+  const [expanded, setExpanded] = useState(false);
+  const allClips = (data?.recordings ?? []).filter(
     (r) =>
       (!device || r.deviceId === device.id) &&
       (!pet || momentAnimalIds(r).includes(pet.id)),
   );
+  const summary = compactMoments(allClips);
+  const events = expanded || pet ? allClips : summary;
   const view = activityView(
     !pet && filter ? events.filter((r) => matchesEvent(r, filter)) : events,
     range,
@@ -411,6 +415,14 @@ export function TodayDashboard({
                   </select>
                 </label>
               </div>
+              {!pet && summary.length < allClips.length && (
+                <button
+                  className="secondary-button"
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded ? tr("Group routine clips") : tr("Show all clips")}
+                </button>
+              )}
               {!filtered.length ? (
                 <div className="today-empty">
                   <Clock3 size={30} />

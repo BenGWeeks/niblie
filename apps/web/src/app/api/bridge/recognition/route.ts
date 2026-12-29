@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { apiError, HttpError } from "@/lib/access";
 import { requireBridge } from "@/lib/bridge-access";
 import { db } from "@/lib/db";
+import { routineMatch } from "@/lib/routine-moments";
 import { goatIds } from "@/lib/animal-species";
 import type { ReviewPreview } from "@/lib/types";
 import { targetKey } from "@/lib/still-review";
@@ -317,7 +318,10 @@ export async function PATCH(request: Request) {
     if (data.recognition.matches.some((m) => excluded.includes(m.petId)))
       throw new HttpError(409, "A reviewer already ruled out this animal.");
     const [source] = await db
-      .select({ recognition: recordings.recognition })
+      .select({
+        recognition: recordings.recognition,
+        routineRule: recordings.routineRule,
+      })
       .from(recordings)
       .where(
         and(
@@ -351,6 +355,9 @@ export async function PATCH(request: Request) {
     const changed = await db
       .update(recordings)
       .set({
+        routineMatch:
+          !retryPreview &&
+          routineMatch(source?.routineRule ?? null, data.recognition),
         recognition: retryPreview
           ? { ...data.recognition, retryPreview }
           : data.recognition,

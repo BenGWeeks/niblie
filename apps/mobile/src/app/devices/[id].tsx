@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   Pressable,
+  Switch,
   RefreshControl,
   ScrollView,
   Text,
@@ -41,6 +42,21 @@ function CameraRecording({
       ? "animals"
       : "off";
   const [mode, setMode] = useState<"off" | "animals" | "motion">(current);
+  const animals = useResource<{ pets: { id: string; name: string }[] }>(
+    device.routineRule !== undefined && mode !== "off" ? "/api/v1/pets" : null,
+  );
+  const [group, setGroup] = useState(!!device.routineRule);
+  const [selected, setSelected] = useState(device.routineRule?.petIds ?? []);
+  const [minutes, setMinutes] = useState<15 | 30 | 60>(
+    device.routineRule?.minutes ?? 30,
+  );
+  const ids = selected.filter((id) =>
+    animals.data?.pets.some((p) => p.id === id),
+  );
+  const rule = group && mode !== "off" ? { petIds: ids, minutes } : null;
+  const changed =
+    !!animals.data &&
+    JSON.stringify(rule) !== JSON.stringify(device.routineRule);
   const { busy, begin, finish } = useSubmission();
   const [error, setError] = useState("");
   async function save() {
@@ -53,6 +69,7 @@ function CameraRecording({
         body: JSON.stringify({
           recordSightings: mode !== "off",
           recordMotion: mode === "motion",
+          ...(changed ? { routineRule: rule } : {}),
         }),
       });
       await onSaved();
@@ -99,16 +116,69 @@ function CameraRecording({
           {tr("Frequent camera checks can drain a battery-powered camera.")}
         </Text>
       )}
+      {mode !== "off" && !!animals.data?.pets.length && (
+        <>
+          <View style={ui.row}>
+            <Text style={ui.title}>{tr("Group routine clips")}</Text>
+            <Switch
+              accessibilityLabel={tr("Group routine clips")}
+              value={group}
+              onValueChange={setGroup}
+              disabled={busy}
+            />
+          </View>
+          {group && (
+            <>
+              <Text style={ui.muted}>
+                {tr(
+                  "Show one clip per interval and mute alerts for selected animals and unidentified activity. Other recognised animals stay visible.",
+                )}
+              </Text>
+              <Text style={ui.title}>{tr("Regular animals")}</Text>
+              {animals.data.pets.map((p) => (
+                <View key={p.id} style={ui.row}>
+                  <Text style={ui.link}>{p.name}</Text>
+                  <Switch
+                    accessibilityLabel={p.name}
+                    value={selected.includes(p.id)}
+                    disabled={busy}
+                    onValueChange={(v) =>
+                      setSelected(
+                        v
+                          ? [...selected, p.id]
+                          : selected.filter((id) => id !== p.id),
+                      )
+                    }
+                  />
+                </View>
+              ))}
+              <Segments
+                options={([15, 30, 60] as const).map(
+                  (n) => [n, tr("{0} min", n)] as const,
+                )}
+                label={tr("Interval")}
+                value={minutes}
+                onSelect={setMinutes}
+              />
+              <Text style={ui.muted}>
+                {tr(
+                  "New clips matching only these animals expire after 48 hours unless kept or reviewed. Household limits still apply.",
+                )}
+              </Text>
+            </>
+          )}
+        </>
+      )}
       {!!error && (
         <Text style={ui.error} accessibilityRole="alert">
           {error}
         </Text>
       )}
-      {current !== mode && (
+      {(current !== mode || changed) && (
         <Action
           primary
           title={busy ? tr("Saving…") : tr("Save recording settings")}
-          disabled={busy}
+          disabled={busy || !!(changed && rule && !ids.length)}
           onPress={() => void save()}
         />
       )}
@@ -249,7 +319,9 @@ function DevicePage({
                 <CameraRecording
                   device={device}
                   key={
-                    String(device.recordSightings) + String(device.recordMotion)
+                    String(device.recordSightings) +
+                    String(device.recordMotion) +
+                    JSON.stringify(device.routineRule)
                   }
                   onSaved={resource.refresh}
                 />

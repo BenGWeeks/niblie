@@ -55,6 +55,7 @@ export type Device = {
   model?: string | null;
   location?: string | null;
   streamKey?: string | null;
+  routineRule?: import("./routine-moments").RoutineRule | null;
   recordSightings?: boolean;
   recordMotion?: boolean;
   recordedPreview?: boolean;
@@ -71,6 +72,8 @@ export type Recording = {
   startedAt: string;
   durationSeconds: number;
   source: string;
+  routineRule?: import("./routine-moments").RoutineRule | null;
+  routineMatch?: boolean;
   cameraEvents?: import("./camera-events").CameraKind[];
   recognition?: IdentityRecognition | null;
   frameLabels?: {
