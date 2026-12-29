@@ -1,4 +1,4 @@
-import { detailPositions } from "../../../../services/recognition/frame-sample";
+import { detailPositions } from "./detail-positions";
 import type { IdentityRecognition, ReviewPreview } from "./types";
 
 export type StillChoice = { target: string; petId: string | null };

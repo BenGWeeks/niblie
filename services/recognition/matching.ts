@@ -1,4 +1,4 @@
-import { detailPositions } from "./frame-sample";
+import { detailPositions } from "../../apps/web/src/lib/detail-positions";
 import { isGoat } from "../../apps/web/src/lib/animal-species";
 
 export type Detection = {
