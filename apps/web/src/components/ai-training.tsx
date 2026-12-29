@@ -1,4 +1,5 @@
 "use client";
+import { shuffled, watchReview, type Claim } from "@/lib/reviewer-session";
 import { useTranslate } from "@/components/language";
 
 import Image from "next/image";
@@ -98,11 +99,48 @@ export function AITraining({
     remaining,
     older,
   } = trainingQueue(recordings, skipped, waiting);
+  const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
+  const [live, setLive] = useState<{ id: string; waiting: number }>();
+  const [reserved, setReserved] = useState<string[]>([]);
+  const next = shuffled(
+    queue,
+    seed,
+    (r) => !!r.recognition?.excludedPetIds?.length,
+  ).find((r) => !reserved.includes(r.id));
   const recording = snapshot
     ? queue.some((r) => r.id === snapshot.id)
       ? snapshot
       : undefined
-    : queue[0];
+    : next;
+  const activeId = editable ? recording?.id : undefined;
+  useEffect(() => {
+    if (!activeId) return;
+    return watchReview(
+      activeId,
+      async (path) => {
+        const response = await fetch(path, { method: "POST" });
+        if (!response.ok) throw Error("Reservation unavailable");
+        return (await response.json()) as Claim;
+      },
+      (answer) => {
+        if (!answer.claimed) {
+          setReserved((old) =>
+            old.includes(activeId) ? old : [...old, activeId],
+          );
+          if (!snapshot) setPlayingId(null);
+        } else if (answer.waiting !== undefined)
+          setLive({ id: activeId, waiting: answer.waiting });
+      },
+    );
+  }, [activeId, snapshot]);
+  const count =
+    waiting !== undefined &&
+    !before &&
+    !skipped.length &&
+    live &&
+    live.id === activeId
+      ? live.waiting
+      : remaining;
   const evidence = recording ? reviewEvidence(recording, tr) : undefined;
   const target = evidence?.target;
   const scene = sceneId === recording?.id;
@@ -325,9 +363,11 @@ export function AITraining({
           <h2>
             {older
               ? tr("More guesses to review")
-              : before || skipped.length
-                ? tr("All remaining guesses skipped")
-                : tr("No more guesses to review")}
+              : reserved.length
+                ? tr("Other reviewers may be working on these photos.")
+                : before || skipped.length
+                  ? tr("All remaining guesses skipped")
+                  : tr("No more guesses to review")}
           </h2>
           {older && (
             <Button onClick={() => setBefore(older)}>
@@ -336,30 +376,33 @@ export function AITraining({
                 : tr("Review {0} older guesses", remaining)}
             </Button>
           )}
-          {!before && !skipped.length && (
+          {!before && !reserved.length && !skipped.length && (
             <p>
               {tr(
                 "New AI suggestions will appear here. Unidentified clips can be reviewed from Home or a device page.",
               )}
             </p>
           )}
-          {(!!before || !!skipped.length) && (
+          {(!!before || !!skipped.length || !!reserved.length) && (
             <Button
               variant="outline"
               onClick={() => {
+                setReserved([]);
                 setSkipped([]);
                 setBefore("");
                 focusNext();
               }}
             >
-              {tr("Show skipped guesses")}
+              {reserved.length
+                ? tr("Reload guesses")
+                : tr("Show skipped guesses")}
             </Button>
           )}
         </div>
       ) : (
         <>
           <p className="training-queue-count" role="status">
-            {remaining} {remaining === 1 ? tr("guess") : tr("guesses")}{" "}
+            {count} {count === 1 ? tr("guess") : tr("guesses")}{" "}
             {skipped.length || before
               ? tr("left this session. Skipped clips stay in the queue.")
               : tr("waiting")}

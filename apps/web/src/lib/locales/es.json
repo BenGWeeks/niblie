@@ -1594,5 +1594,6 @@
   "New clips matching only these animals expire after 48 hours unless kept or reviewed. Household limits still apply.": "Los vídeos nuevos con solo estos animales caducan a las 48 horas salvo que se guarden o revisen. Se mantienen los límites del hogar.",
   "Show all clips": "Mostrar todos los vídeos",
   "Could not keep this clip.": "No se pudo conservar el vídeo.",
-  "Keep for normal retention": "Conservar durante el plazo normal"
+  "Keep for normal retention": "Conservar durante el plazo normal",
+  "Other reviewers may be working on these photos.": "Es posible que otras personas estén revisando estas fotos."
 }

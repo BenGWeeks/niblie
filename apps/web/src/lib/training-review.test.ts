@@ -59,6 +59,34 @@ async function fixture() {
   return { client, db };
 }
 
+import { reserve } from "./reserve";
+import { shuffled } from "./reviewer-session";
+test("same time claims have one winner and an abandoned card expires", async () => {
+  const { db, client } = await fixture();
+  try {
+    await db.insert(recordings).values(row("card"));
+    const claims = await Promise.all(
+      ["Ben", "Jo"].map((user) => reserve(db, "card", user, 1000)),
+    );
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    const [winner, other] = claims[0] ? ["Ben", "Jo"] : ["Jo", "Ben"];
+    expect(await reserve(db, "card", winner, 60000)).toBe(true);
+    expect(await reserve(db, "card", other, 149999)).toBe(false);
+    expect(await reserve(db, "card", other, 150000)).toBe(true);
+  } finally {
+    client.close();
+  }
+});
+test("shuffle varies across sessions and removal preserves the rest", () => {
+  const page = Array.from({ length: 100 }, (_, i) => ({ id: String(i) }));
+  const a = shuffled(page, 1);
+  const retry = a[0];
+  expect(shuffled(page, 1, (item) => item === retry).at(-1)).toBe(retry);
+  expect(new Set(a).size).toBe(100);
+  expect(shuffled(page, 2)).not.toEqual(a);
+  expect(shuffled(page.slice(1), 1)).toEqual(a.filter((i) => i.id !== "0"));
+});
+
 test("reconsidered guesses come last across pages and evidence separates identity and detection", async () => {
   const { db, client } = await fixture();
   try {

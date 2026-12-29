@@ -1594,5 +1594,6 @@
   "New clips matching only these animals expire after 48 hours unless kept or reviewed. Household limits still apply.": "Az új, csak ezeket az állatokat mutató videók 48 óra után törlődnek, kivéve ha megőrzöd vagy ellenőrzöd őket. A háztartás korlátai továbbra is érvényesek.",
   "Show all clips": "Minden videó megjelenítése",
   "Could not keep this clip.": "A videó megőrzése nem sikerült.",
-  "Keep for normal retention": "Megőrzés a szokásos ideig"
+  "Keep for normal retention": "Megőrzés a szokásos ideig",
+  "Other reviewers may be working on these photos.": "Mások éppen ezeket a képeket nézhetik át."
 }

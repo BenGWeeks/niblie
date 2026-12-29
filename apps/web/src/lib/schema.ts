@@ -447,6 +447,14 @@ export const portionCalibrations = sqliteTable("portion_calibration", {
     .references(() => user.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at"),
 });
+export const trainingLease = sqliteTable("training_lease", {
+  recordingId: text("recording_id")
+    .primaryKey()
+    .references(() => recordings.id, { onDelete: "cascade" }),
+  memberId: text("member_id").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});
+
 export const recordingCleanup = sqliteTable("recording_cleanup", {
   id: text("id").primaryKey(),
   filename: text("filename").notNull(),

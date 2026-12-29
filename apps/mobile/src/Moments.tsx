@@ -1,3 +1,8 @@
+import {
+  shuffled,
+  watchReview,
+  type Claim,
+} from "../../web/src/lib/reviewer-session";
 import { useTranslate } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -295,7 +300,39 @@ function ReviewQueue({
     return () => clearTimeout(timer);
   }, [notice, busy]);
   const { shown, remaining, older } = trainingQueue(clips, skipped, waiting);
-  const clip = shown[0];
+  const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
+  const [live, setLive] = useState<{ id: string; waiting: number }>();
+  const [reserved, setReserved] = useState<string[]>([]);
+  const next = shuffled(
+    shown,
+    seed,
+    (r) => !!r.recognition?.excludedPetIds?.length,
+  ).find((r) => !reserved.includes(r.id));
+  const clip = next;
+  const activeId = clip?.id;
+  useEffect(() => {
+    if (!activeId) return;
+    return watchReview(
+      activeId,
+      (path) => request<Claim>(path, { method: "POST" }),
+      (answer) => {
+        if (!answer.claimed) {
+          setReserved((old) =>
+            old.includes(activeId) ? old : [...old, activeId],
+          );
+        } else if (answer.waiting !== undefined)
+          setLive({ id: activeId, waiting: answer.waiting });
+      },
+    );
+  }, [activeId]);
+  const count =
+    waiting !== undefined &&
+    !before &&
+    !skipped.length &&
+    live &&
+    live.id === activeId
+      ? live.waiting
+      : remaining;
   const target = clip && reviewEvidence(clip)?.target;
   const [watching, setWatching] = useState<string>();
   const { width, height } = useWindowDimensions();
@@ -332,7 +369,7 @@ function ReviewQueue({
         <StatusBar hidden={immersive} style={immersive ? "light" : "dark"} />
         {!immersive && (
           <ReviewHeader
-            remaining={remaining}
+            remaining={count}
             skipped={!!(skipped.length || before)}
             busy={busy}
             playing={playing}
@@ -379,9 +416,11 @@ function ReviewQueue({
             <Text style={ui.title}>
               {older
                 ? tr("More guesses to review")
-                : skipped.length || before
-                  ? tr("All remaining guesses skipped")
-                  : tr("No more guesses to review")}
+                : reserved.length
+                  ? tr("Other reviewers may be working on these photos.")
+                  : skipped.length || before
+                    ? tr("All remaining guesses skipped")
+                    : tr("No more guesses to review")}
             </Text>
             {!!older && (
               <Action
@@ -394,10 +433,15 @@ function ReviewQueue({
                 onPress={() => setBefore?.(older)}
               />
             )}
-            {(skipped.length > 0 || !!before) && (
+            {(skipped.length > 0 || !!before || !!reserved.length) && (
               <Action
-                title={tr("Show skipped guesses")}
+                title={
+                  reserved.length
+                    ? tr("Reload guesses")
+                    : tr("Show skipped guesses")
+                }
                 onPress={() => {
+                  setReserved([]);
                   setSkipped([]);
                   setBefore?.("");
                 }}
