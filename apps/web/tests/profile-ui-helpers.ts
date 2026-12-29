@@ -176,6 +176,15 @@ export async function checkProfileForms(page: Page, origin: string) {
   await expect(intake.getByLabel("2026-01-04 · — g")).toBeVisible();
   await intake.getByRole("button", { name: /2026-01-05/ }).click();
   await expect(intake).toContainText("18:00 · 33–35 g");
+  await intake.getByText("Set daily guide").click();
+  await intake.locator('input[value="manual"]').evaluate((input) => {
+    (input as HTMLInputElement).disabled = true;
+  });
+  await intake.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(intake.getByRole("alert")).toContainText(
+    "Check the daily guide settings.",
+  );
+  await intake.getByText("Set daily guide").click();
   async function lineRows() {
     const { data, info } = await sharp(await canvas.screenshot())
       .removeAlpha()

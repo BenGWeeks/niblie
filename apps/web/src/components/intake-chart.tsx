@@ -126,6 +126,12 @@ export function IntakeChart({
               e.preventDefault();
               const fields = new FormData(e.currentTarget);
               const mode = fields.get("mode");
+              // A disabled automatic plan is absent from FormData. Only an
+              // explicit Off selection may clear the existing guide.
+              if (mode !== "off" && mode !== "manual" && mode !== "auto") {
+                setFailed(true);
+                return;
+              }
               const next =
                 mode === "manual"
                   ? { manual: Number(fields.get("manual")) }
