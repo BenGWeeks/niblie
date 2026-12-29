@@ -251,6 +251,7 @@ export async function checkMediaReview(page: Page, origin: string) {
     await expect(identify).toBeEnabled();
     if (process.env.REVIEW_EVIDENCE)
       await page.screenshot({ path: "/tmp/review-before.png" });
+    await expect(page.locator(".training-guess h3")).toContainText("Miso");
     Object.assign(recordings[0].recognition, { trainingState: "confident" });
     await page.reload();
     await expect(page.locator(".training-guess h3")).toContainText("Clover");

@@ -261,11 +261,15 @@ test("strong single-animal matches stay correctable without training on guesses"
     expect(classifyReview("0001", strong)).toEqual(strong);
     for (const change of [
       { maxVisibleAnimals: 2 },
+      { status: "uncertain" as const },
+      { retryPreview: preview },
+      { stillLabels: [{ petId: "a", preview }] },
       { excludedPetIds: ["b"] },
       { matches: [match, match] },
       { presenceVerified: false },
       { appearanceChecked: false },
       ...[
+        { preview: { ...preview, detectionScore: 0.89 } },
         { similarity: 0.7 },
         { support: 2 },
         { frames: 3 },
