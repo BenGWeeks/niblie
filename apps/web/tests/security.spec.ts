@@ -333,6 +333,23 @@ test("2FA enrollment is required, households are isolated and sign-in requires t
         .retentionDays,
     ).toBe(30);
     const petPath = `/api/v1/pets/${pet.id}`;
+    for (const [value, status] of [
+      ["  White paws  ", 200],
+      ["x".repeat(501), 400],
+      ["", 200],
+    ] as const) {
+      expect(
+        (
+          await alice.patch(petPath, {
+            headers: { Origin: origin },
+            data: { identifyingFeatures: value },
+          })
+        ).status(),
+      ).toBe(status);
+      expect(
+        (await (await alice.get(petPath)).json()).pet.identifyingFeatures,
+      ).toBe(value === "" ? "" : "White paws");
+    }
     expect(
       (
         await alice.patch(petPath, {

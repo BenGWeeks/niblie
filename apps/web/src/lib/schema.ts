@@ -124,6 +124,7 @@ export const pets = sqliteTable("pet", {
     .notNull()
     .default("unknown"),
   breed: text("breed"),
+  identifyingFeatures: text("identifying_features"),
   color: text("color").notNull().default("#0f766e"),
   notes: text("notes"),
   weightKg: integer("weight_grams"),

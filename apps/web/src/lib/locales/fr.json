@@ -1597,5 +1597,8 @@
   "Could not keep this clip.": "Impossible de conserver cette vidéo.",
   "Keep for normal retention": "Conserver pour la durée habituelle",
   "Other reviewers may be working on these photos.": "D’autres personnes examinent peut-être ces photos.",
-  "Which animal is this?": "De quel animal s’agit-il ?"
+  "Which animal is this?": "De quel animal s’agit-il ?",
+  "Identifying features": "Signes distinctifs",
+  "Describe visible markings, ears, tail or collar to help local AI verify matches. Leave out names and contact details.": "Décrivez les marques visibles, les oreilles, la queue ou le collier pour aider l’IA locale à vérifier les correspondances. Omettez les noms et les coordonnées.",
+  "Save features": "Enregistrer les signes distinctifs"
 }

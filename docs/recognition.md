@@ -5,6 +5,16 @@ stop recording. The inference server binds to loopback, requires a private
 token and receives image bytes without household names. Pictures, features,
 model downloads and runtime configuration stay outside version control.
 
+Household editors can add up to 500 characters of **Identifying features**
+under **Edit pet** on the web or on the mobile animal profile. Describe visible
+markings, ear shape, tail patterns and distinctive accessories. Use the animal’s
+own left and right. A collar can be hidden or removed. Leave out names and contact details. Keep unrelated information in the separate description field.
+
+The local appearance verifier receives these clues alongside species, breed and
+reference photos when checking an identity proposed by the matcher. General
+notes stay out of the prompt. Editing these clues leaves the trained image
+weights, reference photos and confirmed labels unchanged.
+
 The current pipeline uses:
 
 1. [RT-DETRv2 R18](https://huggingface.co/PekingU/rtdetr_v2_r18vd) to locate animals.

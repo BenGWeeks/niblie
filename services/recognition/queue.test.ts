@@ -42,6 +42,11 @@ test("pipeline revisions do not change the reviewer evidence hash or encode disp
   expect(versions(refs, [recolored], "model")).toEqual(before);
   for (const after of [
     versions(refs, [profile], "other"),
+    versions(
+      refs,
+      [{ ...profile, identifyingFeatures: "White paws" }],
+      "model",
+    ),
     versions(refs, [{ ...profile, breed: "Siamese" }], "model"),
   ]) {
     expect(after.referenceVersion).toBe(before.referenceVersion);

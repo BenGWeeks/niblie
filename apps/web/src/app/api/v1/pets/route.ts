@@ -9,6 +9,7 @@ export const petInput = z.object({
   species: z.string().trim().min(1).max(40),
   sex: z.enum(["unknown", "male", "female"]).default("unknown"),
   breed: z.string().trim().max(100).optional(),
+  identifyingFeatures: z.string().trim().max(500).optional(),
   notes: z.string().max(2000).optional(),
   color: z
     .string()

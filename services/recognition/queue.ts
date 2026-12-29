@@ -6,7 +6,12 @@ import {
   type Preview,
 } from "./matching";
 import { isGoat, goatIds } from "../../apps/web/src/lib/animal-species";
-export type Animal = { id: string; species: string; breed: string | null };
+export type Animal = {
+  id: string;
+  species: string;
+  breed: string | null;
+  identifyingFeatures?: string | null;
+};
 export type Clip = {
   id: string;
   filename: string;
@@ -47,7 +52,12 @@ export function versions(
   const ids = new Set(references.map((r) => r.petId));
   const descriptions = animals
     .filter((a) => ids.has(a.id))
-    .map(({ id, breed, species }) => ({ id, breed, species }))
+    .map(({ id, breed, species, identifyingFeatures }) => ({
+      id,
+      breed,
+      species,
+      identifyingFeatures: identifyingFeatures || undefined,
+    }))
     .sort((a, b) => a.id.localeCompare(b.id));
   const pipelineVersion = createHash("sha256")
     .update(

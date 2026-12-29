@@ -213,6 +213,13 @@ export function PetProfile({ id }: { id: string }) {
               </Button>
             </div>
             {pet.notes && <p>{pet.notes}</p>}
+            {pet.identifyingFeatures && (
+              <p style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+                <strong>{tr("Identifying features")}</strong>
+                <br />
+                {pet.identifyingFeatures}
+              </p>
+            )}
             <p className="profile-demographics">
               {pet.sex === "female"
                 ? tr("Female")
@@ -728,6 +735,7 @@ export function PetProfile({ id }: { id: string }) {
                     name: f.get("name"),
                     sex: f.get("sex"),
                     notes: f.get("notes"),
+                    identifyingFeatures: f.get("identifyingFeatures"),
                     dateOfBirth: f.get("dob") || null,
                   },
                   "PATCH",
@@ -798,6 +806,21 @@ export function PetProfile({ id }: { id: string }) {
                   defaultValue={pet.dateOfBirth ?? ""}
                 />
               </label>
+              <label>
+                {tr("Identifying features")}
+                <textarea
+                  name="identifyingFeatures"
+                  rows={3}
+                  maxLength={500}
+                  defaultValue={pet.identifyingFeatures ?? ""}
+                  aria-describedby="feature-help"
+                />
+              </label>
+              <small id="feature-help">
+                {tr(
+                  "Describe visible markings, ears, tail or collar to help local AI verify matches. Leave out names and contact details.",
+                )}
+              </small>
               <label>
                 {tr("Description")}
                 <textarea
