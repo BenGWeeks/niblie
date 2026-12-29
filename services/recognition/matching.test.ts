@@ -84,6 +84,44 @@ describe("conservative individual matching", () => {
     expect((await matchMoment(two, refs, unexpected)).alternate).toBeFalse();
     expect((await matchMoment([[]], refs, unexpected)).alternate).toBeFalse();
     expect((await matchMoment(one, refs)).result.matches).toEqual([]);
+    const recovered = await matchMoment(
+      one,
+      refs,
+      async () => one,
+      [],
+      async () => two,
+    );
+    expect(recovered.result.matches.map((m) => m.petId)).toEqual(["cat-a"]);
+    expect(recovered.alternate).toBeTrue();
+    expect(
+      (await matchMoment(one, refs, async () => other, [], unexpected)).result
+        .matches,
+    ).toEqual([]);
+    expect(
+      (await matchMoment(one, refs, async () => two, [], unexpected)).alternate,
+    ).toBeTrue();
+    expect(
+      (
+        await matchMoment(
+          one,
+          refs,
+          async () => one,
+          [],
+          async () => one,
+        )
+      ).result.matches,
+    ).toEqual([]);
+    expect(
+      (
+        await matchMoment(
+          one,
+          refs,
+          async () => one,
+          ["cat-a"],
+          async () => two,
+        )
+      ).result.matches,
+    ).toEqual([]);
   });
   test("requires repeated frames and independent supporting references", () => {
     const refs = [

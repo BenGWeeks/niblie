@@ -152,6 +152,7 @@ async function cycle(deviceId: string) {
         ? raw.map((frame, i) => clearSubjects(frame, skipped, "middle", i))
         : raw;
       let extraImages: string[] = [];
+      let extraPhase: "start" | "detail" = "start";
       const excludedPetIds = clip.recognition?.excludedPetIds ?? [];
       // Sample the interleaved frames even when the original view was
       // unusable. Both passes must independently meet the usual thresholds.
@@ -194,7 +195,7 @@ async function cycle(deviceId: string) {
         : await matchMoment(
             frames,
             examples,
-            !retry && clip.durationSeconds >= 12
+            !retry && clip.durationSeconds >= 6
               ? async () => {
                   stage = "sample-between";
                   extraImages = await sampleFrames(
@@ -208,6 +209,18 @@ async function cycle(deviceId: string) {
                 }
               : undefined,
             excludedPetIds,
+            async () => {
+              stage = "sample-detail";
+              extraPhase = "detail";
+              extraImages = await sampleFrames(
+                clip.filename,
+                clip.durationSeconds,
+                12,
+                extraPhase,
+              );
+              stage = "encode-detail";
+              return encode(extraImages, 0.35);
+            },
           );
       const evidenceImages = alternate ? extraImages : images;
       const verified = [];
@@ -249,7 +262,7 @@ async function cycle(deviceId: string) {
             ...match,
             preview: retry ?? {
               frame: best.frameIndex,
-              phase: alternate ? ("start" as const) : ("middle" as const),
+              phase: alternate ? extraPhase : ("middle" as const),
               box: best.box,
               detectionScore: best.detectionScore,
             },

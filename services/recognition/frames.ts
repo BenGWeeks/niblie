@@ -6,7 +6,7 @@ export async function sampleFrames(
   filename: string,
   duration: number,
   frameCount = 6,
-  phase: "middle" | "start" = "middle",
+  phase: "middle" | "start" | "detail" = "middle",
 ) {
   if (!Number.isInteger(frameCount) || frameCount < 6 || frameCount > 12)
     throw Error("Use 6–12 sampled frames.");

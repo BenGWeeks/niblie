@@ -9,7 +9,7 @@ export type Detection = {
 };
 export type Preview = {
   frame: number;
-  phase: "middle" | "start";
+  phase: "middle" | "start" | "detail";
   box: number[];
   detectionScore: number;
 };
@@ -227,26 +227,37 @@ export async function matchMoment(
   references: Example[],
   between?: () => Promise<Detection[][]>,
   excludedPetIds: string[] = [],
+  detail?: () => Promise<Detection[][]>,
 ) {
   if (excludedPetIds.length)
     references = references.filter((r) => !excludedPetIds.includes(r.petId));
   const first = matchWithEvidence(frames, references);
-  if (between && !first.result.matches.length && first.candidates.size) {
-    const second = matchWithEvidence(await between(), references);
-    const consistent = second.result.matches.filter((m) =>
-      first.candidates.has(m.petId),
-    );
-    if (consistent.length) {
-      second.result.matches = consistent;
-      second.result.maxVisibleAnimals = Math.max(
+  // Each pass must qualify independently and corroborate a previous
+  // candidate. Never use a third pass to overrule a conflicting match.
+  if (between && !first.result.matches.length && frames.some((f) => f.length)) {
+    const candidates = new Set(first.candidates);
+    for (const sample of [between, detail]) {
+      if (!sample) break;
+      const next = matchWithEvidence(await sample(), references);
+      first.result.maxVisibleAnimals = Math.max(
         first.result.maxVisibleAnimals,
-        second.result.maxVisibleAnimals,
+        next.result.maxVisibleAnimals,
       );
-      return {
-        result: second.result,
-        evidence: second.evidence,
-        alternate: true,
-      };
+      if (next.result.matches.length) {
+        const consistent = next.result.matches.filter((m) =>
+          candidates.has(m.petId),
+        );
+        if (!consistent.length) break;
+        next.result.matches = consistent;
+        next.result.maxVisibleAnimals = first.result.maxVisibleAnimals;
+        return {
+          result: next.result,
+          evidence: next.evidence,
+          alternate: true,
+        };
+      }
+      if (!candidates.size)
+        for (const id of next.candidates) candidates.add(id);
     }
   }
   return { result: first.result, evidence: first.evidence, alternate: false };

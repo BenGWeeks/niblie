@@ -1,3 +1,4 @@
+import { detailPositions } from "../../../../services/recognition/frame-sample";
 import type { IdentityRecognition, ReviewPreview } from "./types";
 
 export type StillChoice = { target: string; petId: string | null };
@@ -10,8 +11,10 @@ export function targetKey(preview: ReviewPreview) {
 
 export function frameTime(preview: ReviewPreview, duration: number) {
   const seconds =
-    (preview.frame + (preview.phase === "middle" ? 0.5 : 0)) *
-    Math.max(0.5, duration / 12);
+    preview.phase === "detail"
+      ? ((detailPositions[preview.frame] + 0.5) * duration) / 48
+      : (preview.frame + (preview.phase === "middle" ? 0.5 : 0)) *
+        Math.max(0.5, duration / 12);
   const t = Math.max(0, Math.min(duration - 1, Math.floor(seconds)));
   return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
 }
