@@ -224,6 +224,8 @@ export function Moments({
             </Text>
             {r.estimatedGrams != null && (
               <Text style={ui.muted}>
+                <Text style={{ fontWeight: "700" }}>{tr("Beta")}</Text>
+                {" · "}
                 {tr("Estimated intake · ~")}
                 {r.estimatedGrams} g
                 {r.confidence != null
