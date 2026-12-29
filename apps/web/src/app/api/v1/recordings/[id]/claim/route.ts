@@ -29,7 +29,7 @@ export async function POST(
     const [{ waiting }] = await db
       .select({ waiting: count() })
       .from(recordings)
-      .where(and(scope,await visitFilter(db, ctx.householdId,true)));
+      .where(and(scope, await visitFilter(db, ctx.householdId, true)));
     return Response.json({ claimed, waiting });
   } catch (e) {
     return apiError(e);
