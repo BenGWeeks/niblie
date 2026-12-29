@@ -377,12 +377,14 @@ export async function checkMediaReview(page: Page, origin: string) {
     const withButton = await pageHeight();
     if (process.env.REVIEW_EVIDENCE)
       await page.screenshot({ path: "/tmp/undo-after.png" });
-    await undo.click();
-    await expect(page.locator(".training-guess h3")).toContainText("Miso");
-    await expect(identify).toBeEnabled();
+    await undo.evaluate((el) => (el.style.display = "none"));
     expect(await pageHeight()).toBe(withButton);
     if (process.env.REVIEW_EVIDENCE)
       await page.screenshot({ path: "/tmp/undo-before.png" });
+    await undo.evaluate((el) => (el.style.display = ""));
+    await undo.click();
+    await expect(page.locator(".training-guess h3")).toContainText("Miso");
+    await expect(identify).toBeEnabled();
     await card.focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.locator(".training-guess h3")).toContainText("Clover");

@@ -2,7 +2,6 @@ import { useTranslate } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Pressable,
   Modal,
   ScrollView,
   Text,
@@ -340,6 +339,7 @@ function ReviewQueue({
         <StatusBar hidden={immersive} style={immersive ? "light" : "dark"} />
         {!immersive && (
           <ReviewHeader
+            undo={undo && !playing && !busy ? () => void reverse() : undefined}
             remaining={remaining}
             skipped={!!(skipped.length || before)}
             busy={busy}
@@ -419,32 +419,12 @@ function ReviewQueue({
           </>
         )}
       </SafeAreaView>
-      {!playing && !busy && undo && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void reverse()}
-          style={{
-            position: "absolute",
-            left: 18,
-            bottom: height < 610 ? 96 : 155,
-            backgroundColor: "#10271ff0",
-            paddingHorizontal: 16,
-            minHeight: 44,
-            justifyContent: "center",
-            borderRadius: 22,
-          }}
-        >
-          <Text style={{ color: "white", fontWeight: "600" }}>
-            {tr("Undo")}
-          </Text>
-        </Pressable>
-      )}
       {!immersive && !busy && !!notice && (
         <View
           pointerEvents="none"
           style={{
             position: "absolute",
-            bottom: (height < 610 ? 95 : 152) + (undo ? 50 : 0),
+            bottom: height < 610 ? 95 : 152,
             left: 18,
             right: 18,
             alignItems: "center",

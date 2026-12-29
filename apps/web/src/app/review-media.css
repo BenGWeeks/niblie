@@ -695,15 +695,25 @@
     right: 6px;
   }
 }
+
+.review-symbol {
+  position: relative;
+  display: flex;
+}
+.review-symbol .undo-vote {
+  position: absolute;
+  inset: -8px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 0;
+  color: white;
+  background: #184d3a;
+  cursor: pointer;
+  padding: 0;
+}
 .training-page .review-notice.review-undo {
   pointer-events: auto;
-  bottom: max(9rem, env(safe-area-inset-bottom));
-  left: max(1rem, env(safe-area-inset-left));
-  transform: none;
-  min-height: 44px;
-  border: 0;
   cursor: pointer;
-}
-.training-page .review-undo + .review-notice {
-  bottom: 12.5rem;
+  bottom: max(9rem, env(safe-area-inset-bottom));
 }

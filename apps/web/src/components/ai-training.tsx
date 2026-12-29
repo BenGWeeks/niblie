@@ -14,6 +14,7 @@ import {
   Pencil,
   Play,
   SkipForward,
+  Undo2,
   Sparkles,
 } from "lucide-react";
 import {
@@ -329,7 +330,7 @@ export function AITraining({
         }
       }}
     >
-      {undo && !busy && !viewing && !correct && (
+      {!recording && undo && !busy && !viewing && !correct && (
         <button
           type="button"
           className="review-notice review-undo"
@@ -345,7 +346,21 @@ export function AITraining({
       )}
       {recording && (
         <h2>
-          <Sparkles size={20} /> {tr("Review guesses")}
+          <span className="review-symbol">
+            <Sparkles size={20} />
+            {undo && !busy && !viewing && !correct && (
+              <button
+                className="undo-vote"
+                type="button"
+                aria-label={tr("Undo")}
+                title={tr("Undo")}
+                onClick={() => void reverse()}
+              >
+                <Undo2 size={19} />
+              </button>
+            )}
+          </span>{" "}
+          {tr("Review guesses")}
         </h2>
       )}
       {!recording && reviewId ? (
