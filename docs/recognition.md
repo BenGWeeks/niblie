@@ -144,3 +144,7 @@ because the inference pipeline runs. Human confirmation remains necessary.
 
 No automatic dispensing, nutritional decisions, eating detection or biscuit
 counting is enabled by identity suggestions.
+
+## Which suggestions need a person?
+
+New and reprocessed suggestions stay available for correction in Moments. Training sets aside a single match only when one animal was visible, presence and appearance checks passed, detection scored at least 0.90, similarity at least 0.80, margin at least 0.18, and at least four frames each had three supporting examples. These are provisional thresholds, not probabilities. Exclusions and human decisions take priority. A stable sample of roughly one in ten eligible recording IDs stays in Training for spot checks. No automatic suggestion becomes a confirmed label or reference. The backlog can grow as new recordings arrive.

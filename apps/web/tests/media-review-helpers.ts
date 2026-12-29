@@ -238,6 +238,18 @@ export async function checkMediaReview(page: Page, origin: string) {
     ).toBeTruthy();
     await page.goto(origin + "/app/training");
     const identify = page.locator(".training-identify");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/review-before.png" });
+    Object.assign(recordings[0].recognition, { trainingState: "confident" });
+    await page.reload();
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(identify).toBeEnabled();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/review-after.png" });
+    Reflect.deleteProperty(recordings[0].recognition, "trainingState");
+    await page.reload();
     for (const [width, height] of [
       [1440, 900],
       [390, 844],

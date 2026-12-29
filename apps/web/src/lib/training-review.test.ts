@@ -220,3 +220,73 @@ test("JSON formatting cannot cause false conflicts and simultaneous reviews cann
     client.close();
   }
 });
+
+import { classifyReview, needsAudit } from "./adaptive-review";
+import { trainingPending } from "./training-review";
+import { needsTraining, needsIdentityReview } from "./moment-activity";
+test("strong single-animal matches stay correctable without training on guesses", async () => {
+  const { db, client } = await fixture();
+  try {
+    const preview = {
+      frame: 1,
+      phase: "middle" as const,
+      box: [0, 0, 80, 80],
+      detectionScore: 0.95,
+    };
+    const match = {
+      ...recognition.matches[0],
+      similarity: 0.83,
+      margin: 0.2,
+      frames: 4,
+      support: 3,
+      preview,
+    };
+    const strong = {
+      ...recognition,
+      matches: [match],
+      appearanceChecked: true,
+      presenceVerified: true,
+    };
+    const classified = classifyReview("ab12", strong);
+    expect(classified.trainingState).toBe("confident");
+    const clip = {
+      ...row("ab12"),
+      startedAt: now.toISOString(),
+      reviewed: false,
+      recognition: classified,
+    };
+    expect(needsTraining(clip)).toBe(false);
+    expect(needsIdentityReview(clip)).toBe(true);
+    expect(needsAudit("0001")).toBe(true);
+    expect(classifyReview("0001", strong)).toEqual(strong);
+    for (const change of [
+      { maxVisibleAnimals: 2 },
+      { excludedPetIds: ["b"] },
+      { matches: [match, match] },
+      { presenceVerified: false },
+      { appearanceChecked: false },
+      ...[
+        { similarity: 0.7 },
+        { support: 2 },
+        { frames: 3 },
+        { margin: 0.1 },
+        { preview: undefined },
+      ].map((p) => ({ matches: [{ ...match, ...p }] })),
+    ])
+      expect(
+        classifyReview("ab12", { ...strong, ...change }).trainingState,
+      ).toBeUndefined();
+    await db.insert(recordings).values([
+      { ...row("ab12"), recognition: classified },
+      { ...row("0001"), recognition: strong },
+    ]);
+    expect(
+      await db.select().from(recordings).where(trainingPending),
+    ).toHaveLength(1);
+    expect(await db.select().from(recordings).where(pendingGuess)).toHaveLength(
+      2,
+    );
+  } finally {
+    client.close();
+  }
+});

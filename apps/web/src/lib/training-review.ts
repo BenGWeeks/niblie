@@ -16,6 +16,11 @@ export const pendingGuess = and(
   sql`json_array_length(${recordings.recognition}, '$.matches') > 0`,
 );
 
+export const trainingPending = and(
+  pendingGuess,
+  sql`json_extract(${recordings.recognition}, '$.trainingState') is null`,
+);
+
 // SQLite stores JSON as text. Preserve its actual bytes for the atomic
 // compare-and-set, including whitespace and numeric precision from importers.
 export const reviewFields = {

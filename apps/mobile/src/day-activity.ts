@@ -12,7 +12,7 @@ import {
 import {
   eventKind,
   matchesEvent,
-  needsIdentityReview,
+  needsTraining,
 } from "../../web/src/lib/moment-activity";
 import { confirmedAnimalIds, momentAnimalIds } from "../../web/src/lib/types";
 
@@ -68,7 +68,7 @@ export function dayActivity(
     moments: clips.length,
     cameras: new Set(clips.map((c) => c.deviceId)).size,
     seen: data.pets.filter((p) => confirmed.has(p.id)).length,
-    review: clips.filter(needsIdentityReview).length,
+    review: clips.filter(needsTraining).length,
   };
   const view = activityView(
     filter === "all" ? clips : clips.filter((c) => matchesEvent(c, filter)),

@@ -1,3 +1,4 @@
+import { classifyReview } from "@/lib/adaptive-review";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -353,7 +354,7 @@ export async function PATCH(request: Request) {
       .set({
         recognition: retryPreview
           ? { ...data.recognition, retryPreview }
-          : data.recognition,
+          : classifyReview(data.recordingId, data.recognition),
         ...(data.recognition.matches.length ||
         data.recognition.presenceVerified === true
           ? { source: "animal-camera" }

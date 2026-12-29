@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { needsIdentityReview } from "../../web/src/lib/moment-activity";
+import { needsTraining } from "../../web/src/lib/moment-activity";
 import { StatusBar } from "expo-status-bar";
 import { MomentPlayer, PlaybackMessage } from "./MomentPlayer";
 import { SuggestedPets, PetChoices } from "./TrainingPets";
@@ -161,7 +161,7 @@ export function Moments({
   const [review, setReview] = useState(false);
   const [open, setOpen] = useState<string>();
   const [limit, setLimit] = useState(12);
-  const queue = suggestions?.filter(needsIdentityReview);
+  const queue = suggestions?.filter(needsTraining);
   const total = waiting ?? queue?.length ?? 0;
   return (
     <>

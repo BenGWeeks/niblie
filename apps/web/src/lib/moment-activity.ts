@@ -37,6 +37,10 @@ export function hasSuggestedIdentity(r: Recording) {
 }
 
 /** Home counts the same pending guesses that Training offers for review. */
+export function needsTraining(r: Recording) {
+  return !r.recognition?.trainingState && needsIdentityReview(r);
+}
+
 export function needsIdentityReview(r: Recording) {
   return (
     r.recognition?.status === "matched" &&
