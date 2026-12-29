@@ -62,7 +62,7 @@ export async function GET(request: Request) {
           }
         : null;
     const visible = suggestions
-      ? await visitFilter(db, householdId, deviceId)
+      ? await visitFilter(db, householdId)
       : undefined;
     const rows = await db
       .select({

@@ -102,10 +102,13 @@ export function repeatedReviews(rows: ReviewClip[]) {
 
 // Bound the work on very large archives. Older items remain available.
 // The exclusion runs before pagination and count, without modifying rows.
+// The list always refreshes grouping. Claim heartbeats can reuse only the
+// hidden IDs briefly. Eligibility and household membership are checked live.
+const recent = new Map<string,{at:number;hidden:Set<string>}>();
 export async function visitFilter(
   writer: typeof db,
   householdId: string,
-  deviceId?: string | null,
+  renewal=false,
 ) {
   const {
     id,
@@ -117,6 +120,11 @@ export async function visitFilter(
     animalReview,
     identityReviewedAt,
   } = recordings;
+  const cached=recent.get(householdId);
+  const filter=(hidden:Set<string>)=>hidden.size
+    ? sql`${id} not in (select value from json_each(${JSON.stringify([...hidden])}))`
+    : undefined;
+  if(renewal && cached && Date.now()-cached.at<60000)return filter(cached.hidden);
   const rows = await writer
     .select({
       id,
@@ -132,13 +140,13 @@ export async function visitFilter(
     .where(
       and(
         eq(recordings.householdId, householdId),
-        deviceId ? eq(camera, deviceId) : undefined,
+
       ),
     )
     .orderBy(desc(startedAt), desc(id))
     .limit(20000);
   const hidden = repeatedReviews(rows);
-  return hidden.size
-    ? sql`${id} not in (select value from json_each(${JSON.stringify([...hidden])}))`
-    : undefined;
+  if(recent.size>=16)recent.clear();
+  recent.set(householdId,{at:Date.now(),hidden});
+  return filter(hidden);
 }

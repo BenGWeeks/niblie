@@ -18,7 +18,7 @@ export async function POST(
     const scope = and(
       eq(recordings.householdId, ctx.householdId),
       pendingGuess,
-      await visitFilter(db, ctx.householdId),
+
       sql`json_extract(${recordings.recognition}, '$.trainingState') is null`,
     );
     const [clip] = await db
@@ -29,7 +29,7 @@ export async function POST(
     const [{ waiting }] = await db
       .select({ waiting: count() })
       .from(recordings)
-      .where(scope);
+      .where(and(scope,await visitFilter(db, ctx.householdId,true)));
     return Response.json({ claimed, waiting });
   } catch (e) {
     return apiError(e);

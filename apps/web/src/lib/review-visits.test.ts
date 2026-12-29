@@ -87,3 +87,9 @@ test("a confirmed still anchors a visit but another animal or a changed scene br
     0,
   );
 });
+
+test("a manual no-animal or clip decision breaks the chain rather than hiding adjacent animals",()=>{
+ for(const decision of [{animalReview:"none" as const},{identityReviewedAt:new Date(),petIds:["p"]},{recognition:{...recognition,excludedPetIds:["other"]}}]){
+ expect(repeatedReviews([clip(45),clip(30,decision),clip(15)]).size).toBe(0)
+ }
+})
