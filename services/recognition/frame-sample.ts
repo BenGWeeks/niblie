@@ -1,8 +1,10 @@
+import { detailPositions } from "../../apps/web/src/lib/detail-positions";
+
 // The review must show the exact sampled frame that supported the match.
 export function sampleFilter(
   duration: number,
   count: number,
-  phase: "start" | "middle",
+  phase: "start" | "middle" | "detail",
 ) {
   if (
     !Number.isFinite(duration) ||
@@ -13,6 +15,12 @@ export function sampleFilter(
     count > 12
   )
     throw Error("Invalid sampling interval.");
+  if (phase === "detail") {
+    if (count !== detailPositions.length) throw Error("Invalid detail sample.");
+    const select = detailPositions.map((i) => "eq(n," + i + ")").join("+");
+    // Reset output timestamps so FFmpeg cannot duplicate skipped frames.
+    return `fps=48/${duration},select='${select}',setpts=N,scale=960:-2`;
+  }
   const step = Math.max(0.5, duration / count);
   const offset =
     phase === "start"

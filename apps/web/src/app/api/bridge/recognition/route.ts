@@ -260,7 +260,7 @@ export async function PATCH(request: Request) {
                     preview: z
                       .object({
                         frame: z.number().int().min(0).max(11),
-                        phase: z.enum(["middle", "start"]),
+                        phase: z.enum(["middle", "start", "detail"]),
                         box: z
                           .array(z.number().min(-960).max(10000))
                           .length(4)

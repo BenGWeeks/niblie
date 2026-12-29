@@ -1,3 +1,4 @@
+import { reviewImage } from "../../apps/web/src/lib/review-image";
 import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -27,6 +28,18 @@ test("a second pass samples the gaps in the first set of twelve frames", async (
     process.env.RECORDINGS_DIR = recordings;
     const middle = await sampleFrames(filename, 12, 12);
     const start = await sampleFrames(filename, 12, 12, "start");
+    const detail = await sampleFrames(filename, 12, 12, "detail");
+    for (const frame of [0, 6, 11]) {
+      const replay = await reviewImage(
+        join(recordings, filename),
+        12,
+        { phase: "detail", frame, box: [0, 0, 50, 50], detectionScore: 0.8 },
+        false,
+      );
+      expect(replay?.equals(Buffer.from(detail[frame], "base64"))).toBeTrue();
+    }
+    expect(new Set(detail).size).toBe(12);
+    expect(detail).toEqual(await sampleFrames(filename, 12, 12, "detail"));
     expect(middle).toHaveLength(12);
     expect(start).toHaveLength(12);
     expect(new Set([...middle, ...start]).size).toBe(24);

@@ -99,11 +99,15 @@ Removing an approval or correcting a label removes the old reference from the
 active index. Human-reviewed moment labels are never overwritten by the worker.
 This updates an example library; it does not fine-tune neural-network weights.
 
-The matcher samples twelve frames per query clip. If a clip is at least
-twelve seconds long and a potential identity lacks enough repeated evidence,
-it can check twelve more frames between the original samples. That set must
-independently pass the same thresholds for a candidate seen in the first set.
-Weak votes from the two sets never add together.
+The matcher starts with twelve frames. On clips of at least six seconds with a
+tentative identity and no qualifying match, it checks twelve interleaved views.
+If still uncertain, it can check twelve additional views across the visit,
+including four near each end. A detail vote must be separated from other votes
+for that animal by at least one twelfth of the clip. Each pass must independently
+meet the matching thresholds for a candidate from the first pass. Conflicting
+candidate sets stop escalation. A short or unavailable detail sequence leaves
+the identity unresolved. The interface replays the sampled view used for the
+suggestion. Targeted retries on detail stills enforce the same spacing. Skip recovery uses its own sampling rules.
 
 Candidate detection uses a
 lower score threshold than reference creation to handle partial close-up animals;

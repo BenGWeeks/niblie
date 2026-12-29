@@ -62,7 +62,7 @@ export function versions(
   const pipelineVersion = createHash("sha256")
     .update(
       JSON.stringify([
-        "supporting-crops-v3-still",
+        "supporting-crops-v4-progressive",
         ...(references.some((r) => isGoat(r.species))
           ? [goatCheckVersion]
           : []),

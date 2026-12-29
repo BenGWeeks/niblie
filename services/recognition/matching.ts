@@ -1,3 +1,4 @@
+import { detailPositions } from "../../apps/web/src/lib/detail-positions";
 import { isGoat } from "../../apps/web/src/lib/animal-species";
 
 export type Detection = {
@@ -9,7 +10,7 @@ export type Detection = {
 };
 export type Preview = {
   frame: number;
-  phase: "middle" | "start";
+  phase: "middle" | "start" | "detail";
   box: number[];
   detectionScore: number;
 };
@@ -77,6 +78,46 @@ type Support = {
   margin: number;
   references: { example: Example; score: number }[];
 };
+// Votes arrive in descending similarity order. Keep one per frame, then
+// maximize independent views before using total similarity to break ties.
+function independentVotes(qualified: Support[], detailPass: boolean) {
+  const seen = new Set<number>();
+  const frames = qualified.filter(({ frameIndex }) => {
+    if (seen.has(frameIndex)) return false;
+    seen.add(frameIndex);
+    return true;
+  });
+  if (!detailPass) return frames;
+
+  // For each prefix of the twelve detail views, compare skipping the latest
+  // vote with taking it alongside the best compatible earlier prefix.
+  frames.sort((a, b) => a.frameIndex - b.frameIndex);
+  const best: { votes: Support[]; score: number }[] = [{ votes: [], score: 0 }];
+  for (const [i, vote] of frames.entries()) {
+    let compatible = i;
+    while (
+      compatible > 0 &&
+      detailPositions[vote.frameIndex] -
+        detailPositions[frames[compatible - 1].frameIndex] <
+        4
+    )
+      compatible--;
+    const prior = best[compatible];
+    const take = {
+      votes: [...prior.votes, vote],
+      score: prior.score + vote.similarity,
+    };
+    const skip = best[i];
+    best.push(
+      take.votes.length > skip.votes.length ||
+        (take.votes.length === skip.votes.length && take.score > skip.score)
+        ? take
+        : skip,
+    );
+  }
+  return best[frames.length].votes.sort((a, b) => b.similarity - a.similarity);
+}
+
 export type Evidence = {
   observations: Pick<Support, "frameIndex" | "box" | "detectionScore">[];
   references: Example[];
@@ -107,6 +148,7 @@ export function matchWithEvidence(
   frames: Detection[][],
   references: Example[],
   options: MatchOptions = {},
+  detailPass = false,
 ) {
   const minimumSimilarity = options.minimumSimilarity ?? 0.5,
     minimumMargin = options.minimumMargin ?? 0.08,
@@ -159,22 +201,18 @@ export function matchWithEvidence(
   const evidence = new Map<string, Evidence>();
   for (const [petId, votes] of candidates) {
     votes.sort((a, b) => b.similarity - a.similarity);
-    function strongestPerFrame(qualified: Support[]) {
-      return qualified.filter(
-        (v, i) =>
-          qualified.findIndex((w) => w.frameIndex === v.frameIndex) === i,
-      );
-    }
-    let eligible = strongestPerFrame(
+    let eligible = independentVotes(
       votes.filter((v) => v.references.length >= minimumSupport),
+      detailPass,
     );
     if (eligible.length < minimumFrames) {
-      eligible = strongestPerFrame(
+      eligible = independentVotes(
         votes.filter(
           (v) =>
             v.similarity >= Math.max(0.55, minimumSimilarity) &&
             v.margin >= Math.max(0.08, minimumMargin),
         ),
+        detailPass,
       );
       if (eligible.length < Math.max(3, minimumFrames)) continue;
     }
@@ -227,26 +265,51 @@ export async function matchMoment(
   references: Example[],
   between?: () => Promise<Detection[][]>,
   excludedPetIds: string[] = [],
+  detail?: () => Promise<Detection[][]>,
+  initialPhase: Preview["phase"] = "middle",
 ) {
   if (excludedPetIds.length)
     references = references.filter((r) => !excludedPetIds.includes(r.petId));
-  const first = matchWithEvidence(frames, references);
+  const first = matchWithEvidence(
+    frames,
+    references,
+    {},
+    initialPhase === "detail",
+  );
+  // Each pass must qualify independently and corroborate a previous
+  // candidate. Never use a third pass to overrule a conflicting match.
   if (between && !first.result.matches.length && first.candidates.size) {
-    const second = matchWithEvidence(await between(), references);
-    const consistent = second.result.matches.filter((m) =>
-      first.candidates.has(m.petId),
-    );
-    if (consistent.length) {
-      second.result.matches = consistent;
-      second.result.maxVisibleAnimals = Math.max(
-        first.result.maxVisibleAnimals,
-        second.result.maxVisibleAnimals,
+    const candidates = new Set(first.candidates);
+    for (const [index, sample] of [between, detail].entries()) {
+      if (!sample) break;
+      const next = matchWithEvidence(
+        await sample(),
+        references,
+        {},
+        index === 1,
       );
-      return {
-        result: second.result,
-        evidence: second.evidence,
-        alternate: true,
-      };
+      first.result.maxVisibleAnimals = Math.max(
+        first.result.maxVisibleAnimals,
+        next.result.maxVisibleAnimals,
+      );
+      if (next.result.matches.length) {
+        const consistent = next.result.matches.filter((m) =>
+          candidates.has(m.petId),
+        );
+        if (!consistent.length) break;
+        next.result.matches = consistent;
+        next.result.maxVisibleAnimals = first.result.maxVisibleAnimals;
+        return {
+          result: next.result,
+          evidence: next.evidence,
+          alternate: true,
+        };
+      }
+      if (next.candidates.size) {
+        for (const id of candidates)
+          if (!next.candidates.has(id)) candidates.delete(id);
+        if (!candidates.size) break;
+      }
     }
   }
   return { result: first.result, evidence: first.evidence, alternate: false };

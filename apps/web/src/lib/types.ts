@@ -30,7 +30,7 @@ export type IdentityRecognition = {
 };
 export type ReviewPreview = {
   frame: number;
-  phase: "middle" | "start";
+  phase: "middle" | "start" | "detail";
   box: number[];
   detectionScore: number;
 };

@@ -43,6 +43,7 @@ export async function reviewImage(
         "1",
         "-f",
         "image2pipe",
+        ...(preview.phase === "detail" ? ["-q:v", "2"] : []),
         "-vcodec",
         "mjpeg",
         "pipe:1",
