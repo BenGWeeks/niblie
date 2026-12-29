@@ -34,6 +34,7 @@ export async function sampleFrames(
         sampleFilter(duration, frameCount, phase),
         "-frames:v",
         String(frameCount),
+        ...(phase === "detail" ? ["-q:v", "2"] : []),
         join(dir, "%02d.jpg"),
       ],
       { stdout: "ignore", stderr: "ignore" },

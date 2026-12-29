@@ -84,12 +84,31 @@ describe("conservative individual matching", () => {
     expect((await matchMoment(two, refs, unexpected)).alternate).toBeFalse();
     expect((await matchMoment([[]], refs, unexpected)).alternate).toBeFalse();
     expect((await matchMoment(one, refs)).result.matches).toEqual([]);
+    expect(
+      (
+        await matchMoment(
+          one,
+          refs,
+          async () => one,
+          [],
+          async () => two,
+        )
+      ).result.matches,
+    ).toEqual([]);
+    expect(
+      (await matchMoment(one, refs, async () => [other[0]], [], unexpected))
+        .result.matches,
+    ).toEqual([]);
+    expect(
+      (await matchMoment([[detection(2)]], refs, unexpected, [], unexpected))
+        .result.matches,
+    ).toEqual([]);
     const recovered = await matchMoment(
       one,
       refs,
       async () => one,
       [],
-      async () => two,
+      async () => [two[0], [], two[1]],
     );
     expect(recovered.result.matches.map((m) => m.petId)).toEqual(["cat-a"]);
     expect(recovered.alternate).toBeTrue();

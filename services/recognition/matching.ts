@@ -1,3 +1,4 @@
+import { detailPositions } from "./frame-sample";
 import { isGoat } from "../../apps/web/src/lib/animal-species";
 
 export type Detection = {
@@ -107,6 +108,7 @@ export function matchWithEvidence(
   frames: Detection[][],
   references: Example[],
   options: MatchOptions = {},
+  detailPass = false,
 ) {
   const minimumSimilarity = options.minimumSimilarity ?? 0.5,
     minimumMargin = options.minimumMargin ?? 0.08,
@@ -160,10 +162,22 @@ export function matchWithEvidence(
   for (const [petId, votes] of candidates) {
     votes.sort((a, b) => b.similarity - a.similarity);
     function strongestPerFrame(qualified: Support[]) {
-      return qualified.filter(
-        (v, i) =>
-          qualified.findIndex((w) => w.frameIndex === v.frameIndex) === i,
-      );
+      const chosen: Support[] = [];
+      for (const vote of qualified) {
+        if (
+          chosen.some(({ frameIndex }) =>
+            detailPass
+              ? Math.abs(
+                  detailPositions[frameIndex] -
+                    detailPositions[vote.frameIndex],
+                ) < 4
+              : frameIndex === vote.frameIndex,
+          )
+        )
+          continue;
+        chosen.push(vote);
+      }
+      return chosen;
     }
     let eligible = strongestPerFrame(
       votes.filter((v) => v.references.length >= minimumSupport),
@@ -234,11 +248,16 @@ export async function matchMoment(
   const first = matchWithEvidence(frames, references);
   // Each pass must qualify independently and corroborate a previous
   // candidate. Never use a third pass to overrule a conflicting match.
-  if (between && !first.result.matches.length && frames.some((f) => f.length)) {
+  if (between && !first.result.matches.length && first.candidates.size) {
     const candidates = new Set(first.candidates);
-    for (const sample of [between, detail]) {
+    for (const [index, sample] of [between, detail].entries()) {
       if (!sample) break;
-      const next = matchWithEvidence(await sample(), references);
+      const next = matchWithEvidence(
+        await sample(),
+        references,
+        {},
+        index === 1,
+      );
       first.result.maxVisibleAnimals = Math.max(
         first.result.maxVisibleAnimals,
         next.result.maxVisibleAnimals,
@@ -256,8 +275,11 @@ export async function matchMoment(
           alternate: true,
         };
       }
-      if (!candidates.size)
-        for (const id of next.candidates) candidates.add(id);
+      if (next.candidates.size) {
+        for (const id of candidates)
+          if (!next.candidates.has(id)) candidates.delete(id);
+        if (!candidates.size) break;
+      }
     }
   }
   return { result: first.result, evidence: first.evidence, alternate: false };

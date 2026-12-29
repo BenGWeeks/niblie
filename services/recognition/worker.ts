@@ -217,7 +217,8 @@ async function cycle(deviceId: string) {
                 clip.durationSeconds,
                 12,
                 extraPhase,
-              );
+              ).catch(() => []);
+              if (extraImages.length !== 12) return [];
               stage = "encode-detail";
               return encode(extraImages, 0.35);
             },
