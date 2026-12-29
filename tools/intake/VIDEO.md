@@ -2,7 +2,6 @@
 
 Full or overlapping piles hide changes in biscuit count. The result describes candidate activity only. It cannot establish how many pieces were eaten or dispensed. Keep clips, masks and review files private.
 
-
 Use this offline experiment to check which labelled animal covers a bowl during detected activity. A mask outlines an animal, including its body. It cannot prove that its mouth touched food. Check the suggested intervals against the recording before using any times in a reviewed manifest. The tool prints JSON and never changes labels, calibration, profiles or feeding.
 
 Use a separate environment with NumPy, OpenCV, PyTorch, torchvision and Transformers. Tested with Transformers 5.27.1 and the local [SAM 2.1 tiny checkpoint](https://huggingface.co/facebook/sam2.1-hiera-tiny/tree/de431c4043854a71d8101e17995dfe596bf101a5). Supply the model directory containing its safetensors and processor configurations. For a short clip run the following from this directory.
@@ -18,10 +17,19 @@ The default device is CPU. Use a private JSON file shaped like this example. Cop
   "durationSeconds": 30,
   "references": ["clear.jpg"],
   "stillLabels": [
-    {"petId":"animal-id","preview":{"phase":"middle","frame":6,"box":[32,10,450,530]}}
+    {
+      "petId": "animal-id",
+      "preview": { "phase": "middle", "frame": 6, "box": [32, 10, 450, 530] }
+    }
   ],
   "bowls": [
-    {"crop":[40,190,160,72],"rimPatches":[[40,150,40,32],[80,150,40,32]]}
+    {
+      "crop": [40, 190, 160, 72],
+      "rimPatches": [
+        [40, 150, 40, 32],
+        [80, 150, 40, 32]
+      ]
+    }
   ]
 }
 ```
