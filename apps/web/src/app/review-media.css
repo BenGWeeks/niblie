@@ -695,3 +695,15 @@
     right: 6px;
   }
 }
+.training-page .review-notice.review-undo {
+  pointer-events: auto;
+  bottom: max(9rem, env(safe-area-inset-bottom));
+  left: max(1rem, env(safe-area-inset-left));
+  transform: none;
+  min-height: 44px;
+  border: 0;
+  cursor: pointer;
+}
+.training-page .review-undo + .review-notice {
+  bottom: 12.5rem;
+}

@@ -99,3 +99,12 @@ export function reviewExpectation(clip: Recording) {
         },
       };
 }
+
+export type ReviewUndo = { id: string; token: string };
+export function undoRequest(undo: ReviewUndo) {
+  return {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ undo: undo.token }),
+  };
+}

@@ -20,6 +20,8 @@ import {
   reviewEvidence,
   reviewExpectation,
   skipRequest,
+  undoRequest,
+  type ReviewUndo,
   trainingExpectation,
   trainingQueue,
 } from "@/lib/training-queue";
@@ -78,6 +80,36 @@ export function AITraining({
 
   const [snapshot, setSnapshot] = useState<Recording | null>(null);
   const reviewId = snapshot?.id;
+  const [undo, setUndo] = useState<ReviewUndo>();
+  useEffect(() => {
+    if (!undo) return;
+    const timeout = setTimeout(() => setUndo(undefined), 6000);
+    return () => clearTimeout(timeout);
+  }, [undo]);
+  async function reverse() {
+    if (!undo || busy) return;
+    setBusy(true);
+    setNotice("");
+    setUndo(undefined);
+    try {
+      const response = await fetch(
+        "/api/v1/recordings/" + undo.id,
+        undoRequest(undo),
+      );
+      if (!response.ok) throw Error();
+      cancelCorrection();
+      setPlayingId(null);
+    } catch {
+      setNotice(tr("Could not undo this review."));
+    }
+    try {
+      await onSaved();
+    } catch {
+      setNotice(tr("Could not refresh saved moments."));
+    } finally {
+      setBusy(false);
+    }
+  }
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [sceneId, setSceneId] = useState<string>();
@@ -229,6 +261,7 @@ export function AITraining({
       card.current.style.setProperty("--exit", swipeExitMs + "ms");
       drag(card.current, action === "confirm" ? 1 : -1);
     }
+    setUndo(undefined);
     setNotice("");
     setError("");
     try {
@@ -261,6 +294,7 @@ export function AITraining({
         throw Error((await r.json()).error ?? tr("Could not save review."));
       const result = await r.json();
       await onSaved();
+      if (result.undo) setUndo({ id: recording.id, token: result.undo });
       if (result.retry)
         setNotice(tr("Niblie will look for another match for that photo."));
       else if (target && (recording.recognition?.matches.length ?? 0) > 1)
@@ -295,6 +329,15 @@ export function AITraining({
         }
       }}
     >
+      {undo && !busy && !viewing && !correct && (
+        <button
+          type="button"
+          className="review-notice review-undo"
+          onClick={() => void reverse()}
+        >
+          {tr("Undo")}
+        </button>
+      )}
       {notice && (
         <p className="review-notice" role="alert">
           {notice}

@@ -1,3 +1,4 @@
+import { rememberReview, undoReview } from "@/lib/review-undo";
 import { publicAppURL } from "@/lib/app-url";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -51,6 +52,7 @@ export async function PATCH(
       .strict();
     const input = z
       .union([
+        z.object({ undo: z.uuid() }).strict(),
         z
           .object({
             skip: z.literal(true),
@@ -116,6 +118,10 @@ export async function PATCH(
           JSON.stringify(expected.petIds))
     )
       throw conflict;
+    if ("undo" in input) {
+      if (!(await undoReview(ctx.user.id, clip, input.undo))) throw conflict;
+      return Response.json({ saved: true });
+    }
     const confirmed = confirmedAnimalIds(clip);
     if (
       review &&
@@ -180,9 +186,13 @@ export async function PATCH(
             : {}),
         })
         .where(scope)
-        .returning({ id: recordings.id });
+        .returning(reviewFields);
       if (!updated.length) throw conflict;
-      return Response.json({ saved: true, retry: decided.retry });
+      return Response.json({
+        saved: true,
+        undo: rememberReview(ctx.user.id, clip, updated[0]),
+        retry: decided.retry,
+      });
     }
     // A whole-recording vote from an older app must not replace a partial
     // review of another animal. Explicit edits use the current human labels.
@@ -224,9 +234,14 @@ export async function PATCH(
           },
         })
         .where(scope)
-        .returning({ id: recordings.id });
+        .returning(reviewFields);
       if (!updated.length) throw conflict;
-      return Response.json({ saved: true });
+      return Response.json({
+        saved: true,
+        undo: expected
+          ? rememberReview(ctx.user.id, clip, updated[0])
+          : undefined,
+      });
     }
     const petIds = [
       ...new Set(
@@ -283,9 +298,14 @@ export async function PATCH(
         identityReviewedAt: new Date(),
       })
       .where(scope)
-      .returning({ id: recordings.id });
+      .returning(reviewFields);
     if (!changed.length) throw conflict;
-    return Response.json({ saved: true });
+    return Response.json({
+      saved: true,
+      undo: expected
+        ? rememberReview(ctx.user.id, clip, changed[0])
+        : undefined,
+    });
   } catch (e) {
     return apiError(e);
   }
