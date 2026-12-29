@@ -30,6 +30,8 @@ import { ReviewPhoto } from "./ReviewPhoto";
 import {
   trainingQueue,
   skipRequest,
+  undoRequest,
+  type ReviewUndo,
   trainingExpectation,
   reviewEvidence,
 } from "../../web/src/lib/training-queue";
@@ -294,6 +296,30 @@ function ReviewQueue({
 
   const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [undo, setUndo] = useState<ReviewUndo>();
+  useEffect(() => {
+    if (!undo) return;
+    const timeout = setTimeout(() => setUndo(undefined), 6000);
+    return () => clearTimeout(timeout);
+  }, [undo]);
+  async function reverse() {
+    if (!undo || busy) return;
+    setBusy(true);
+    setNotice("");
+    setUndo(undefined);
+    try {
+      await request("/api/v1/recordings/" + undo.id, undoRequest(undo));
+    } catch {
+      setNotice(tr("Could not undo this review."));
+    }
+    try {
+      await props.onSaved();
+    } catch {
+      setNotice(tr("Could not refresh saved moments."));
+    } finally {
+      setBusy(false);
+    }
+  }
   const [notice, setNotice] = useState("");
   useEffect(() => {
     if (!notice || busy) return;
@@ -374,6 +400,7 @@ function ReviewQueue({
             skipped={!!(skipped.length || before)}
             busy={busy}
             playing={playing}
+            undo={undo && !playing && !busy ? () => void reverse() : undefined}
             close={playing ? () => setWatching(undefined) : close}
             help={
               !playing && target && clip
@@ -407,6 +434,7 @@ function ReviewQueue({
             busy={busy}
             setBusy={setBusy}
             setNotice={setNotice}
+            setUndo={setUndo}
             skip={() => {
               setNotice("");
               setSkipped((ids) => [...ids, clip.id]);
@@ -501,7 +529,9 @@ function ReviewCard({
   setBusy,
   skip,
   setNotice,
+  setUndo,
 }: ReviewProps & {
+  setUndo: (value: ReviewUndo | undefined) => void;
   setNotice: (message: string) => void;
   playing: boolean;
   setPlaying: (value: boolean) => void;
@@ -563,6 +593,7 @@ function ReviewCard({
             ? { petIds: selected }
             : { noAnimals: true };
     saving.current = true;
+    setUndo(undefined);
     setNotice("");
     setBusy(true);
     setError("");
@@ -571,6 +602,7 @@ function ReviewCard({
         saveLabels(clip, choice),
         target && action !== "edit" ? showSwipeAnswer() : undefined,
       ]);
+      if (result.undo) setUndo({ id: clip.id, token: result.undo });
       if (result.retry)
         setNotice(tr("Niblie will look for another match for that photo."));
       else if (target && expectedGuess.petIds.length > 1)
@@ -823,19 +855,20 @@ async function saveLabels(
     | { noAnimals: boolean }
     | { rejectSuggestion: boolean; tryAnother?: boolean },
 ) {
-  const result = await request<{ saved: boolean; retry?: boolean }>(
-    "/api/v1/recordings/" + clip.id,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...choice,
-        ...("still" in choice
-          ? trainingExpectation(clip)
-          : reviewExpectation(clip)),
-      }),
-    },
-  );
+  const result = await request<{
+    saved: boolean;
+    undo?: string;
+    retry?: boolean;
+  }>("/api/v1/recordings/" + clip.id, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...choice,
+      ...("still" in choice
+        ? trainingExpectation(clip)
+        : reviewExpectation(clip)),
+    }),
+  });
   if (!result.saved) throw Error("The review wasn’t saved. Try again.");
   return result;
 }

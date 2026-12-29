@@ -1352,6 +1352,33 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
       },
     };
     const reviewPath = `/api/v1/recordings/${id}`;
+    await test.step("Undo restores either vote once and cannot replace later labels", async () => {
+      const answer = async (data: object) => {
+        const result = await owner.patch(reviewPath, {
+          ...reject,
+          data: { expectedGuess: reject.data.expectedGuess, ...data },
+        });
+        expect(result.status()).toBe(200);
+        const { undo } = await result.json();
+        expect(typeof undo).toBe("string");
+        return { headers: reject.headers, data: { undo } };
+      };
+      for (const decision of [
+        { petIds: [petId] },
+        { rejectSuggestion: true, tryAnother: true },
+      ]) {
+        const reversal = await answer(decision);
+        expect((await visitor.patch(reviewPath, reversal)).ok()).toBe(false);
+        expect((await owner.patch(reviewPath, reversal)).status()).toBe(200);
+        expect((await owner.patch(reviewPath, reversal)).status()).toBe(409);
+      }
+      const stale = await answer({ rejectSuggestion: true });
+      await sqlite.execute({
+        sql: "UPDATE recording SET recognition=? WHERE id=?",
+        args: [JSON.stringify(suggestion.recognition), id],
+      });
+      expect((await owner.patch(reviewPath, stale)).status()).toBe(409);
+    });
     await test.step("a second guess excludes a rejected identity and cannot race a stale worker", async () => {
       const askAgain = {
         ...reject,

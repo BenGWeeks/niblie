@@ -108,6 +108,12 @@ export async function checkMediaReview(page: Page, origin: string) {
     // Keep keyboard and swipe decisions inside the mock, even on a signed-in page.
     if (request.method() === "PATCH" && path.startsWith("/recordings/")) {
       const decision = request.postDataJSON();
+      if (decision.undo) {
+        expect(decision.undo).toBe("last-answer");
+        recordings.unshift(daily[0]);
+        decisions.pop();
+        return route.fulfill({ json: { saved: true } });
+      }
       if (decision.skip) {
         expect(decision.target).toBe("middle_0_250_75_630_465");
         return route.fulfill({ json: { saved: true, retry: true } });
@@ -126,7 +132,7 @@ export async function checkMediaReview(page: Page, origin: string) {
         const i = daily.findIndex((r) => path === `/recordings/${r.id}`);
         if (i !== -1) Object.assign(daily[i], { petIds: decision.petIds });
       }
-      return route.fulfill({ json: { saved: true } });
+      return route.fulfill({ json: { saved: true, undo: "last-answer" } });
     }
     if (request.method() !== "GET") return route.abort();
     if (request.resourceType() === "image")
@@ -399,6 +405,29 @@ export async function checkMediaReview(page: Page, origin: string) {
     );
     await expect(identify).toBeEnabled();
     await expect(card).toBeFocused();
+    const undo = page.getByRole("button", {
+      name: "Undo",
+      exact: true,
+      includeHidden: true,
+    });
+    await expect(undo).toBeInViewport({ ratio: 1 });
+    const pageHeight = () =>
+      page.evaluate(() => document.documentElement.scrollHeight);
+    const withButton = await pageHeight();
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/undo-after.png" });
+    await undo.evaluate((el) => (el.style.display = "none"));
+    expect(await pageHeight()).toBe(withButton);
+    if (process.env.REVIEW_EVIDENCE)
+      await page.screenshot({ path: "/tmp/undo-before.png" });
+    await undo.evaluate((el) => (el.style.display = ""));
+    await undo.click();
+    await expect(page.locator(".training-guess h3")).toContainText("Miso");
+    await expect(identify).toBeEnabled();
+    await card.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".training-guess h3")).toContainText("Clover");
+    await expect(identify).toBeEnabled();
     const still = page.locator(".training-still");
     await expect(outline).toBeVisible();
     await expect(still.getByRole("button", { name: "Full frame" })).toHaveCount(
