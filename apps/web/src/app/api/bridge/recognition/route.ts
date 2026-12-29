@@ -1,3 +1,4 @@
+import { reviewedReferences } from "@/lib/reviewed-references";
 import { classifyReview } from "@/lib/adaptive-review";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -84,17 +85,7 @@ export async function GET(request: Request) {
           source: "gallery",
           version: photo.filename,
         });
-      for (const clip of clips
-        .filter((c) => {
-          const ids = c.petIds.length ? c.petIds : c.petId ? [c.petId] : [];
-          if (c.recognition?.stillLabels)
-            return (
-              ids.includes(animal.id) &&
-              c.recognition.stillLabels.some((l) => l.petId === animal.id)
-            );
-          return ids.length === 1 && ids[0] === animal.id;
-        })
-        .slice(0, 12)) {
+      for (const clip of reviewedReferences(clips, animal.id)) {
         const preview = clip.recognition?.stillLabels?.find(
           (l) => l.petId === animal.id,
         )?.preview;

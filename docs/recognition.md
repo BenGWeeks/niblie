@@ -70,17 +70,21 @@ skip it without teaching the matcher a name.
 
 ## How corrections improve matching
 
-Up to 60 approved gallery photos per animal and the latest 12 human-confirmed,
-single-animal moment labels
-can supply references. Unconfirmed AI suggestions never supply references.
-Photo-specific confirmations supply only the selected region. In the older
-whole-clip flow, frames with multiple detections are excluded. Confirmed clips
-additionally need
-a dominant, consistent appearance across several frames; ambiguous clips are
-excluded rather than assigning every passing animal to the clip's label.
+For each animal the gateway considers up to 60 approved gallery photos and
+60 human-confirmed recordings. It rotates among cameras and six four-hour UTC
+time bands per camera. These bands help vary the lighting but cannot tell
+whether a camera used night vision. Recordings from the same camera must
+start at least ten minutes apart to reduce repetitive examples.
 
-New confirmations and changes to gallery approval change the reference manifest.
-The next worker cycle refreshes its index and reconsiders unreviewed moments.
+Within each band the gateway prefers reviewed crops, then more recent footage.
+A crop must be labelled for the animal in question. At most 12 of the 60
+recordings can be whole clips without a labelled crop. These need a single
+confirmed identity and consistent appearance across multiple frames.
+The worker filters ambiguous examples, so fewer may be used. Automatic
+suggestions never supply references.
+
+When the selected examples change, the next worker cycle refreshes its index
+and reconsiders unreviewed moments. Other confirmations stay on their recordings.
 Removing an approval or correcting a label removes the old reference from the
 active index. Human-reviewed moment labels are never overwritten by the worker.
 This updates an example library; it does not fine-tune neural-network weights.
