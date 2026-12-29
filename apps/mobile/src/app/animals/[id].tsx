@@ -122,6 +122,16 @@ function Profile({ id }: { id: string }) {
             base={base}
             formats={formats}
           />
+          <View style={ui.card}>
+            <Text accessibilityRole="header" style={ui.title}>
+              {tr("Estimated food intake")}
+              {" · "}
+              <Text style={ui.link}>{tr("Beta")}</Text>
+            </Text>
+            <Text style={ui.muted}>
+              {tr("Feeder visits alone cannot tell us how much your pet ate.")}
+            </Text>
+          </View>
           <DaySection
             pet={details.pet}
             formats={formats}
@@ -151,7 +161,6 @@ function Profile({ id }: { id: string }) {
                 : tr("confirmed moments")}
               {suggestions > 0 &&
                 ` · ${suggestions} ${suggestions === 1 ? "AI suggestion" : "AI suggestions"}`}
-              {tr(". Visits do not measure food eaten.")}
             </Text>
           )}
           {visible?.slice(0, limit).map((c) => (
