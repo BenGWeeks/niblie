@@ -1196,16 +1196,6 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
         })
       ).status(),
     ).toBe(200);
-    const lease = await owner.post(`/api/v1/recordings/${id}/claim`, {
-      headers: { Origin: origin },
-    });
-    expect(await lease.json()).toMatchObject({ claimed: true });
-    const foreign = await visitor.post(`/api/v1/recordings/${id}/claim`, {
-      headers: { Origin: origin },
-    });
-    if (foreign.ok())
-      expect(await foreign.json()).toMatchObject({ claimed: false });
-    else expect([401, 403]).toContain(foreign.status());
     const suggested = (
       await (await owner.get(`/api/v1/recordings/${id}`)).json()
     ).recording;
@@ -1216,6 +1206,16 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
         (p: { id: string }) => p.id === petId,
       ).stats.taggedMomentCount,
     ).toBe(0);
+    const lease = await owner.post(`/api/v1/recordings/${id}/claim`, {
+      headers: { Origin: origin },
+    });
+    expect(await lease.json()).toMatchObject({ claimed: true });
+    const foreign = await visitor.post(`/api/v1/recordings/${id}/claim`, {
+      headers: { Origin: origin },
+    });
+    if (foreign.ok())
+      expect(await foreign.json()).toMatchObject({ claimed: false });
+    else expect([401, 403]).toContain(foreign.status());
     expect(suggested.recognition.matches[0].petId).toBe(petId);
     expect(
       (await (await owner.get(`/api/v1/recordings?petId=${petId}`)).json())

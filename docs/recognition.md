@@ -21,6 +21,10 @@ therefore a shared candidate family; individual identity still requires visual
 similarity and an appearance check. This is an experimental matcher, not a
 validated feeding controller. Similarity values are not probabilities.
 
+## Reviewing together
+
+Each session shuffles its current page, leaving the chronological cursor intact. The web and mobile clients ask for a 90-second reservation when a card opens and renew it every 30 seconds. This updates the all-dates count while the first page is active. A filtered page or a session with skipped items keeps a local count. A card held by another member is bypassed for this session. If a client goes offline or closes, its lease expires. Reservations are advisory. The first valid save wins and the existing stale-answer checks still protect human decisions. Apply the database migrations before upgrading the gateway.
+
 ## Goat recognition
 
 The detector can find an animal while getting its species wrong. Its model has
@@ -144,7 +148,3 @@ because the inference pipeline runs. Human confirmation remains necessary.
 
 No automatic dispensing, nutritional decisions, eating detection or biscuit
 counting is enabled by identity suggestions.
-
-## Reviewing together
-
-Each session shuffles its current page, leaving the chronological cursor intact. The web and mobile clients ask for a 90-second reservation when a card opens and renew it every 30 seconds. This updates the all-dates count while the first page is active. A filtered page or a session with skipped items keeps a local count. A card held by another member is bypassed for this session. If a client goes offline or closes, its lease expires. Reservations are advisory. The first valid save wins and the existing stale-answer checks still protect human decisions. Apply the database migrations before upgrading the gateway.
