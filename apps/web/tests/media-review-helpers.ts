@@ -150,6 +150,15 @@ export async function checkMediaReview(page: Page, origin: string) {
       });
     return route.fulfill({ json: fixtures[path] ?? {} });
   };
+  // Reuse the signed-in session across synthetic UI reloads so this test
+  // doesn't exhaust the shared auth limit for later security tests.
+  const session = await page.request.get(origin + "/api/auth/get-session");
+  expect(session.ok()).toBeTruthy();
+  const data = await session.json();
+  expect(data?.user?.id).toBeTruthy();
+  const sessionUrl = "**/api/auth/get-session*";
+  const readSession = (route: Route) => route.fulfill({ json: data });
+  await page.route(sessionUrl, readSession);
   await page.route("**/api/v1/**", mock);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -401,6 +410,7 @@ export async function checkMediaReview(page: Page, origin: string) {
     await expect(thumbs.first()).toBeFocused();
   } finally {
     await page.goto("about:blank");
+    await page.unroute(sessionUrl, readSession);
     await page.unroute("**/api/v1/**", mock);
     if (original) await page.setViewportSize(original);
   }
