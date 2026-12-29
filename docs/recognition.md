@@ -93,7 +93,7 @@ for that animal by at least one twelfth of the clip. Each pass must independentl
 meet the matching thresholds for a candidate from the first pass. Conflicting
 candidate sets stop escalation. A short or unavailable detail sequence leaves
 the identity unresolved. The interface replays the sampled view used for the
-suggestion. Targeted retries and skip recovery retain their own sampling rules.
+suggestion. Targeted retries on detail stills enforce the same spacing. Skip recovery uses its own sampling rules.
 
 Candidate detection uses a
 lower score threshold than reference creation to handle partial close-up animals;

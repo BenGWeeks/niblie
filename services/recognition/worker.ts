@@ -222,6 +222,7 @@ async function cycle(deviceId: string) {
               stage = "encode-detail";
               return encode(extraImages, 0.35);
             },
+            retry?.phase,
           );
       const evidenceImages = alternate ? extraImages : images;
       const verified = [];

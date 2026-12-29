@@ -103,6 +103,19 @@ describe("conservative individual matching", () => {
       (await matchMoment([[detection(2)]], refs, unexpected, [], unexpected))
         .result.matches,
     ).toEqual([]);
+    const retryDetail = async (frames: Detection[][]) =>
+      (
+        await matchMoment(
+          frames,
+          refs,
+          undefined,
+          ["cat-b"],
+          undefined,
+          "detail",
+        )
+      ).result.matches.map((m) => m.petId);
+    expect(await retryDetail(two)).toEqual([]);
+    expect(await retryDetail([two[0], [], two[1]])).toEqual(["cat-a"]);
     const recovered = await matchMoment(
       one,
       refs,

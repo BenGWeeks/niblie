@@ -242,10 +242,16 @@ export async function matchMoment(
   between?: () => Promise<Detection[][]>,
   excludedPetIds: string[] = [],
   detail?: () => Promise<Detection[][]>,
+  initialPhase: Preview["phase"] = "middle",
 ) {
   if (excludedPetIds.length)
     references = references.filter((r) => !excludedPetIds.includes(r.petId));
-  const first = matchWithEvidence(frames, references);
+  const first = matchWithEvidence(
+    frames,
+    references,
+    {},
+    initialPhase === "detail",
+  );
   // Each pass must qualify independently and corroborate a previous
   // candidate. Never use a third pass to overrule a conflicting match.
   if (between && !first.result.matches.length && first.candidates.size) {
