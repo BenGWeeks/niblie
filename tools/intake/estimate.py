@@ -132,7 +132,7 @@ def visits(times, observations, fps, gap=120):
     return groups
 
 
-def surface_change(before, after, mask, radii):
+def surface_change(before, after, mask, radii, added=0):
     """Spread of visible peak losses across masks and scales, never total intake."""
     if min(len(before), len(after)) < 3 or len(radii) < 3:
         return None
@@ -148,8 +148,29 @@ def surface_change(before, after, mask, radii):
     a, b = [
         np.array([counts(f) for f in batch], dtype=float) for batch in (before, after)
     ]
-    delta = np.median(a, axis=0) - np.median(b, axis=0)
+    delta = np.median(a, axis=0) + added - np.median(b, axis=0)
     noise = np.maximum(np.ptp(a, axis=0), np.ptp(b, axis=0))
     if np.any(delta < 3) or np.any(delta <= noise):
         return None
     return float(delta.min()), float(delta.max())
+
+
+def rate_band(samples, starter):
+    """Robust rolling individual rate with an explicit provisional range."""
+    if not (
+        len(starter) == 2 and 0 < starter[0] <= starter[1] and isfinite(starter[1])
+    ):
+        raise ValueError("Provide a finite positive starter range")
+    valid = [r for r in samples if r > 0 and isfinite(r)][:9]
+    # Blend early observations with the provisional range. No feedback from predictions.
+    if len(valid) < 3:
+        return min([starter[0], *valid]), max([starter[1], *valid]), "starter"
+    center = float(np.median(valid))
+    spread = max(float(np.median(np.abs(np.array(valid) - center))) * 2, center * 0.15)
+    return max(center * 0.1, center - spread), center + spread, "calibrated"
+
+
+def counted_change(before, added, after):
+    if any(type(v) is not int or v < 0 for v in (before, added, after)):
+        return None
+    return max(0, before + added - after)

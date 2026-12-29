@@ -128,6 +128,9 @@ export const pets = sqliteTable("pet", {
   color: text("color").notNull().default("#0f766e"),
   notes: text("notes"),
   weightKg: integer("weight_grams"),
+  intakePlan: text("intake_plan", { mode: "json" }).$type<
+    import("./intake").Plan
+  >(),
   targetWeightGrams: integer("target_weight_grams"),
   photoFilename: text("photo_filename"),
   dateOfBirth: text("date_of_birth"),
@@ -345,6 +348,9 @@ export const recordings = sqliteTable(
       >()
       .notNull()
       .default([]),
+    bowlEstimates: text("bowl_estimates", { mode: "json" }).$type<
+      import("./intake").Sample
+    >(),
     estimatedGrams: integer("estimated_grams"),
     confidence: integer("confidence_percent"),
     reviewed: integer("reviewed", { mode: "boolean" }).notNull().default(false),

@@ -197,6 +197,7 @@ test("private endpoints require authentication", async ({ request }) => {
     "/api/v1/recordings/unknown/media",
     "/api/v1/pets/unknown",
     "/api/v1/pets/unknown/weights",
+    "/api/v1/pets/unknown/intake",
     "/api/v1/pets/unknown/references",
     "/api/v1/pets/unknown/references/unknown",
   ])
@@ -350,6 +351,39 @@ test("2FA enrollment is required, households are isolated and sign-in requires t
         (await (await alice.get(petPath)).json()).pet.identifyingFeatures,
       ).toBe(value === "" ? "" : "White paws");
     }
+    const intakePath = petPath + "/intake";
+    expect((await bob.get(intakePath)).status()).toBe(404);
+    expect(
+      (
+        await bob.patch(intakePath, {
+          headers: { Origin: origin },
+          data: { manual: 42 },
+        })
+      ).status(),
+    ).toBe(404);
+    expect(
+      (
+        await alice.patch(intakePath, {
+          headers: { Origin: origin },
+          data: { manual: 42 },
+        })
+      ).status(),
+    ).toBe(200);
+    const intake = await (await alice.get(intakePath)).json();
+    expect(intake.target).toBe(42);
+    expect(intake.days).toHaveLength(7);
+    expect(
+      intake.days.every((d: { low: number | null }) => d.low === null),
+    ).toBe(true);
+    expect(
+      (
+        await alice.patch(intakePath, {
+          headers: { Origin: origin },
+          data: { manual: -1 },
+        })
+      ).status(),
+    ).toBe(400);
+
     expect(
       (
         await alice.patch(petPath, {
