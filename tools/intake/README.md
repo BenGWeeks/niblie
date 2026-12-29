@@ -1,0 +1,8 @@
+# Experimental offline bowl analysis
+
+Install numpy and opencv-python-headless in a virtual environment. Run `python -m unittest` here. There is no gateway or feeder connection.
+
+1. For each fixed bowl, initialise `Bowl` with rim patches, an interior rectangle (x, y, width, height in pixels) and clear grayscale reference images under representative lighting. Use at least two textured rim patches.
+2. Call `observations` on each bowl with the same ordered grayscale frames sampled at 2 Hz. Pass the resulting clip × bowl lists to `visits` alongside clip start datetimes and fps. Activity seconds are a review aid. Overlapping clips may double count time.
+3. Review identities and select unobstructed, stable before and after BGR crops. Use `surface_change` with a boolean interior mask and three or more candidate kibble radii in pixels for brown food. It compares local contrast maxima with and without a warm-colour mask. It returns a spread across detectors only if losses exceed within-window fluctuations. Edges and shadows can produce extra peaks. Validate against hand counts and weighed portions before interpreting peaks as pieces.
+4. Only for independently measured counts, call `allocation` per bowl with additions and a measured piece weight. For simultaneous participants supply independently calibrated rates, active seconds and identities, including unidentified participants. Missing rates leave the change unassigned. Missing additions or no measurable loss return None. Discard ambiguous intervals, spills and unobserved interventions. Never convert visit duration alone to grams or use these results to control dispensing.
