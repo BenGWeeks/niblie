@@ -5828,3 +5828,15 @@ label.sighting-option small {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.intake-beta {
+  display: inline-block;
+  padding: 0.1em 0.55em;
+  border-radius: 1em;
+  background: #ffedcf;
+  color: #713708;
+  font:
+    700 0.75rem/1.5 system-ui,
+    sans-serif;
+  vertical-align: middle;
+}

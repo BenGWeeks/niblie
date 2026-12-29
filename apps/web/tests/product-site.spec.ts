@@ -30,6 +30,9 @@ for (const [lang, pageName] of Object.entries(pages)) {
       resolve(__dirname, "../../../site", pageName + ".html"),
     );
     await page.goto(file.href + "#tour");
+    await expect(page.locator("#connections .intake-beta")).toHaveText(
+      lang === "fr" ? "Bêta" : lang === "hu" ? "Béta" : "Beta",
+    );
     await expect(page.locator("#gateway li")).toHaveCount(3);
     await expect(page.locator("#gateway")).toContainText("Frigate");
     await expect(page.locator("#gateway")).toContainText("Home Assistant");

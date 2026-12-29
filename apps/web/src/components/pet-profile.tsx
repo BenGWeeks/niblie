@@ -336,6 +336,13 @@ export function PetProfile({ id }: { id: string }) {
         </p>
       )}
       <DailySummary id={id} />
+      <section className="profile-panel" aria-labelledby="intake-heading">
+        <h2 id="intake-heading">
+          {tr("Estimated food intake")}{" "}
+          <span className="intake-beta">{tr("Beta")}</span>
+        </h2>
+        <p>{tr("Feeder visits alone cannot tell us how much your pet ate.")}</p>
+      </section>
       <TodayDashboard
         pet={pet}
         onSaved={() => {

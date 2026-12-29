@@ -1006,7 +1006,12 @@ export function Dashboard({
                               <div className="estimate-label">
                                 {r.estimatedGrams != null ? (
                                   <>
-                                    <strong>~{r.estimatedGrams} g</strong>
+                                    <strong>
+                                      <span className="intake-beta">
+                                        {tr("Beta")}
+                                      </span>{" "}
+                                      ~{r.estimatedGrams} g
+                                    </strong>
                                     <small>
                                       {tr("estimate ·")} {r.confidence ?? "—"}
                                       {tr("% confidence")}
@@ -1077,6 +1082,7 @@ export function Dashboard({
                       <div className="estimate-note">
                         <CircleHelp size={15} />
                         <span>
+                          <strong className="intake-beta">{tr("Beta")}</strong>{" "}
                           {tr(
                             "Food estimates are approximate and need calibration. A feeding visit doesn’t tell us how many grams were eaten.",
                           )}

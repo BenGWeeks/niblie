@@ -128,6 +128,9 @@ export async function checkProfileForms(page: Page, origin: string) {
   await page.goto(origin + `/app/pets/${petId}`);
   const canvas = page.getByLabel("Demo cat's weight history", { exact: true });
   await expect(canvas).toBeVisible();
+  const intake = page.getByRole("region", { name: /Estimated food intake/ });
+  await expect(intake.getByText("Beta", { exact: true })).toBeVisible();
+  await expect(intake).toContainText("Feeder visits alone");
   async function lineRows() {
     const { data, info } = await sharp(await canvas.screenshot())
       .removeAlpha()
