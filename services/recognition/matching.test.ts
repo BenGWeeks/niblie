@@ -57,6 +57,59 @@ test("declined pets cannot win a new pass and the alternative still needs visual
   ).toEqual([]);
 });
 describe("conservative individual matching", () => {
+  test("a stronger middle pose cannot displace two independent detail views", async () => {
+    const refs = [example("a", "cat-a", 0), example("b", "cat-a", 0)];
+    const endpoint = {
+      ...detection(0),
+      embedding: [0.8, 0.6, ...Array(510).fill(0)],
+    };
+    const seed = [[endpoint]];
+    for (const middle of [[], [detection(0)]]) {
+      const frames: Detection[][] = Array.from({ length: 12 }, () => []);
+      frames[0] = [endpoint];
+      frames[1] = middle;
+      frames[2] = [endpoint];
+      const progressive = await matchMoment(
+        seed,
+        refs,
+        async () => seed,
+        [],
+        async () => frames,
+      );
+      const retry = await matchMoment(
+        frames,
+        refs,
+        undefined,
+        [],
+        undefined,
+        "detail",
+      );
+      for (const result of [progressive, retry]) {
+        expect(result.result.matches.map((m) => m.petId)).toEqual(["cat-a"]);
+        expect(
+          result.evidence.get("cat-a")?.observations.map((o) => o.frameIndex),
+        ).toEqual([0, 2]);
+      }
+    }
+  });
+  test("detail fallback keeps three separated frames and ranks the best preview first", async () => {
+    const weak = {
+      ...detection(0),
+      embedding: [0.8, 0.6, ...Array(510).fill(0)],
+    };
+    const frames = [[weak], [detection(0)], [weak], [], [detection(0)]];
+    const result = await matchMoment(
+      frames,
+      [example("a", "cat-a", 0)],
+      undefined,
+      [],
+      undefined,
+      "detail",
+    );
+    expect(
+      result.evidence.get("cat-a")?.observations.map((o) => o.frameIndex),
+    ).toEqual([4, 0, 2]);
+  });
   test("a second set can support a brief sighting but must pass independently and agree", async () => {
     const refs = [
       example("a", "cat-a", 0),

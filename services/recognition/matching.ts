@@ -78,6 +78,46 @@ type Support = {
   margin: number;
   references: { example: Example; score: number }[];
 };
+// Votes arrive in descending similarity order. Keep one per frame, then
+// maximize independent views before using total similarity to break ties.
+function independentVotes(qualified: Support[], detailPass: boolean) {
+  const seen = new Set<number>();
+  const frames = qualified.filter(({ frameIndex }) => {
+    if (seen.has(frameIndex)) return false;
+    seen.add(frameIndex);
+    return true;
+  });
+  if (!detailPass) return frames;
+
+  // For each prefix of the twelve detail views, compare skipping the latest
+  // vote with taking it alongside the best compatible earlier prefix.
+  frames.sort((a, b) => a.frameIndex - b.frameIndex);
+  const best: { votes: Support[]; score: number }[] = [{ votes: [], score: 0 }];
+  for (const [i, vote] of frames.entries()) {
+    let compatible = i;
+    while (
+      compatible > 0 &&
+      detailPositions[vote.frameIndex] -
+        detailPositions[frames[compatible - 1].frameIndex] <
+        4
+    )
+      compatible--;
+    const prior = best[compatible];
+    const take = {
+      votes: [...prior.votes, vote],
+      score: prior.score + vote.similarity,
+    };
+    const skip = best[i];
+    best.push(
+      take.votes.length > skip.votes.length ||
+        (take.votes.length === skip.votes.length && take.score > skip.score)
+        ? take
+        : skip,
+    );
+  }
+  return best[frames.length].votes.sort((a, b) => b.similarity - a.similarity);
+}
+
 export type Evidence = {
   observations: Pick<Support, "frameIndex" | "box" | "detectionScore">[];
   references: Example[];
@@ -161,34 +201,18 @@ export function matchWithEvidence(
   const evidence = new Map<string, Evidence>();
   for (const [petId, votes] of candidates) {
     votes.sort((a, b) => b.similarity - a.similarity);
-    function strongestPerFrame(qualified: Support[]) {
-      const chosen: Support[] = [];
-      for (const vote of qualified) {
-        if (
-          chosen.some(({ frameIndex }) =>
-            detailPass
-              ? Math.abs(
-                  detailPositions[frameIndex] -
-                    detailPositions[vote.frameIndex],
-                ) < 4
-              : frameIndex === vote.frameIndex,
-          )
-        )
-          continue;
-        chosen.push(vote);
-      }
-      return chosen;
-    }
-    let eligible = strongestPerFrame(
+    let eligible = independentVotes(
       votes.filter((v) => v.references.length >= minimumSupport),
+      detailPass,
     );
     if (eligible.length < minimumFrames) {
-      eligible = strongestPerFrame(
+      eligible = independentVotes(
         votes.filter(
           (v) =>
             v.similarity >= Math.max(0.55, minimumSimilarity) &&
             v.margin >= Math.max(0.08, minimumMargin),
         ),
+        detailPass,
       );
       if (eligible.length < Math.max(3, minimumFrames)) continue;
     }
