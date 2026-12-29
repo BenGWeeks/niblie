@@ -1585,5 +1585,14 @@
   "· Waiting for the first check": "· Várakozás az első ellenőrzésre",
   "· about": "· kb.",
   "· unavailable": "· nem érhető el",
-  "’s moments": "pillanatai"
+  "’s moments": "pillanatai",
+  "Group routine clips": "Rutin események csoportosítása",
+  "Show one clip per interval and mute alerts for selected animals and unidentified activity. Other recognised animals stay visible.": "Időszakonként egy videó jelenik meg. A kiválasztott állatok és az azonosítatlan aktivitás nem küldenek értesítést. A többi felismert állat továbbra is látható.",
+  "Regular animals": "Gyakori állatok",
+  "Interval": "Időköz",
+  "{0} min": "{0} perc",
+  "New clips matching only these animals expire after 48 hours unless kept or reviewed. Household limits still apply.": "Az új, csak ezeket az állatokat mutató videók 48 óra után törlődnek, kivéve ha megőrzöd vagy ellenőrzöd őket. A háztartás korlátai továbbra is érvényesek.",
+  "Show all clips": "Minden videó megjelenítése",
+  "Could not keep this clip.": "A videó megőrzése nem sikerült.",
+  "Keep for normal retention": "Megőrzés a szokásos ideig"
 }

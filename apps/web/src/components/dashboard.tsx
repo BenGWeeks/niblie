@@ -1,4 +1,5 @@
 "use client";
+import { compactMoments } from "@/lib/routine-moments";
 import { isGoat } from "@/lib/animal-species";
 import { speciesLabel, roleLabel } from "@/lib/language";
 import { LanguagePicker, useTranslate } from "@/components/language";
@@ -181,13 +182,16 @@ export function Dashboard({
     : momentDevice || momentPet
       ? (filteredClips?.recordings ?? [])
       : recordings;
-  const shownRecordings = candidateRecordings.filter(
+  const [expanded, setExpanded] = useState(false);
+  const allClips = candidateRecordings.filter(
     (r) =>
       !momentType ||
       (momentType === "none"
         ? r.animalReview === "none"
         : matchesEvent(r, momentType)),
   );
+  const summary = compactMoments(allClips);
+  const shownRecordings = expanded || momentPet ? allClips : summary;
   const home: Household | null = demo
     ? { id: "demo", name: "Clover Cottage", role: "owner" }
     : (data?.home ?? null);
@@ -934,6 +938,16 @@ export function Dashboard({
                             "Could not load filtered moments. Please try again.",
                           )}
                         </p>
+                      )}
+                      {!momentPet && summary.length < allClips.length && (
+                        <button
+                          className="secondary-button"
+                          onClick={() => setExpanded(!expanded)}
+                        >
+                          {expanded
+                            ? tr("Group routine clips")
+                            : tr("Show all clips")}
+                        </button>
                       )}
                       <div className="recordings-list">
                         {shownRecordings.map((r) => {

@@ -1,5 +1,6 @@
 import { monitorSightings } from "./sightings";
 import { readFile } from "node:fs/promises";
+import { coversDetections } from "./matching";
 import { cropAnimal, sampleFrames } from "./frames";
 import { encode, gallery } from "./client";
 import {
@@ -241,6 +242,8 @@ async function cycle(deviceId: string) {
             referenceVersion,
             pipelineVersion,
             appearanceChecked: hadCandidate,
+            allDetectionsMatched:
+              !alternate && !retry && coversDetections(frames, verified),
             ...(presenceVerified === undefined ? {} : { presenceVerified }),
             appearanceModel,
           },

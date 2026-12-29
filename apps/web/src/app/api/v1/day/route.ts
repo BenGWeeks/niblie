@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, desc } from "drizzle-orm";
+import { and, eq, gte, lt, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, household, HttpError } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -43,6 +43,12 @@ export async function GET(request: Request) {
         petId: recordings.petId,
         petIds: recordings.petIds,
         source: recordings.source,
+        routineRule: recordings.routineRule,
+        routineMatch: recordings.routineMatch,
+        protectedActivity:
+          sql<boolean>`(${recordings.estimatedGrams} is not null or exists(select 1 from json_each(${recordings.frameLabels}) where json_extract(value,'$.source')='human'))`.mapWith(
+            Boolean,
+          ),
         cameraEvents: recordings.cameraEvents,
         recognition: recordings.recognition,
         animalReview: recordings.animalReview,

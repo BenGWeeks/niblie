@@ -62,6 +62,27 @@ test("camera expiry honours household limits, shared files and cached frames", a
     await record("expired", "a", 10, "shared");
     await record("shared", "b", 10);
     await record("pastDefault", "b", 31);
+    for (const [id, changes] of Object.entries({
+      routine: {},
+      unknown: { routineMatch: false },
+      kept: { routineRule: null },
+      review: { reviewed: true },
+      feed: { source: "scheduled-feed" },
+      young: { startedAt: new Date(+now - 2 * 86400000 + 1) },
+    })) {
+      await db.insert(schema.recordings).values({
+        id,
+        householdId: "a",
+        deviceId: "a",
+        source: "animal-camera",
+        filename: id + ".mp4",
+        durationSeconds: 5,
+        startedAt: new Date(+now - 2 * 86400000),
+        routineMatch: true,
+        routineRule: { minutes: 30, petIds: ["one"] },
+        ...changes,
+      });
+    }
     await mkdir(join(dir, "frames"));
     for (const file of [
       "old.mp4",
@@ -78,7 +99,15 @@ test("camera expiry honours household limits, shared files and cached frames", a
     await expireRecordings(db, dir, now.getTime());
     expect(
       (await db.select().from(schema.recordings)).map((r) => r.id).sort(),
-    ).toEqual(["recent", "shared"]);
+    ).toEqual([
+      "feed",
+      "kept",
+      "recent",
+      "review",
+      "shared",
+      "unknown",
+      "young",
+    ]);
     expect(await db.select().from(schema.recordingCleanup)).toHaveLength(0);
     expect(
       (await readdir(dir)).filter((f) => /\.(mp4|jpg)$/.test(f)).sort(),

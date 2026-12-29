@@ -220,6 +220,60 @@ export async function checkHomeAssistant(
       await page.goto(origin + "/app/devices/" + device.id);
       await expect(reading).toContainText("Battery 64%");
       await expect(reading).toContainText("Reported");
+      await page.getByRole("button", { name: "Edit device" }).click();
+      const edit = page.getByRole("dialog", { name: "Edit device" });
+      await edit
+        .getByRole("checkbox", { name: /Save animal sightings/ })
+        .check();
+      const group = edit.getByRole("checkbox", { name: /Group routine clips/ });
+      await expect(group).not.toBeChecked();
+      await group.check();
+      await edit
+        .getByRole("checkbox", { name: "Fixture cat", exact: true })
+        .check();
+      await expect(
+        edit.getByRole("combobox", { name: "Interval", exact: true }),
+      ).toHaveValue("30");
+      if (process.env.ROUTINE_SCREENSHOT) {
+        await page.setViewportSize({ width: 390, height: 1100 });
+        await edit.screenshot({ path: process.env.ROUTINE_SCREENSHOT });
+      }
+      await edit.getByRole("button", { name: "Save device" }).click();
+      await expect(edit).not.toBeVisible();
+      const endpoint = "/api/v1/devices/" + device.id;
+      const rule = (await (await owner.get(endpoint)).json()).device
+        .routineRule;
+      expect(rule.minutes).toBe(30);
+      expect(rule.petIds).toHaveLength(1);
+      expect(
+        (
+          await visitor.patch(endpoint, {
+            headers,
+            data: { routineRule: rule },
+          })
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await owner.patch(endpoint, {
+            headers,
+            data: {
+              routineRule: { minutes: 30, petIds: [crypto.randomUUID()] },
+            },
+          })
+        ).status(),
+      ).toBe(400);
+      expect(
+        (
+          await owner.patch(endpoint, {
+            headers,
+            data: { recordSightings: false },
+          })
+        ).status(),
+      ).toBe(200);
+      expect(
+        (await (await owner.get(endpoint)).json()).device.routineRule,
+      ).toBeNull();
     } finally {
       await page.close();
     }

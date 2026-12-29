@@ -1,3 +1,4 @@
+import { groupedActivity } from "./routine-moments";
 import { and, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { db, saveOnContention } from "./db";
 import { HttpError } from "./http-error";
@@ -161,6 +162,7 @@ export function activityMatch(
   follows: Follows,
   allowed: Map<string, string>,
 ) {
+  if (groupedActivity(clip)) return;
   const after = (times: Times, id: string) =>
     Object.hasOwn(times, id) && Date.parse(clip.startedAt) > times[id];
   const suggested = needsIdentityReview(clip);
@@ -212,6 +214,10 @@ export async function matchedActivity(
       recognition: recordings.recognition,
       startedAt: recordings.startedAt,
       source: recordings.source,
+      routineRule: recordings.routineRule,
+      routineMatch: recordings.routineMatch,
+      estimatedGrams: recordings.estimatedGrams,
+      frameLabels: recordings.frameLabels,
       cameraEvents: recordings.cameraEvents,
       durationSeconds: recordings.durationSeconds,
       reviewed: recordings.reviewed,

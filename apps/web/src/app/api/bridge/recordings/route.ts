@@ -52,6 +52,7 @@ export async function POST(request: Request) {
           recorded: devices.recordedPreview,
           after: devices.replayAfter,
           motion: devices.recordMotion,
+          routineRule: devices.routineRule,
           connection: homeAssistantConnections.householdId,
         })
         .from(devices)
@@ -120,6 +121,11 @@ export async function POST(request: Request) {
         id,
         householdId: device.householdId,
         reviewed: false,
+        routineRule:
+          homeAssistantSighting &&
+          !data.cameraEvents?.some((k) => k === "person" || k === "vehicle")
+            ? device.routineRule
+            : null,
       });
     });
     return Response.json({ id }, { status: 201 });

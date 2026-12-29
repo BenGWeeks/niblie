@@ -204,6 +204,9 @@ export const devices = sqliteTable(
     location: text("location"),
     streamKey: text("stream_key").unique(),
     homeAssistantEntityId: text("home_assistant_entity_id"),
+    routineRule: text("routine_rule", { mode: "json" }).$type<
+      import("./routine-moments").RoutineRule
+    >(),
     recordSightings: integer("record_sightings", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -317,6 +320,12 @@ export const recordings = sqliteTable(
     startedAt: timestamp("started_at"),
     durationSeconds: integer("duration_seconds").notNull(),
     source: text("source").notNull(),
+    routineRule: text("routine_rule", { mode: "json" }).$type<
+      import("./routine-moments").RoutineRule
+    >(),
+    routineMatch: integer("routine_match", { mode: "boolean" })
+      .notNull()
+      .default(false),
     cameraEvents: text("camera_events", { mode: "json" })
       .$type<import("./camera-events").CameraKind[]>()
       .notNull()

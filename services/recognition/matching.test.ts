@@ -1,6 +1,7 @@
 import { isGoat } from "../../apps/web/src/lib/animal-species";
 import { describe, expect, test } from "bun:test";
 import {
+  coversDetections,
   compatible,
   matchFrames,
   matchWithEvidence,
@@ -284,4 +285,14 @@ test("goat imports accept common compound names and separators without matching 
     expect(isGoat(species)).toBe(true);
   for (const species of ["Goatfish", "scapegoat", "goatee", "Cat"])
     expect(isGoat(species)).toBe(false);
+});
+
+test("a visitor in different frames prevents early expiry even with a peak count of one", () => {
+  const refs = [example("a", "regular", 0), example("b", "regular", 0)];
+  const regular = [[detection(0)], [detection(0)]];
+  const sequential = [...regular, [detection(1)], [detection(1)]];
+  const result = matchFrames(sequential, refs);
+  expect(result.maxVisibleAnimals).toBe(1);
+  expect(coversDetections(sequential, result.matches)).toBe(false);
+  expect(coversDetections(regular, result.matches)).toBe(true);
 });

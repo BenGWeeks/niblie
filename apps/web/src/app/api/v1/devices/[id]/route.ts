@@ -11,7 +11,7 @@ import {
   sameOrigin,
 } from "@/lib/access";
 import { db } from "@/lib/db";
-import { devices } from "@/lib/schema";
+import { devices, pets, recordings } from "@/lib/schema";
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -80,12 +80,22 @@ export async function PATCH(
         location: z.string().trim().max(120).optional(),
         recordSightings: z.boolean().optional(),
         recordMotion: z.boolean().optional(),
+        routineRule: z
+          .object({
+            minutes: z.union([z.literal(15), z.literal(30), z.literal(60)]),
+            petIds: z.array(z.uuid()).min(1).max(100),
+          })
+          .strict()
+          .nullable()
+          .optional(),
       })
       .strict()
       .refine((value) => Object.keys(value).length > 0)
       .parse(await request.json());
     const recordingChange =
-      data.recordSightings !== undefined || data.recordMotion !== undefined;
+      data.routineRule !== undefined ||
+      data.recordSightings !== undefined ||
+      data.recordMotion !== undefined;
     if (
       recordingChange &&
       (!device.homeAssistantEntityId || device.kind !== "camera")
@@ -96,7 +106,21 @@ export async function PATCH(
         400,
         "Enable animal sightings before saving other motion.",
       );
-    await db
+    if (data.routineRule) {
+      if (!(data.recordSightings ?? device.recordSightings))
+        throw new HttpError(400, "Enable sightings first.");
+      const allowed = new Set(
+        (
+          await db
+            .select({ id: pets.id })
+            .from(pets)
+            .where(eq(pets.householdId, ctx.householdId))
+        ).map((p) => p.id),
+      );
+      if (data.routineRule.petIds.some((id) => !allowed.has(id)))
+        throw new HttpError(400, "Choose animals in this household.");
+    }
+    const save = db
       .update(devices)
       .set({
         ...data,
@@ -108,10 +132,29 @@ export async function PATCH(
           ? { replayAfter: data.recordSightings === false ? null : new Date() }
           : {}),
         ...(data.recordSightings === false
-          ? { lastDetectionCheck: null, recordMotion: false }
+          ? { lastDetectionCheck: null, recordMotion: false, routineRule: null }
           : {}),
       })
       .where(and(eq(devices.id, id), eq(devices.householdId, ctx.householdId)));
+    const reset =
+      data.recordSightings === false ||
+      (data.routineRule !== undefined &&
+        JSON.stringify(data.routineRule) !==
+          JSON.stringify(device.routineRule));
+    if (reset) {
+      await db.batch([
+        save,
+        db
+          .update(recordings)
+          .set({ routineRule: null, routineMatch: false })
+          .where(
+            and(
+              eq(recordings.householdId, ctx.householdId),
+              eq(recordings.deviceId, id),
+            ),
+          ),
+      ]);
+    } else await save;
     return Response.json({ saved: true });
   } catch (e) {
     return apiError(e);

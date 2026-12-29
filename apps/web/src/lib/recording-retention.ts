@@ -112,7 +112,12 @@ export async function expireRecordings(
     .where(
       sql`coalesce(${recordingSettings.retentionDays}, ${defaultRetentionDays}) between 1 and ${maxRetentionDays}
       and (${recordingSettings.protectedBefore} is null or ${recordings.startedAt} >= ${recordingSettings.protectedBefore})
-      and ${recordings.startedAt} <= ${now} - coalesce(${recordingSettings.retentionDays}, ${defaultRetentionDays}) * ${day}`,
+      and (${recordings.startedAt} <= ${now} - coalesce(${recordingSettings.retentionDays}, ${defaultRetentionDays}) * ${day}
+ or (${recordings.routineRule} is not null and ${recordings.routineMatch}=1
+ and ${recordings.startedAt} <= ${now - 2 * day}
+ and ${recordings.source}='animal-camera' and ${recordings.reviewed}=0 and ${recordings.identityReviewedAt} is null
+ and ${recordings.petId} is null and json_array_length(${recordings.petIds})=0 and ${recordings.animalReview}='unidentified'
+ and ${recordings.estimatedGrams} is null and not exists (select 1 from json_each(${recordings.frameLabels}) where json_extract(value,'$.source')='human')))`,
     )
     .orderBy(asc(recordings.startedAt))
     .limit(batch);

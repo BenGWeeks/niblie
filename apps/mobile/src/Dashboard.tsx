@@ -308,6 +308,7 @@ export function Dashboard({
             <RequestState resource={clips} name="moments" />
             <Moments
               pets={animals ?? []}
+              canEdit={canEdit}
               recordings={clips.data?.recordings}
               formats={formats}
               onSaved={clips.refresh}

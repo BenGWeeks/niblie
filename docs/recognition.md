@@ -144,3 +144,25 @@ because the inference pipeline runs. Human confirmation remains necessary.
 
 No automatic dispensing, nutritional decisions, eating detection or biscuit
 counting is enabled by identity suggestions.
+
+## Group routine camera clips
+
+Open **Devices**, choose a Home Assistant camera and edit its recording settings.
+Enable **Save animal sightings** and **Group routine clips**, choose the regular
+animals for that camera and select 15, 30 (default) or 60 minutes. Only an owner
+or administrator can change this household setting. It starts off for every
+camera and applies to new clips. Turning it off affects future captures.
+
+The grouped view shows one example per camera per clock interval, preferring a
+recognised regular over unidentified movement. **Show all clips** expands the
+loaded list. The camera still records and runs recognition. Camera alerts are
+quiet while identification is pending, for unidentified activity and for
+matches limited to the selected animals. Another recognised animal, a tagged
+person or vehicle, and scheduled feeds stay separate. A missed identification
+can put a visitor in a group. Leave grouping off where every alert matters.
+
+The normal household expiry limit always applies. A new unreviewed clip also
+expires after 48 hours if every detected animal matches a selected profile and
+passes the appearance check. Uncertain clips retain their normal lifetime.
+Editors can open a clip and choose **Keep for normal retention**. Reviewing the
+identity also restores normal retention. The training queue remains ungrouped.

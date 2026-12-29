@@ -25,6 +25,26 @@ export async function PATCH(
     sameOrigin(request);
     const ctx = await household(request.headers);
     requireEditor(ctx.role);
+    const body = await request.json();
+    if (
+      z
+        .object({ keep: z.literal(true) })
+        .strict()
+        .safeParse(body).success
+    ) {
+      const kept = await db
+        .update(recordings)
+        .set({ routineRule: null, routineMatch: false })
+        .where(
+          and(
+            eq(recordings.id, (await params).id),
+            eq(recordings.householdId, ctx.householdId),
+          ),
+        )
+        .returning({ id: recordings.id });
+      if (!kept.length) throw new HttpError(404, "Moment not found.");
+      return Response.json({ saved: true });
+    }
     const [clip] = await db
       .select(reviewFields)
       .from(recordings)
@@ -90,7 +110,7 @@ export async function PATCH(
           .strict(),
         z.object({ petId: z.uuid().nullable() }).strict(),
       ])
-      .parse(await request.json());
+      .parse(body);
     const expected = "expectedGuess" in input ? input.expectedGuess : undefined;
     const review = "expectedReview" in input ? input.expectedReview : undefined;
     const current = clip.recognition;
@@ -147,6 +167,8 @@ export async function PATCH(
       const updated = await db
         .update(recordings)
         .set({
+          routineRule: null,
+          routineMatch: false,
           recognition: decided.recognition,
           ...(decided.confirmed.length
             ? {
@@ -183,6 +205,8 @@ export async function PATCH(
       const updated = await db
         .update(recordings)
         .set({
+          routineRule: null,
+          routineMatch: false,
           recognition: {
             ...current!,
             ...(rejected
@@ -239,6 +263,8 @@ export async function PATCH(
     const changed = await db
       .update(recordings)
       .set({
+        routineRule: null,
+        routineMatch: false,
         ...(current?.stillLabels?.length
           ? {
               recognition: {
