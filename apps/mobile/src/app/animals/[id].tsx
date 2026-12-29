@@ -1,3 +1,4 @@
+import { IntakeChart } from "../../IntakeChart";
 import { MediaScrollView } from "../../ZoomSurface";
 import { speciesLabel } from "../../../../web/src/lib/language";
 import { useTranslate } from "../../language";
@@ -137,6 +138,7 @@ function Profile({ id }: { id: string }) {
               {" · "}
               <Text style={ui.link}>{tr("Beta")}</Text>
             </Text>
+            <IntakeChart base={base} zone={formats.timeZone} />
             <Text style={ui.muted}>
               {tr("Feeder visits alone cannot tell us how much your pet ate.")}
             </Text>

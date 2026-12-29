@@ -1,4 +1,5 @@
 "use client";
+import { IntakeChart } from "./intake-chart";
 import { speciesLabel } from "@/lib/language";
 import { useTranslate } from "@/components/language";
 
@@ -348,6 +349,12 @@ export function PetProfile({ id }: { id: string }) {
           {tr("Estimated food intake")}{" "}
           <span className="intake-beta">{tr("Beta")}</span>
         </h2>
+        <IntakeChart
+          base={base}
+          zone={preferences.timeZone}
+          edit={canEdit}
+          species={pet.species}
+        />
         <p>{tr("Feeder visits alone cannot tell us how much your pet ate.")}</p>
       </section>
       <TodayDashboard

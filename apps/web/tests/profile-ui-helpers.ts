@@ -50,6 +50,26 @@ export async function checkProfileForms(page: Page, origin: string) {
           },
           canEdit: true,
         };
+    } else if (path === `/api/v1/pets/${petId}/intake`) {
+      body = {
+        days: [35, 49, 39, null, 55, 38, 46].map((high, i) => ({
+          day: "2026-01-0" + (i + 1),
+          high,
+          low: high === null ? null : high - 6,
+          visits: high
+            ? ["06:30", "12:00", "18:00"].map((time, j) => ({
+                time,
+                high: j === 2 ? high - 20 : 10,
+                low: j === 2 ? high - 22 : 8,
+                provisional: false,
+              }))
+            : [],
+        })),
+        target: 45,
+        plan: { manual: 45 },
+        foods: [],
+        weight: 4000,
+      };
     } else if (path === `/api/v1/pets/${petId}/weights`)
       body = {
         weights: [
@@ -152,6 +172,19 @@ export async function checkProfileForms(page: Page, origin: string) {
   const intake = page.getByRole("region", { name: /Estimated food intake/ });
   await expect(intake.getByText("Beta", { exact: true })).toBeVisible();
   await expect(intake).toContainText("Feeder visits alone");
+  await expect(intake).toContainText("Daily guide · 45 g");
+  await expect(intake.getByLabel("2026-01-04 · — g")).toBeVisible();
+  await intake.getByRole("button", { name: /2026-01-05/ }).click();
+  await expect(intake).toContainText("18:00 · 33–35 g");
+  await intake.getByText("Set daily guide").click();
+  await intake.locator('input[value="manual"]').evaluate((input) => {
+    (input as HTMLInputElement).disabled = true;
+  });
+  await intake.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(intake.getByRole("alert")).toContainText(
+    "Check the daily guide settings.",
+  );
+  await intake.getByText("Set daily guide").click();
   async function lineRows() {
     const { data, info } = await sharp(await canvas.screenshot())
       .removeAlpha()
