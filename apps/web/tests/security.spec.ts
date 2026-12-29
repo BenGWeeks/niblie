@@ -1328,7 +1328,11 @@ test("recordings keep household isolation and serve valid byte ranges", async ({
         args: [JSON.stringify(suggestion.recognition), id],
       });
     });
-    expect((await visitor.patch(reviewPath,{headers,data:{keep:true}})).status()).toBe(404);
+    expect(
+      (
+        await visitor.patch(reviewPath, { headers, data: { keep: true } })
+      ).status(),
+    ).toBe(404);
     expect((await visitor.patch(reviewPath, reject)).status()).toBe(401);
     expect((await owner.patch(reviewPath, reject)).status()).toBe(200);
     expect((await owner.patch(reviewPath, reject)).status()).toBe(409);

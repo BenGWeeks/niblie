@@ -66,7 +66,7 @@ test("one representative per camera per interval keeps other visitors, reviews a
   expect(activityMatch(clip, follows, names)).toBeUndefined();
   expect(activityMatch(unknown, follows, names)).toBeUndefined();
   const exceptions: Partial<Recording>[] = [
-    { protectedActivity:true },
+    { protectedActivity: true },
     { routineRule: null },
     { reviewed: true },
     { identityReviewedAt: clip.startedAt },
