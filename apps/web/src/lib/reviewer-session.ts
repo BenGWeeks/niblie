@@ -1,6 +1,10 @@
 // Keep server cursors chronological. Randomise only the visible page.
 // A stable rank keeps the relative order when a reviewed item disappears.
-export function shuffled<T extends { id: string }>(page: T[], seed: number) {
+export function shuffled<T extends { id: string }>(
+  page: T[],
+  seed: number,
+  retry: (item: T) => boolean = () => false,
+) {
   const rank = (id: string) => {
     let h = seed;
     for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -10,7 +14,10 @@ export function shuffled<T extends { id: string }>(page: T[], seed: number) {
   };
   return page
     .map((item) => ({ item, rank: rank(item.id) }))
-    .sort((a, b) => a.rank - b.rank)
+    .sort(
+      (a, b) =>
+        Number(retry(a.item)) - Number(retry(b.item)) || a.rank - b.rank,
+    )
     .map((x) => x.item);
 }
 export type Claim = { claimed: boolean; waiting?: number };
