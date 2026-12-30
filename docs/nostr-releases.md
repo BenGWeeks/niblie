@@ -2,6 +2,8 @@
 
 The **Nostr release note** workflow turns up to four bullets under **What changed** or **What's new** into a short note with a link to the published GitHub release. Put the main change in the first sentence of each bullet. Without suitable bullets the note contains the version and link. No camera data, deployment settings or private changelog are needed.
 
+When GitHub reports a complete, nonempty `Niblie.apk`, the note includes a direct download for that tag. After verifying the first public Zapstore listing, set `ZAPSTORE_ENABLED` to `true` to include the app page on stable Android releases. The store may still show the previous version when a note goes out. The GitHub APK always points to the announced version. TestFlight access remains invitation-only.
+
 ## Preview
 
 Run the workflow from main with a published tag and leave **publish** unchecked. Check the Actions job summary. No signing secrets are supplied for previews. A stable release published in a public repository defaults to preview until enabled. Draft releases are skipped. Release candidates marked as prereleases require manual dispatch. For releases created with GitHub's built-in workflow token, use dispatch if no release event runs.

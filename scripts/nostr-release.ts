@@ -6,6 +6,7 @@ import { normalizeURL } from "nostr-tools/utils";
 
 type Release = {
   id: number;
+  assets?: { name: string; state: string; size: number }[];
   tag_name: string;
   body: string | null;
   draft: boolean;
@@ -41,7 +42,12 @@ export function summary(body: string) {
   }
   return items.map((t) => "• " + t).join("\n");
 }
-export function note(release: Release, repo: string, manual: boolean) {
+export function note(
+  release: Release,
+  repo: string,
+  manual: boolean,
+  listed = false,
+) {
   const { tag_name: tag, body, draft, prerelease, published_at } = release;
   if (
     draft ||
@@ -54,6 +60,26 @@ export function note(release: Release, repo: string, manual: boolean) {
     throw Error("Unexpected release tag");
   const url =
     "https://github.com/" + repo + "/releases/tag/" + encodeURIComponent(tag);
+  const apk = release.assets?.some(
+    (asset) =>
+      asset.name === "Niblie.apk" &&
+      asset.state === "uploaded" &&
+      asset.size > 0,
+  );
+  const install = apk
+    ? [
+        "Download Android APK\nhttps://github.com/" +
+          repo +
+          "/releases/download/" +
+          encodeURIComponent(tag) +
+          "/Niblie.apk",
+        listed && !prerelease && /^v\d+\.\d+\.\d+$/.test(tag)
+          ? "Niblie on Zapstore\nhttps://zapstore.dev/apps/org.niblie.app"
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+    : "";
   return {
     kind: 1,
     created_at: Math.floor(Date.parse(published_at) / 1000),
@@ -64,6 +90,7 @@ export function note(release: Release, repo: string, manual: boolean) {
     content: [
       `Niblie ${tag} ${prerelease ? "is available for testing." : "is out!"}`,
       summary(body ?? ""),
+      install,
       url + "\n#Niblie",
     ]
       .filter(Boolean)
@@ -190,6 +217,7 @@ async function main() {
     release,
     repo,
     env.GITHUB_EVENT_NAME === "workflow_dispatch",
+    env.ZAPSTORE_ENABLED === "true",
   );
   if (!event) {
     console.log("Skipped draft, prerelease or previously linked note.");
@@ -213,16 +241,41 @@ async function main() {
   process.stdout.write("Published " + link + "\n");
   const path = "/" + release.id;
   const current = await request(path);
-  if (JSON.stringify(note(current, repo, true)) !== JSON.stringify(event))
-    throw Error();
   await request(
     path,
+    linkedReleaseBody(
+      release,
+      current,
+      repo,
+      env.ZAPSTORE_ENABLED === "true",
+      event,
+      link,
+    ),
+  );
+}
+export function linkedReleaseBody(
+  release: Release,
+  current: Release,
+  repo: string,
+  listed: boolean,
+  event: NonNullable<ReturnType<typeof note>>,
+  link: string,
+) {
+  // Assets may finish uploading during approval. Compare the editable release
+  // text against the asset snapshot used for the already-published event.
+  if (
+    JSON.stringify(
+      note({ ...current, assets: release.assets }, repo, true, listed),
+    ) !== JSON.stringify(event)
+  )
+    throw Error("Release changed after signing");
+  return (
     (current.body ?? "").trimEnd() +
-      "\n\n" +
-      marker +
-      "\nNostr release note: " +
-      link +
-      "\n",
+    "\n\n" +
+    marker +
+    "\nNostr release note: " +
+    link +
+    "\n"
   );
 }
 if (import.meta.main) {
