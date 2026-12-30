@@ -29,3 +29,11 @@ Before enabling automation, verify the same client can reconnect on a second app
 If a publish fails, check for an existing post first. A single relay may already have accepted it. Retrying with unchanged highlights uses the release publication timestamp and the same event ID. Very old events may be refused by relays. If the release changes during signing, verify the post and link manually. Removing a release link cannot retract a public note.
 
 Run `bun test scripts/nostr-release.test.ts` for offline tests with ephemeral keys and simulated relays.
+
+## Zapstore for Android
+
+The Zapstore job runs after the release note job succeeds on a published stable release. Manual Nostr announcements and GitHub prereleases skip it. The listing uses the latest stable GitHub release tagged `vMAJOR.MINOR.PATCH`, its signed `Niblie.apk` and the SHA-256 checksum. The screenshots use the fictional demo household.
+
+Before enabling this job, run `zsp check Niblie.apk` with zsp 2.0.1 on the signing machine. The owner must complete the one-time Zapstore ownership proof for the Android signing certificate and the release account using the interactive publisher. Keep the Android keystore off GitHub. Verify the proof, then set the repository variable `ZAPSTORE_ENABLED` to `true`.
+
+Review the app, release and any asset or relay requests in Amber using the existing Niblie Releases connection. If approval expires, rerun the failed Zapstore job while that version is still the latest stable release. Check the listing for `org.niblie.app` and its version code before sharing a Zapstore link. The earlier GitHub release note should only link to GitHub.

@@ -50,3 +50,64 @@ jobs:
           NOSTR_RELEASE_BUNKER_URI: ${{ (inputs.publish || (github.event_name == 'release' && vars.NOSTR_RELEASE_ENABLED == 'true')) && secrets.NOSTR_RELEASE_BUNKER_URI || '' }}
           NOSTR_RELEASE_CLIENT_KEY: ${{ (inputs.publish || (github.event_name == 'release' && vars.NOSTR_RELEASE_ENABLED == 'true')) && secrets.NOSTR_RELEASE_CLIENT_KEY || '' }}
         run: bun scripts/nostr-release.ts
+
+  zapstore:
+    needs: announce
+    if: >-
+      github.event_name == 'release' && !github.event.release.prerelease &&
+      github.repository == 'BenGWeeks/niblie' && vars.ZAPSTORE_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify the stable release and install the pinned publisher
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+          gh release download "$TAG" -p Niblie.apk -p Niblie.apk.sha256 -D "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          hash=$(sha256sum Niblie.apk | cut -d' ' -f1)
+          grep -Fx "$hash  Niblie.apk" Niblie.apk.sha256
+          echo "APK_HASH=$hash" >> "$GITHUB_ENV"
+          curl -fsSL -o zsp https://github.com/zapstore/zsp/releases/download/v2.0.1/zsp-2.0.1-linux-amd64
+          echo '1ef5373f8ecd9ba63d2c3fab98abb0d31b2244a2aac31b3749fb205c7d5f5b38  zsp' | sha256sum -c -
+          chmod 700 zsp
+          ./zsp check Niblie.apk --json > checked.json
+          jq -e --arg version "${TAG#v}" --arg hash "$hash" '
+            .ok and .apk.app_id == "org.niblie.app" and
+            .apk.version_name == $version and .apk.hash == $hash and
+            .apk.certificate_hash == "0826a009273ba325edf90a5b4fa4568a76523635b89917c446222331b0386d0f"
+          ' checked.json
+      - name: Publish the verified Android release with Amber
+        env:
+          SIGN_WITH: ${{ secrets.NOSTR_RELEASE_BUNKER_URI }}
+          CLIENT_KEY: ${{ secrets.NOSTR_RELEASE_CLIENT_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$SIGN_WITH" =~ ^bunker://([0-9a-f]{64})(\?|$) ]]
+          keydir="$HOME/.config/zsp/bunker-keys"
+          key="$keydir/${BASH_REMATCH[1]}.key"
+          [[ "$CLIENT_KEY" =~ ^[0-9a-f]{64}$ ]]
+          mkdir -p "$keydir"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$CLIENT_KEY" > "$key"
+          unset CLIENT_KEY
+          if "$RUNNER_TEMP/zsp" publish -q --json --apk-hash "$APK_HASH" >"$RUNNER_TEMP/result" 2>"$RUNNER_TEMP/errors"; then
+            echo "Zapstore publication succeeded."
+          elif jq -e '.error.code == "release_already_published"' "$RUNNER_TEMP/errors" >/dev/null 2>&1; then
+            echo "Already published."
+          else
+            echo "::error::Check Zapstore ownership proof, APK selection and Amber approval."
+            exit 1
+          fi
