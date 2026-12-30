@@ -29,3 +29,15 @@ Before enabling automation, verify the same client can reconnect on a second app
 If a publish fails, check for an existing post first. A single relay may already have accepted it. Retrying with unchanged highlights uses the release publication timestamp and the same event ID. Very old events may be refused by relays. If the release changes during signing, verify the post and link manually. Removing a release link cannot retract a public note.
 
 Run `bun test scripts/nostr-release.test.ts` for offline tests with ephemeral keys and simulated relays.
+
+## Zapstore for Android
+
+The Zapstore job runs after the release note job succeeds on a published stable release. Manual Nostr announcements and GitHub prereleases skip it. The listing uses the latest stable GitHub release tagged `vMAJOR.MINOR.PATCH`, its signed `Niblie.apk` and the SHA-256 checksum. The screenshots use the fictional demo household.
+
+For the first stable release, leave the job disabled. The [zsp 2.0.1 wizard](https://github.com/zapstore/zsp/tree/v2.0.1) publishes the ownership proof together with the first listing.
+
+1. Publish the signed stable APK and checksum on GitHub. On the signing machine, run `zsp check` from the repository root. Verify the selected version, package and signing certificate.
+2. Run `zsp` interactively as the owner. Use the Android signing keystore locally and approve the intended Nostr account in Amber. Keep the keystore and its password off GitHub.
+3. After publishing, run `zsp check` again and verify the listing, ownership proof and version code. Only then set the repository variable `ZAPSTORE_ENABLED` to `true` for subsequent stable releases.
+
+Review the app, release and any asset or relay requests in Amber using the existing Niblie Releases connection. If approval expires, rerun the failed Zapstore job while that version is still the latest stable release. Check the listing for `org.niblie.app` and its version code before sharing a Zapstore link. The earlier GitHub release note should only link to GitHub.

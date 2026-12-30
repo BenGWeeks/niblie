@@ -1,0 +1,20 @@
+repository: https://github.com/BenGWeeks/niblie
+release_source: https://github.com/BenGWeeks/niblie
+release_filter: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+match: '^Niblie\.apk$'
+name: Niblie
+summary: Follow your pets’ day from your own home server.
+description: |
+  Niblie connects to your household’s self-hosted Niblie gateway.
+  Browse camera moments, review animal identifications and see feeding and health records.
+  You need an invitation from your household or your own gateway with HTTPS.
+  The food intake chart is in beta and requires reviewed estimates.
+  Screenshots show a fictional demo household.
+license: MIT
+tags: [pets, animals, self-hosted, cameras]
+icon: ./apps/mobile/assets/niblie-cat-icon.png
+images:
+  - ./site/images/day-phone.webp
+  - ./site/images/training-phone.webp
+  - ./site/images/health-phone.webp
+metadata_sources: []
