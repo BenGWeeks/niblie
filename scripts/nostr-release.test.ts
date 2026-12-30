@@ -5,7 +5,7 @@ import {
   finalizeEvent,
   type EventTemplate,
 } from "nostr-tools/pure";
-import { note, publish, targets } from "./nostr-release";
+import { linkedReleaseBody, note, publish, targets } from "./nostr-release";
 
 const release = {
   id: 7,
@@ -92,4 +92,71 @@ test("never announces unsectioned bullets or upgrade notes", () => {
   expect(plain.content).toBe(
     "Niblie v1.2.3 is out!\n\nhttps://github.com/org/project/releases/tag/v1.2.3\n#Niblie",
   );
+});
+
+test("only links to a complete Android asset on the exact release", () => {
+  const apk = { name: "Niblie.apk", state: "uploaded", size: 123 };
+  for (const asset of [
+    { ...apk, size: 0 },
+    { ...apk, state: "starter" },
+    { ...apk, name: "Niblie.apk.sha256" },
+  ]) {
+    expect(
+      note({ ...release, assets: [asset] }, "org/project", true, true),
+    ).toEqual(event);
+  }
+  const stable = { ...release, assets: [apk] };
+  const rc = { ...stable, tag_name: "v1.2.3-rc.14", prerelease: true };
+  const beta = note(rc, "org/project", true, true)!.content;
+  expect(beta).toContain(
+    "https://github.com/org/project/releases/download/v1.2.3-rc.14/Niblie.apk",
+  );
+  expect(beta).not.toContain("zapstore.dev");
+  expect(
+    note({ ...rc, prerelease: false }, "org/project", true, true)!.content,
+  ).not.toContain("zapstore.dev");
+  expect(note(stable, "org/project", true)!.content).not.toContain(
+    "zapstore.dev",
+  );
+  const text = note(stable, "org/project", false, true)!.content;
+  expect(text).toContain(
+    "https://github.com/org/project/releases/download/v1.2.3/Niblie.apk",
+  );
+  expect(text).toContain("https://github.com/org/project/releases/tag/v1.2.3");
+  expect(text).toContain("https://zapstore.dev/apps/org.niblie.app");
+});
+
+test("a late APK still records the signed post once and preserves release edits", () => {
+  const current = {
+    ...release,
+    body: release.body + "\nUpdated instructions",
+    assets: [{ name: "Niblie.apk", state: "uploaded", size: 123 }],
+  };
+  const link = "https://njump.me/example";
+  const body = linkedReleaseBody(
+    release,
+    current,
+    "org/project",
+    false,
+    event,
+    link,
+  );
+  expect(body).toContain(current.body);
+  expect(body).toContain(link);
+  expect(note({ ...current, body }, "org/project", true)).toBeUndefined();
+  for (const changed of [
+    body,
+    current.body.replace("**Show** visits", "Delete visits"),
+  ]) {
+    expect(() =>
+      linkedReleaseBody(
+        release,
+        { ...current, body: changed },
+        "org/project",
+        false,
+        event,
+        link,
+      ),
+    ).toThrow("Release changed");
+  }
 });
