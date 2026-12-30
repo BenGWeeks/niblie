@@ -34,6 +34,10 @@ Run `bun test scripts/nostr-release.test.ts` for offline tests with ephemeral ke
 
 The Zapstore job runs after the release note job succeeds on a published stable release. Manual Nostr announcements and GitHub prereleases skip it. The listing uses the latest stable GitHub release tagged `vMAJOR.MINOR.PATCH`, its signed `Niblie.apk` and the SHA-256 checksum. The screenshots use the fictional demo household.
 
-Before enabling this job, run `zsp check Niblie.apk` with zsp 2.0.1 on the signing machine. The owner must complete the one-time Zapstore ownership proof for the Android signing certificate and the release account using the interactive publisher. Keep the Android keystore off GitHub. Verify the proof, then set the repository variable `ZAPSTORE_ENABLED` to `true`.
+For the first stable release, leave the job disabled. The [zsp 2.0.1 wizard](https://github.com/zapstore/zsp/tree/v2.0.1) publishes the ownership proof together with the first listing.
+
+1. Publish the signed stable APK and checksum on GitHub. On the signing machine, run `zsp check` from the repository root. Verify the selected version, package and signing certificate.
+2. Run `zsp` interactively as the owner. Use the Android signing keystore locally and approve the intended Nostr account in Amber. Keep the keystore and its password off GitHub.
+3. After publishing, run `zsp check` again and verify the listing, ownership proof and version code. Only then set the repository variable `ZAPSTORE_ENABLED` to `true` for subsequent stable releases.
 
 Review the app, release and any asset or relay requests in Amber using the existing Niblie Releases connection. If approval expires, rerun the failed Zapstore job while that version is still the latest stable release. Check the listing for `org.niblie.app` and its version code before sharing a Zapstore link. The earlier GitHub release note should only link to GitHub.
